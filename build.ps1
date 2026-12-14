@@ -26,7 +26,9 @@ Copy-Item -LiteralPath "$project\manifest.xml","$project\bin\Release\netstandard
 if (Get-ChildItem -LiteralPath $out -Force | Where-Object { $_.Name -notin $files }) { throw 'Unexpected file in distribution folder.' }
 & $dotnet "$PSScriptRoot\tests\bin\Release\net10.0\TransitChecks.dll" $managed $out
 if ($LASTEXITCODE) { throw 'Verification failed. Deployment cancelled.' }
-Compress-Archive -LiteralPath $out -DestinationPath "$PSScriptRoot\dist\DeepSpaceTransit-0.1.0.zip" -Force
+$version = ([xml](Get-Content -LiteralPath "$out\manifest.xml" -Encoding UTF8 -Raw)).Manifest.ModVersion
+if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid mod version.' }
+Compress-Archive -LiteralPath $out -DestinationPath "$PSScriptRoot\dist\DeepSpaceTransit-$version.zip" -Force
 if ($Deploy) {
     if (Get-Process -Name 'Probably Stolen' -ErrorAction SilentlyContinue) { throw 'Close Probably Stolen before deployment.' }
     $target = Join-Path $GameDir 'Mods\DeepSpaceTransit'

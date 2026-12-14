@@ -59,34 +59,43 @@ internal static class Program
         foreach (var f in scan.HardFlags) Console.WriteLine(f);
         Check(scan.MethodsScanned > 0 && scan.HardFlags.Count == 0 &&
               string.IsNullOrEmpty(scan.Error) && scan.Capabilities.Count == 0, "native mod scan");
-        var logic = mod.GetType("DeepSpaceTransit.Ledger", true);
-        void Call(string name, params object[] args) => logic.GetMethod(name, Static).Invoke(null,args);
-        string State() => ModHelper.GetModData(id, "company", null);
-        int Cash() => PlayerStore.Instance.GetCash();
         var entry = new ModEntry();
         entry.Init(parsed);
         entry.OnEnable();
         var fireSleep = typeof(ModHook).GetMethod("FireOnGoingSleepEarly", Static);
-        void Sleep() => fireSleep.Invoke(null,null);
-        void ExpectBlocked(string action)
+        void Sleep() => fireSleep.Invoke(null, null);
+        string State() => ModHelper.GetModData(id, "company", null);
+        int Cash() => PlayerStore.Instance.GetCash();
+        Ledger Read() => Ledger.Load(StoreStation.GetDayCounter());
+        void ExpectBlocked(Action action, string name)
         {
-            try { Call(action); }
-            catch (TargetInvocationException e) when (e.InnerException is InvalidOperationException or OverflowException) { return; }
-            throw new Exception("Expected failure " + action);
+            int cash = Cash();
+            string state = State();
+            try { action(); }
+            catch (Exception e) when (e is InvalidOperationException or OverflowException)
+            {
+                Check(Cash() == cash && State() == state, name);
+                return;
+            }
+            throw new Exception("Expected failure " + name);
         }
 
-        Reset(4,99);
+        Check(Network.Stations.Length == 10 && Network.Routes.Length == 15 &&
+              Network.Routes.All(r => r.A != r.B && r.A >= 0 && r.B >= 0 &&
+                  r.A < 10 && r.B < 10 && r.Net > 0 && r.Cost > 0) &&
+              Network.Routes.Select(r => (Math.Min(r.A, r.B), Math.Max(r.A, r.B))).Distinct().Count() == 15,
+              "ten stations, fifteen unique valid routes");
+        Reset(4, 99);
         Sleep();
         Check(Cash() == 99 && State() == null, "opt-in only");
-        ExpectBlocked("Build");
-        Check(Cash() == 99 && State() == null, "insufficient funds");
+        ExpectBlocked(() => Ledger.Build(0), "insufficient funds");
         ModHelper.AddCredit(1, false);
-        Call("Build");
-        Call("Build");
-        Check(Cash() == 0 && State() == "1|4|1|0|0", "exact funds and duplicate construction");
+        Ledger.Build(0);
+        Ledger.Build(0);
+        Check(Cash() == 0 && State() == "2|1100000000|0,4,1,0,0,0", "exact funds and duplicate construction");
         Sleep();
         Sleep();
-        Check(Cash() == 10 && State() == "1|4|1|4|1", "day 4 pays once");
+        Check(Cash() == 10 && State() == "2|1100000000|0,4,1,4,1,10", "day 4 pays once");
         foreach (var field in new[] { typeof(PlayerStore).GetField("playerCash"),
                                        typeof(PlayerStore).GetField("modData"),
                                        typeof(StoreStation).GetField("dayCounter") })
@@ -113,41 +122,95 @@ internal static class Program
             StoreStation.Instance.dayCounter = ES3.Deserialize<int>(File.ReadAllBytes(stationFile),opts);
         }
         Save();
-        Reset(1,200);
+        Reset(1, 200);
         Sleep();
         Check(Cash() == 200 && State() == null, "fresh slot B isolated");
         Restore();
-        Check(Cash() == 10 && State() == "1|4|1|4|1" && StoreStation.GetDayCounter() == 4, "ES3 cash, day and mod data round trip");
         Sleep();
-        Check(Cash() == 10 && State() == "1|4|1|4|1", "slot A round trip, no replay");
+        Check(Cash() == 10 && State() == "2|1100000000|0,4,1,4,1,10" && StoreStation.GetDayCounter() == 4,
+              "slot A ES3 cash, day and mod data round trip, no replay");
         StoreStation.Instance.dayCounter = 5;
         Sleep();
-        Check(Cash() == 20 && State() == "1|4|1|5|2", "next operating day");
+        Check(Cash() == 20 && Read().Lines[0].Count == 2, "next operating day");
         StoreStation.Instance.dayCounter = 6;
-        Call("SetRunning",false);
+        Ledger.SetRunning(0, false);
         Sleep();
-        Check(Cash() == 20 && State() == "1|4|0|5|2", "paused, no payment");
         Save();
         Restore();
-        Check(Cash() == 20 && State() == "1|4|0|5|2" && StoreStation.GetDayCounter() == 6, "ES3 paused state");
+        Check(Cash() == 20 && !Read().Lines[0].Running && StoreStation.GetDayCounter() == 6, "ES3 paused state");
         StoreStation.Instance.dayCounter = 10;
-        Call("SetRunning",true);
+        Ledger.SetRunning(0, true);
         Sleep();
-        Check(Cash() == 30 && State() == "1|4|1|10|3", "resume without fee or backfill");
+        Check(Cash() == 30 && Read().Lines[0].Earnings == 30, "resume without fee or backfill");
+
+        Reset(2, 455);
+        ModHelper.SetModData(id, "company", "1|1|1|1|1");
+        Ledger.Build(0);
+        Check(Read().Lines[0].Earnings == 10 && State() == "1|1|1|1|1" && Cash() == 455,
+              "v0.1 test slot read and duplicate build do not rewrite or charge");
+        ExpectBlocked(() => Ledger.Build(1), "full terminal blocks construction before charging");
+        Ledger.Upgrade(0, 1);
+        Ledger.Upgrade(0, 1);
+        Check(Cash() == 395 && State() == "2|2100000000|0,1,1,1,1,10", "migration and stale upgrade confirmation");
+        Ledger.Build(1);
+        Sleep();
+        Sleep();
+        Check(Cash() == 259 && State() == "2|2110000000|0,1,1,2,2,20|1,2,1,2,1,14", "two routes settle together once");
+        Ledger.SetRunning(0, false);
+        Ledger.Build(4);
+        ExpectBlocked(() => Ledger.SetRunning(0, true), "occupied slot blocks resume");
+        Sleep();
+        Check(Cash() == 186 && Read().Lines[4].Earnings == 7 && Read().Lines[1].Earnings == 14,
+              "new route pays without replaying already settled routes");
+        Ledger.SetRunning(4, false);
+        Ledger.SetRunning(0, true);
+        string mixed = State();
+        Save();
+        Restore();
+        Sleep();
+        Check(Cash() == 186 && State() == mixed && Read().Levels[0] == 2 && !Read().Lines[4].Running,
+              "ES3 preserves levels, mixed operations and per-route settlement");
+        Ledger.Upgrade(0, 2);
+        Ledger.Upgrade(0, 3);
+        Check(Cash() == 46 && Read().Levels[0] == 3, "maximum level and cost");
+        ExpectBlocked(() => Ledger.Upgrade(1, 1), "insufficient upgrade funds");
+        StoreStation.Instance.dayCounter++;
+        PlayerStore.Instance.playerCash = int.MaxValue - 15;
+        ExpectBlocked(() => Ledger.Settle(), "aggregate overflow has no partial payment");
+
+        Reset(7, 100);
+        ModHelper.SetModData(id, "company", "1|1|0|7|3");
+        Sleep();
+        Check(State() == "1|1|0|7|3" && Cash() == 100, "paused legacy slot remains untouched");
+        Ledger.SetRunning(0, true);
+        Sleep();
+        Check(State() == "2|1100000000|0,1,1,7,3,30" && Cash() == 100, "legacy resume preserves paid day and historical earnings");
+        Reset(12, 5000);
+        for (int i = 0; i < Network.Routes.Length; i++)
+        {
+            var edge = Network.Routes[i];
+            foreach (int end in new[] { edge.A, edge.B })
+                while (Read().CanUpgrade(end)) Ledger.Upgrade(end, Read().Levels[end]);
+            Ledger.Build(i);
+        }
+        int before = Cash();
+        Sleep();
+        Sleep();
+        Check(Cash() == before + Network.Routes.Sum(r => r.Net) && Read().Lines.All(l => l.Count == 1),
+              "all fifteen routes can operate together");
         entry.OnDisable();
         StoreStation.Instance.dayCounter++;
+        before = Cash();
         Sleep();
-        Check(Cash() == 30 && State() == "1|4|1|10|3", "unsubscribed sleep hook");
-        PlayerStore.Instance.playerCash = int.MaxValue;
-        StoreStation.Instance.dayCounter++;
-        ExpectBlocked("Settle");
-        Check(Cash() == int.MaxValue && State() == "1|4|1|10|3", "overflow guard");
-        foreach(string record in new[] {"garbage","2|1|1|4|4","1|1|1|9|10","1|1|1|13|1"})
+        Check(Cash() == before, "unsubscribed sleep hook");
+        foreach (string record in new[] { "garbage", "3|1|1|4|4", "1|1|1|9|10", "1|1|1|14|1",
+            "2|1100000000|0,1,1,1,1,10|0,1,1,1,1,10", "2|1100000000|15,1,1,0,0,0",
+            "2|1000000000|0,1,1,0,0,0", "2|1100000000|0,1,1,1,1,11",
+            "2|1110000000|0,1,1,0,0,0|1,1,1,0,0,0" })
         {
-            ModHelper.SetModData(id,"company",record);
-            ExpectBlocked("Build");
-            ExpectBlocked("Settle");
-            Check(State() == record && Cash() == int.MaxValue,"invalid or newer record preserved: " + record);
+            ModHelper.SetModData(id, "company", record);
+            ExpectBlocked(() => Ledger.Build(0), "reject build on invalid record " + record);
+            ExpectBlocked(() => Ledger.Settle(), "preserve invalid record on sleep");
         }
     }
 }

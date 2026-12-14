@@ -3,8 +3,8 @@
   <ID>zeroz_deep_space_transit</ID>
   <Name>深空运输公司</Name>
   <Author>zeroz</Author>
-  <ModVersion>0.1.0</ModVersion>
-  <Description>读取存档后按 Home 管理试运营航线。开通花费 100 信用点，每个运营日净收益 10。默认不开通，建议使用测试存档。</Description>
+  <ModVersion>0.2.0</ModVersion>
+  <Description>进入店铺后按 Home 打开星图。在 10 座空间站之间建设航线、升级航站楼、管理资产。建设使用当铺信用点，入睡时逐线结算。兼容试验线旧档。</Description>
   <GameVersions><Version>1.0.1.5</Version></GameVersions>
   <Prerequisites />
   <Assemblies><Assembly>DeepSpaceTransit.dll</Assembly></Assemblies>

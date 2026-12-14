@@ -1,0 +1,49 @@
+PASS manifest, version and packaged assembly
+PASS native manifest parser
+Game scan: methods=84, flags=0, capabilities=, error=
+PASS native mod scan
+PASS ten stations, fifteen unique valid routes
+PASS opt-in only
+PASS insufficient funds
+PASS exact funds and duplicate construction
+PASS day 4 pays once
+PASS game saves playerCash
+PASS game saves modData
+PASS game saves dayCounter
+PASS fresh slot B isolated
+PASS slot A ES3 cash, day and mod data round trip, no replay
+PASS next operating day
+PASS ES3 paused state
+PASS resume without fee or backfill
+PASS v0.1 test slot read and duplicate build do not rewrite or charge
+PASS full terminal blocks construction before charging
+PASS migration and stale upgrade confirmation
+PASS two routes settle together once
+PASS occupied slot blocks resume
+PASS new route pays without replaying already settled routes
+PASS ES3 preserves levels, mixed operations and per-route settlement
+PASS maximum level and cost
+PASS insufficient upgrade funds
+PASS aggregate overflow has no partial payment
+PASS paused legacy slot remains untouched
+PASS legacy resume preserves paid day and historical earnings
+PASS all fifteen routes can operate together
+PASS unsubscribed sleep hook
+PASS reject build on invalid record garbage
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 3|1|1|4|4
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 1|1|1|9|10
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 1|1|1|14|1
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 2|1100000000|0,1,1,1,1,10|0,1,1,1,1,10
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 2|1100000000|15,1,1,0,0,0
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 2|1000000000|0,1,1,0,0,0
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 2|1100000000|0,1,1,1,1,11
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 2|1110000000|0,1,1,0,0,0|1,1,1,0,0,0
+PASS preserve invalid record on sleep

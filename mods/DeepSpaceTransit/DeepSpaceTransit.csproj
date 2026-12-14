@@ -1,6 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
   </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="TransitChecks" />
+    <Reference Include="Unity.TextMeshPro;UnityEngine.UIModule" Private="false">
+      <HintPath>$(Managed)\%(Identity).dll</HintPath>
+    </Reference>
+  </ItemGroup>
 </Project>
