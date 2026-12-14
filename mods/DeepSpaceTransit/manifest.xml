@@ -3,8 +3,8 @@
   <ID>zeroz_deep_space_transit</ID>
   <Name>深空运输公司</Name>
   <Author>zeroz</Author>
-  <ModVersion>0.6.0</ModVersion>
-  <Description>进入店铺按 Home 经营星际私铁。10 站 15 线、40 块土地。升级航道、调整票价、搭配航站设施，试算全网收益与回本时间。兼容旧版公司存档。</Description>
+  <ModVersion>0.7.0</ModVersion>
+  <Description>进入店铺按 Home 经营星际私铁。10 站 15 线、40 块土地。选购六种飞船，自定义多站线路，开行普通、急行与特急，试算全网收益。兼容旧版公司存档。</Description>
   <GameVersions><Version>1.0.1.5</Version></GameVersions>
   <Prerequisites />
   <Assemblies><Assembly>DeepSpaceTransit.dll</Assembly></Assemblies>

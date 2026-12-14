@@ -21,7 +21,7 @@ public sealed partial class TransitPanel : MonoBehaviour
     private ModLog log;
     private Ledger ledger;
     private int station, route = -1, balance, day;
-    private enum Page { Map, Flow, Land, Assets, Report }
+    private enum Page { Map, Flow, Land, Assets, Report, Fleet }
     private Page page;
     private Ranking ranking;
     private Traffic traffic;
@@ -30,6 +30,9 @@ public sealed partial class TransitPanel : MonoBehaviour
     {
         log = logger;
         Close();
+        fleetLine = fleetShip = fleetKind = 0;
+        fleetPage = FleetPage.Routes;
+        draft = null;
         station = parcel = reportOffset = 0;
         layer = Layer.Network;
         ranking = Ranking.Forecast;
@@ -40,6 +43,7 @@ public sealed partial class TransitPanel : MonoBehaviour
     internal void Close()
     {
         ClearMotion();
+        draft = null;
         if (window != null) window.Close();
         window = null;
     }
@@ -151,7 +155,7 @@ public sealed partial class TransitPanel : MonoBehaviour
         Draw();
     }
 
-    private void Draw(int? choice = null, string notice = "", string order = "", Action accept = null)
+    private void Draw(int? choice = null, string notice = "", string order = "", Action accept = null, Investment proposal = null)
     {
         ClearMotion();
         if (board != null)
@@ -186,14 +190,16 @@ public sealed partial class TransitPanel : MonoBehaviour
         string forecast = ledger.Settled(day) ? "今日已结算" : $"今晚预计  +{traffic.Payout:N0}";
         Label(334, 8, 146, 34, forecast, traffic.Net < 0 ? Gold : Teal, 16);
         void Tab(int x, string title, Page target) =>
-            Button(x, 10, 80, 30, title, () => { page = target; reportOffset = 0; Draw(); },
+            Button(x, 10, 66, 30, title, () => { draft = null; page = target; reportOffset = 0; Draw(); },
                 page == target ? Teal : Tile, page == target ? Ink : White, 15);
         Tab(483, "航线星图", Page.Map);
-        Tab(568, "客流预测", Page.Flow);
-        Tab(653, "区域地产", Page.Land);
-        Tab(738, "公司资产", Page.Assets);
-        Tab(823, "经营日报", Page.Report);
+        Tab(553, "客流预测", Page.Flow);
+        Tab(623, "区域地产", Page.Land);
+        Tab(693, "公司资产", Page.Assets);
+        Tab(763, "经营日报", Page.Report);
+        Tab(833, "船队调度", Page.Fleet);
         Box(638, 50, 312, 390, Panel);
+        if (page == Page.Fleet) { DrawFleet(proposal, notice); return; }
         if (page == Page.Report) { DrawReports(); return; }
         if (page == Page.Land)
         {
@@ -245,9 +251,9 @@ public sealed partial class TransitPanel : MonoBehaviour
             if (demand > 0) Box(88, y + 7, 200f * served / demand, 10, i == 0 ? Blue : i == 1 ? Teal : Gold);
             Label(302, y, 116, 24, $"{served} / {demand}", White, 15);
         }
-        Label(432, 134, 190, 23, $"绕行送达   {traffic.Diverted} 人", Blue);
+        Label(428, 134, 192, 23, $"绕行 {traffic.Diverted}   直通段 {traffic.Through}", Blue, 14);
         Label(432, 180, 190, 23, $"商业 {traffic.Retail}   维护 {traffic.Maintenance}", Gold, 15);
-        Label(432, 157, 190, 23, $"票款 {traffic.Revenue}    成本 {traffic.Expenses}");
+        Label(428, 157, 194, 23, $"票款 {traffic.Revenue}   航运 {traffic.Expenses + traffic.FleetCost}", White, 14);
         Label(432, 203, 190, 23, $"运输净额   {Signed(traffic.Net)}", traffic.Net < 0 ? Coral : Teal);
         Label(16, 240, 600, 30, "拥堵位置     /     流失人数前四位，点击处理", Gold);
         int rank = 0;
@@ -262,7 +268,7 @@ public sealed partial class TransitPanel : MonoBehaviour
             if (rank == 4) break;
             int id = block.id;
             string target = block.stop ? Network.Stations[id].Name : $"{id + 1:00}    {Network.Routes[id].Name}";
-            string hint = block.stop ? "航站已满" : "航线满载";
+            string hint = block.stop ? "航站已满" : "班次满载";
             Button(12, 274 + rank++ * 36, 614, 32, $"{target}      {hint}      流失 {block.lost} 人",
                 () => { if (block.stop) SelectStation(id); else SelectRoute(id); }, Tile, White);
         }
@@ -365,7 +371,7 @@ public sealed partial class TransitPanel : MonoBehaviour
                 int mode = i;
                 bool selected = mode == line.Frequency;
                 var option = line.Running && !selected ? new Traffic(ledger, day, id, mode) : traffic;
-                string title = line.Running ? modes[i] + (option.Dispatch ? $" +{option.Payout}" : " 停班") : modes[i];
+                string title = flow.Manual ? modes[i] : line.Running ? modes[i] + (option.Dispatch ? $" +{option.Payout}" : " 停班") : modes[i];
                 Button(654 + i * 95, 234, 90, 32, title, () => Act(() => Ledger.SetFrequency(id, mode)),
                        selected ? Blue : Tile, selected ? Ink : White);
             }
@@ -384,6 +390,7 @@ public sealed partial class TransitPanel : MonoBehaviour
         else
         {
             string hint = !plan.Dispatch ? "租金不足抵亏，当天停班" : plan.Net < 0 ? "由地产净租补贴运输亏损" :
+                flow.Manual ? "船队接管中，班次仅设置备用接驳" :
                 line.Running ? "班次旁为全公司预计入账（含租）" :
                 line.Built ? "恢复后按所选班次运营" : "开通后按实际载客量结算";
             Label(654, 273, 280, 30, hint, plan.Net < 0 ? Coral : Dim);

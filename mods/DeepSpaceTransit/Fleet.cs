@@ -1,0 +1,176 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+
+namespace DeepSpaceTransit;
+
+internal sealed class Hull
+{
+    internal readonly string Name;
+    internal readonly int Seats, Speed, Price, Upkeep;
+    internal Hull(string name, int seats, int speed, int price, int upkeep)
+    {
+        Name = name;
+        Seats = seats;
+        Speed = speed;
+        Price = price;
+        Upkeep = upkeep;
+    }
+}
+
+// A vehicle is either berthed (Line == 0) or assigned to exactly one service.
+internal sealed class Vessel
+{
+    internal int Id, Model, Line, Class, Days;
+    internal long Riders, Earnings;
+    internal Hull Spec => Fleet.Models[Model];
+    internal int Sale => Spec.Price * 7 / 10;
+    internal Vessel Copy() => (Vessel)MemberwiseClone();
+}
+
+internal sealed class Itinerary
+{
+    internal int Id, Color, Express, Limited;
+    internal bool Replace, Paused;
+    internal string Name;
+    internal int[] Path = Array.Empty<int>();
+
+    internal Itinerary Copy()
+    {
+        var copy = (Itinerary)MemberwiseClone();
+        copy.Path = (int[])Path.Clone();
+        return copy;
+    }
+
+    internal bool Calls(int index, int kind) => index == 0 || index == Path.Length - 1 || kind == 0 ||
+        ((kind == 1 ? Express : Limited) & (1 << index)) != 0;
+
+    internal int Edge(int index)
+    {
+        for (int i = 0; i < Network.Routes.Length; i++)
+            if (Network.Routes[i].Other(Path[index]) == Path[index + 1]) return i;
+        throw Ledger.Invalid();
+    }
+
+    internal void Validate(Ledger ledger)
+    {
+        if (Id < 1 || (uint)Color >= Fleet.Colors.Length || Path.Length < 2 || Path.Length > Network.Stations.Length ||
+            string.IsNullOrWhiteSpace(Name) || Name.Length > 10) throw Ledger.Invalid();
+        foreach (char c in Name)
+            if (!char.IsLetterOrDigit(c) && c != ' ' && c != '-' && c != '·') throw Ledger.Invalid();
+        int interior = (1 << (Path.Length - 1)) - 2;
+        if (((Express | Limited) & ~interior) != 0) throw Ledger.Invalid();
+        int seen = 0;
+        for (int i = 0; i < Path.Length; i++)
+        {
+            int station = Path[i];
+            if ((uint)station >= Network.Stations.Length || (seen & (1 << station)) != 0) throw Ledger.Invalid();
+            seen |= 1 << station;
+            if (i > 0 && !ledger.Lines[Edge(i - 1)].Built) throw Ledger.Invalid();
+        }
+    }
+}
+
+internal sealed class Fleet
+{
+    internal const int MaxShips = 32, MaxLines = 12;
+    internal static readonly string[] Classes = { "普通", "急行", "特急" };
+    internal static readonly int[] Multipliers = { 100, 120, 160 };
+    internal static readonly int[] Colors = { 0x5EE4C7, 0xFFC75E, 0xFF897C, 0x86C5FF, 0xD99EFF, 0xBADA65 };
+    internal static readonly Hull[] Models =
+    {
+        new("小型接驳船", 40, 90, 80, 2), new("标准通勤船", 80, 100, 180, 4),
+        new("大型客运船", 160, 90, 360, 7), new("高速客运船", 100, 140, 520, 10),
+        new("豪华特急船", 80, 180, 900, 16), new("巨型星际客轮", 320, 110, 1500, 22)
+    };
+    internal readonly List<Itinerary> Routes = new();
+    internal readonly List<Vessel> Ships = new();
+    internal int NextShip = 1, NextLine = 1;
+
+    internal Itinerary Route(int id) => Routes.Find(l => l.Id == id) ?? throw Ledger.Invalid();
+    internal Vessel Ship(int id) => Ships.Find(v => v.Id == id) ?? throw Ledger.Invalid();
+
+    internal Fleet Copy()
+    {
+        var result = new Fleet { NextShip = NextShip, NextLine = NextLine };
+        foreach (var v in Ships) result.Ships.Add(v.Copy());
+        foreach (var l in Routes) result.Routes.Add(l.Copy());
+        return result;
+    }
+
+    internal void Validate(Ledger ledger, int day)
+    {
+        if (NextShip < 1 || NextLine < 1 || Ships.Count > MaxShips || Routes.Count > MaxLines) throw Ledger.Invalid();
+        int last = 0;
+        foreach (var route in Routes)
+        {
+            route.Validate(ledger);
+            if (route.Id <= last || route.Id >= NextLine) throw Ledger.Invalid();
+            last = route.Id;
+        }
+        last = 0;
+        foreach (var v in Ships)
+        {
+            if (v.Id <= last || v.Id >= NextShip || (uint)v.Model >= Models.Length || (uint)v.Class > 2 ||
+                (v.Line == 0 && v.Class != 0) || v.Days < 0 || v.Days > day || v.Riders < 0 ||
+                v.Riders > 9L * Traffic.Seats(2, 4) * v.Days || v.Earnings < -(long)v.Spec.Upkeep * v.Days ||
+                v.Earnings > 9L * Traffic.Seats(2, 4) * v.Days) throw Ledger.Invalid();
+            if (v.Line != 0) Route(v.Line);
+            last = v.Id;
+        }
+    }
+
+    internal void Write(StringBuilder buffer)
+    {
+        buffer.Append(FormattableString.Invariant($"|V{NextShip},{NextLine}"));
+        foreach (var l in Routes)
+        {
+            buffer.Append(FormattableString.Invariant($";L{l.Id},{l.Color},{l.Express},{l.Limited},{(l.Replace ? 1 : 0)},{(l.Paused ? 1 : 0)},{l.Name},"));
+            foreach (var station in l.Path) buffer.Append((char)('0' + station));
+        }
+        foreach (var v in Ships)
+            buffer.Append(FormattableString.Invariant($";S{v.Id},{v.Model},{v.Line},{v.Class},{v.Days},{v.Riders},{v.Earnings}"));
+    }
+
+    internal void Read(string data, Ledger ledger, int day)
+    {
+        var rows = data.Split(';');
+        if (rows.Length > 1 + MaxLines + MaxShips) throw Ledger.Invalid();
+        for (int i = 0; i < rows.Length; i++)
+        {
+            if (rows[i].Length < 2) throw Ledger.Invalid();
+            var f = rows[i].Substring(1).Split(',');
+            int Num(int k) => Ledger.Number(f[k]);
+            bool Flag(int k) => f[k] switch { "0" => false, "1" => true, _ => throw Ledger.Invalid() };
+            char type = rows[i][0];
+            if (i == 0 && type == 'V' && f.Length == 2) { NextShip = Num(0); NextLine = Num(1); }
+            else if (i > 0 && type == 'L' && f.Length == 8)
+            {
+                var path = new int[f[7].Length];
+                for (int k = 0; k < path.Length; k++) path[k] = f[7][k] - '0';
+                Routes.Add(new Itinerary { Id = Num(0), Color = Num(1), Express = Num(2), Limited = Num(3),
+                    Replace = Flag(4), Paused = Flag(5), Name = f[6], Path = path });
+            }
+            else if (i > 0 && type == 'S' && f.Length == 7 &&
+                long.TryParse(f[5], NumberStyles.None, CultureInfo.InvariantCulture, out long riders) &&
+                long.TryParse(f[6], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long net))
+                Ships.Add(new Vessel { Id = Num(0), Model = Num(1), Line = Num(2), Class = Num(3),
+                    Days = Num(4), Riders = riders, Earnings = net });
+            else throw Ledger.Invalid();
+        }
+        Validate(ledger, day);
+    }
+
+    internal void Settle(Traffic traffic)
+    {
+        if (!traffic.Dispatch) return;
+        foreach (var run in traffic.Runs)
+        {
+            var ship = Ship(run.Ship.Id);
+            ship.Days++;
+            ship.Riders += run.Boardings;
+            ship.Earnings += run.Net;
+        }
+    }
+}

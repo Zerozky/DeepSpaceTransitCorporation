@@ -1,0 +1,231 @@
+using System;
+using System.Linq;
+using DeepSpaceTransit;
+
+internal static partial class Program
+{
+    private static void CheckFleet(Action sleep, Action save, Action restore)
+    {
+        Reset(2, 20000);
+        Ledger Read() => Ledger.Load(StoreStation.GetDayCounter());
+        string State() => ModHelper.GetModData(Ledger.ModId, Ledger.Key, null);
+        int Cash() => PlayerStore.Instance.GetCash();
+        Traffic Today() => new(Read(), StoreStation.GetDayCounter());
+        void Rejected(Action change, string label)
+        {
+            var raw = State();
+            int before = Cash();
+            try { change(); }
+            catch (InvalidOperationException)
+            {
+                Check(before == Cash() && raw == State(), label);
+                return;
+            }
+            throw new Exception("accepted invalid fleet order: " + label);
+        }
+
+        const string legacy = "6|1100000000|0,1,1,1,1,8,1,87,8,1,2,0|1,0,0|106,106,100,100,100,100,100,100,100,100|FAAAAAAAAAA|H1|D1,0,87,0,0,0,0,0:1:87:1:2";
+        ModHelper.SetModData(Ledger.ModId, Ledger.Key, legacy);
+        Check(Today().Trips == 87 && Today().Payout == 8 && Read().History.Latest.Paid == 8 &&
+            Read().Fleet.Ships.Count == 0 && State() == legacy, "v0.6 automatic service, history and cash unchanged on view");
+        Ledger.Upgrade(0, 1);
+        Ledger.Build(1);
+        var auto = Today();
+        var draft = new Itinerary { Name = "通勤快线", Path = new[] { 1, 0, 2 }, Color = 2, Express = 2 };
+        var plan = Investment.Configure(Read(), 2, draft);
+        draft.Path[2] = 9;
+        Ledger.Invest(plan);
+        Check(Read().Fleet.Route(1).Path[2] == 2 && Today().Trips == auto.Trips && State().StartsWith("7|"),
+            "creating a route snapshots its path and keeps the bundled service");
+        Rejected(() => Ledger.Invest(plan), "stale route order rejected");
+        Rejected(() => Investment.Configure(Read(), 2, draft), "disconnected segments rejected");
+        draft.Path = new[] { 1, 0, 1 };
+        Rejected(() => Investment.Configure(Read(), 2, draft), "route loop rejected");
+        var buy = Investment.Purchase(Read(), 2, 1, 1, 0);
+        int cash = Cash();
+        Ledger.Invest(buy);
+        var service = Today();
+        Check(service.Runs.Count == 1 && cash - Cash() == 180 && service.Payout == buy.Result.Payout &&
+              service.Through > 0 && service.Transfers < auto.Transfers && service.FleetCost == 4,
+              "true through boarding removes transfer and charges ship upkeep once");
+        Console.WriteLine($"Three stations: automatic {auto.Trips}/{auto.Transfers}/{auto.Payout}, direct {service.Trips}/{service.Transfers}/{service.Payout}, through {service.Through}");
+        cash = Cash();
+        sleep();
+        save();
+        restore();
+        sleep();
+        var actual = Read();
+        Check(actual.History.Latest.Transfers == service.Transfers && actual.History.Latest.Through == service.Through &&
+              actual.Fleet.Ship(1).Days == 1 && actual.Fleet.Ship(1).Riders == service.Runs[0].Boardings &&
+              actual.Fleet.Ship(1).Earnings == service.Runs[0].Net && Cash() == cash + service.Payout,
+              "v0.7 ES3 replay, per-vessel statistics and settlement");
+
+        var work = Read().Fleet.Route(1).Copy();
+        work.Replace = true;
+        Ledger.Invest(Investment.Configure(Read(), 2, work));
+        Ledger.Invest(Investment.Assign(Read(), 2, 1, 1, 2));
+        var nonstop = Today();
+        Check(nonstop.Stops[0].Used == 0 && !nonstop.Stops[0].Active && nonstop.Through == nonstop.Trips &&
+              nonstop.Lines[0].Limited == nonstop.Trips && nonstop.Lines[1].Limited == nonstop.Trips &&
+              nonstop.Lines[0].Manual && nonstop.Runs[0].Fares[0] == 26 && nonstop.Trips > 0,
+              "limited skips intermediate terminal without skipping physical fares or capacity");
+        Ledger.Invest(Investment.Assign(Read(), 2, 1, 1, 1));
+        Check(Today().Stops[0].Used > 0 && Today().Runs[0].Fares[0] == 19, "express calls at selected stop with 120 percent tariff");
+        Ledger.SetRunning(1, false);
+        Check(Today().Runs.Count == 0 && Today().FleetCost == 0 && !Today().Lines[0].Manual && Today().Trips == 87,
+              "break in route restores automatic local on remaining corridor");
+        Ledger.SetRunning(1, true);
+        Check(Today().Runs.Count == 1, "broken route automatically resumes");
+        work.Paused = true;
+        Ledger.Invest(Investment.Configure(Read(), 2, work));
+        Check(Today().Payout == auto.Payout && Today().FleetCost == 0, "paused service restores base timetable");
+        work.Paused = false;
+        Ledger.Invest(Investment.Configure(Read(), 2, work));
+        Ledger.Invest(Investment.Assign(Read(), 2, 1, 0, 0));
+        Check(Today().FleetCost == 0 && Today().Payout == auto.Payout, "berthing the last ship restores bundled shuttle");
+        Rejected(() => Investment.Purchase(Read(), 2, 2, 1, 3), "invalid class rejected");
+        Rejected(() => Investment.Assign(Read(), 2, 1, 100, 0), "unknown service rejected");
+        cash = Cash();
+        PlayerStore.Instance.playerCash = 79;
+        Rejected(() => Ledger.Invest(Investment.Purchase(Read(), 2, 0, 1, 0)), "insufficient ship purchase atomic");
+        PlayerStore.Instance.playerCash = cash;
+        Ledger.Invest(Investment.Purchase(Read(), 2, 0, 0, 0));
+        var pick = Investment.AutoAssign(Read(), 2, 1, 0);
+        Check(pick.Result.Payout == Math.Max(Investment.Assign(Read(), 2, 1, 1, 0).Result.Payout,
+              Investment.Assign(Read(), 2, 2, 1, 0).Result.Payout) && Today().Runs.Count == 0,
+              "automatic choice maximizes payout from idle ships without mutation");
+        Ledger.Invest(pick);
+        var sale = Investment.SellShip(Read(), 2, 2);
+        Ledger.Invest(sale);
+        Check(Cash() == cash - 24 && Read().Fleet.Ships.Count == 1 && Today().Payout == sale.Result.Payout,
+              "discounted resale removes ship, no arbitrage");
+        Rejected(() => Ledger.Invest(sale), "no duplicate sale");
+        Ledger.Invest(Investment.Withdraw(Read(), 2, 1));
+        Check(Read().Fleet.Ship(1).Line == 0 && Read().Fleet.Routes.Count == 0 && Today().Payout == auto.Payout,
+              "withdrawing a line returns vessels and keeps physical network");
+        Ledger.Invest(Investment.Configure(Read(), 2, new Itinerary { Name = "东西干线", Path = new[] { 1, 0, 2 }, Color = 4 }));
+        Ledger.Invest(Investment.Assign(Read(), 2, 1, 2, 0));
+        var pristine = State();
+        var reportTail = pristine.Substring(pristine.LastIndexOf("|D", StringComparison.Ordinal));
+        var fields = reportTail.Split(',');
+        fields[7] = "999999";
+        ModHelper.SetModData(Ledger.ModId, "company", pristine.Replace(reportTail, string.Join(",", fields)));
+        Rejected(() => Ledger.Settle(), "corrupt through history cannot overwrite company");
+        fields = reportTail.Split(',');
+        fields[8] = "0";
+        ModHelper.SetModData(Ledger.ModId, "company", pristine.Replace(reportTail, string.Join(",", fields)));
+        Rejected(() => Ledger.Settle(), "impossible fleet charges cannot overwrite history");
+        ModHelper.SetModData(Ledger.ModId, "company", pristine);
+        foreach (string bad in new[] { pristine.Replace("东西干线", "坏|名"), pristine.Replace("东西干线,102", "东西干线,112"),
+            pristine.Replace(";S1,1,2,0", ";S1,6,2,0"), pristine.Replace(";S1,1,2,0", ";S1,1,9,0"),
+            pristine.Replace(";L2,4", ";L2,8"), pristine.Replace("|V3,3", "|V1,3"), pristine.Replace(";S1,", ";S0,") })
+        {
+            if (bad == pristine) throw new Exception("missing broken fleet fixture");
+            ModHelper.SetModData(Ledger.ModId, "company", bad);
+            Rejected(() => Ledger.Settle(), "malformed v0.7 fleet leaves cash and save intact");
+        }
+        ModHelper.SetModData(Ledger.ModId, "company", pristine);
+        Ledger.Upgrade(2, 1);
+        Ledger.Build(2);
+        Ledger.Upgrade(3, 1);
+        Ledger.Build(3);
+        Ledger.Upgrade(0, 2);
+        Ledger.Build(4);
+        Ledger.Invest(Investment.Configure(Read(), 2, new Itinerary { Name = "跨区", Path = new[] { 4, 0, 2, 3, 9 },
+            Color = 1, Express = 6, Limited = 4 }));
+        for (int m = 0; m < 6; m++) Ledger.Invest(Investment.Purchase(Read(), 2, m, 3, m % 3));
+        var busy = Today();
+        Check(busy.Runs.Count == 7 && busy.Lines[1].Capacity == 176 &&
+              busy.Runs.Sum(r => r.Quota[Array.IndexOf(r.Edges, 1)]) <= 176 &&
+              busy.Runs.All(r => r.Departures > 0) && busy.FleetCost == 65,
+              "two lines and six hulls share one physical ceiling");
+        Check(busy.Runs[1].Minutes[0] > busy.Runs[5].Minutes[0], "hull speed changes travel time");
+        for (int d = 3; d <= 37; d++)
+        {
+            StoreStation.Instance.dayCounter = d;
+            Ledger.Invest(Investment.Assign(Read(), d, 1, d % 2 + 2, d % 3));
+            if (d == 5 || d == 6 || d == 8) Ledger.Invest(Investment.RouteOptions(Read(), d, 1).Single(o => o.Nights > 0));
+            if (d == 11)
+            {
+                Check(Read().History.Days.Any(d => d.Shortfall > 0), "too many ships on limited capacity trigger loss protection");
+                foreach (int shipId in new[] { 6, 7, 8 }) Ledger.Invest(Investment.Assign(Read(), d, shipId, 0, 0));
+            }
+            if (d == 12) Ledger.Invest(Investment.SellShip(Read(), d, 4));
+            if (d == 16) Ledger.Invest(Investment.RouteOptions(Read(), d, 2).First(o => o.Name.StartsWith("惠民")));
+            var t = Today();
+            cash = Cash();
+            sleep();
+            sleep();
+            var report = Read().History.Latest;
+            if (Cash() - cash != t.Payout || report.Day != d || report.Paid != t.Payout ||
+                report.Transfers != (t.Dispatch ? t.Transfers : 0) || report.FleetCost != (t.Dispatch ? t.FleetCost : 0) ||
+                report.Net != report.Lines.Where(l => l != null).Sum(l => l.Net) + report.Retail - report.Maintenance - report.FleetCost)
+                throw new Exception("fleet daily mismatch " + d);
+        }
+        Console.WriteLine($"Fleet before reload: {Read().Lines[1].Grade}, {Read().History.Days.Count} reports, served days={Read().History.Days.Count(d => d.FleetCost > 0)}, net={Today().Net}, through={Today().Through}, trips={Today().Trips}");
+        var longRun = State();
+        save();
+        restore();
+        sleep();
+        Console.WriteLine($"Fleet restored: {State() == longRun}, {Read().Fleet.Route(2).Name}");
+        Check(State() == longRun && Read().History.Days.Count == 28 && Read().Lines[1].Grade == 4 &&
+              Read().History.Days.Any(d => d.Through > 0 && d.FleetCost > 0) && Read().Fleet.Route(2).Name == "东西干线",
+              "28 reports survive repricing, upgrades, sale, reassignment and ES3 restore");
+        Console.WriteLine($"Fleet history: length={longRun.Length}, 28 payouts={Read().History.Days.Sum(d => d.Paid)}");
+        var sample = Read();
+        Check(sample.History.Days.Count(d => d.FleetCost > 0) >= 14, "berthing overcapacity restores regular departures");
+        var rng = new Random(202607);
+        int journeys = 0;
+        for (int i = 0; i < 1000; i++)
+        {
+            foreach (var v in sample.Fleet.Ships) { v.Class = rng.Next(3); v.Line = rng.Next(2, 4); }
+            foreach (var l in sample.Fleet.Routes) l.Replace = rng.Next(2) == 0;
+            foreach (var l in sample.Lines)
+            {
+                l.Grade = rng.Next(1, 5);
+                l.Fare = rng.Next(5);
+                l.Frequency = rng.Next(3);
+            }
+            var t = new Traffic(sample, i + 1);
+            if (t.Lines.Sum(l => l.Riders) != t.Trips + t.Transfers + t.Through ||
+                t.Runs.Any(r => r.Used.Zip(r.Quota).Any(pair => pair.First > pair.Second)) ||
+                t.Stops.Any(stop => stop.Used > stop.Capacity) || t.Lines.Any(l => l.Riders > l.Capacity) ||
+                t.Stops.Sum(stop => stop.Entries) != t.Trips || t.Stops.Sum(stop => stop.Exits) != t.Trips ||
+                t.Stops.Sum(stop => stop.Transfers) != t.Transfers ||
+                t.Missed != t.Lines.Sum(l => l.Blocked) + t.Stops.Sum(stop => stop.Blocked))
+                throw new Exception("fleet flow mismatch " + i);
+            journeys += t.Through;
+        }
+        Check(journeys > 0, "1000 mixed fleet schedules conserve seats, through journeys, transfers and bottlenecks");
+        var extra = Investment.Purchase(Read(), 37, 1, 2, 0);
+        Ledger.Invest(extra);
+        Ledger.Invest(Investment.Assign(Read(), 37, 1, 2, 0));
+        var shared = Today().Runs.Where(r => r.Route.Id == 2 && r.Ship.Class == 0).ToArray();
+        Check(shared.Length >= 2 && shared.All(r => r.Wait == Math.Max(2, (11 + shared.Sum(x => x.Departures)) / shared.Sum(x => x.Departures))),
+              "multiple ships on a stopping pattern pool departures and reduce waiting");
+        while (Read().Fleet.Routes.Count < Fleet.MaxLines)
+            Ledger.Invest(Investment.Configure(Read(), 37, new Itinerary { Name = "联运", Path = new[] { 4, 0, 2, 3, 9 } }));
+        while (Read().Fleet.Ships.Count < Fleet.MaxShips)
+            Ledger.Invest(Investment.Purchase(Read(), 37, 0, 3, 1));
+        Rejected(() => Investment.Purchase(Read(), 37, 0, 0, 0), "fleet roster capacity enforced");
+        Rejected(() => Investment.Configure(Read(), 37, new Itinerary { Name = "超限", Path = new[] { 0, 1 } }), "route roster capacity enforced");
+        StoreStation.Instance.dayCounter++;
+        var saturated = Today();
+        cash = Cash();
+        sleep();
+        save();
+        restore();
+        Check(Cash() == cash + saturated.Payout && Read().Fleet.Ships.Count == 32 && Read().Fleet.Routes.Count == 12 &&
+            saturated.Runs.All(r => r.Quota.All(n => n > 0)) && Read().History.Latest.Paid == saturated.Payout,
+            "full roster with overlapping routes saves, reloads and stays capacity bounded");
+
+        Reset(1, 5000);
+        Ledger.Build(14);
+        Ledger.Invest(Investment.Configure(Read(), 1, new Itinerary { Name = "边境", Path = new[] { 8, 9 } }));
+        Ledger.Invest(Investment.Purchase(Read(), 1, 5, 1, 1));
+        cash = Cash();
+        sleep();
+        Check(!Today().Dispatch && Read().Fleet.Ship(1).Days == 0 && Read().History.Latest.FleetCost == 0 &&
+              Cash() == cash, "loss protection cancels fleet charges, history and vessel days together");
+    }
+}

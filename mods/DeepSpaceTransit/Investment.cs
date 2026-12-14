@@ -5,7 +5,7 @@ namespace DeepSpaceTransit;
 
 // Every row is an independent alternative against one unchanged company.
 // Only a confirmed row is applied to a freshly loaded ledger.
-internal sealed class Investment
+internal sealed partial class Investment
 {
     internal readonly Ledger Source;
     internal readonly int Day, Cost, Nights, TomorrowRent;

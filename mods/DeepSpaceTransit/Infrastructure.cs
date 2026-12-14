@@ -83,6 +83,7 @@ internal static class Infrastructure
             var plot = ledger.Land.Plots[i];
             if (plot.Owned) value += ledger.Land.Value(i) + (plot.Remaining > 0 ? plot.Project.Cost : 0);
         }
+        foreach (var ship in ledger.Fleet.Ships) value += ship.Spec.Price;
         return value;
     }
 }

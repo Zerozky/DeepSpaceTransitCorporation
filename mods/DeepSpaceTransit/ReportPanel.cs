@@ -115,19 +115,20 @@ public sealed partial class TransitPanel
             Label(654, y, 126, 28, name, color);
             Label(782, y, 150, 28, amount, color, 17, TextAlignmentOptions.MidlineRight);
         }
-        Row(119, "票款", Signed(report.Revenue));
-        Row(145, "航线成本", Signed(-report.Expenses));
-        Row(171, "站内商业", Signed(report.Retail));
-        Row(197, "设施维护", Signed(-report.Maintenance));
-        Row(223, "运输净额", Signed(report.Net), Blue);
-        Row(249, "地产净租", Signed(report.Rent), Gold);
-        Box(654, 278, 280, 1, Planned);
-        Row(280, preview ? "预计入账" : "实际入账", Signed(report.Paid), Teal);
-        Row(312, "送达", $"{report.Trips:N0} 人");
-        Row(340, "换乘", $"{report.Transfers:N0} 次");
-        Row(368, "未运", $"{report.Missed:N0} 人", report.Missed > 0 ? Coral : White);
+        Row(118, "票款", Signed(report.Revenue));
+        Row(142, "航道与接驳", Signed(-report.Expenses));
+        Row(166, "船队维护", Signed(-report.FleetCost));
+        Row(190, "站内商业", Signed(report.Retail));
+        Row(214, "设施维护", Signed(-report.Maintenance));
+        Row(238, "运输净额", Signed(report.Net), Blue);
+        Row(262, "地产净租", Signed(report.Rent), Gold);
+        Box(654, 290, 280, 1, Planned);
+        Row(291, preview ? "预计入账" : "实际入账", Signed(report.Paid), Teal);
+        Row(318, "送达", $"{report.Trips:N0} 人");
+        Row(344, "换乘 / 直通段", $"{report.Transfers:N0} / {report.Through:N0}");
+        Row(370, "未运", $"{report.Missed:N0} 人", report.Missed > 0 ? Coral : White);
         if (selected > 0) Row(402, "较上期入账", Signed(report.Paid - days[selected - 1].Paid), Dim);
         Box(10, 448, 940, 1, Tile);
-        Label(16, 450, 928, 30, "入账 = 运输净额 + 地产净租    |    运输含站内商业和维护，盈利榜仅计航线。建设与地产交易另计。", Dim, 15);
+        Label(16, 450, 928, 30, "入账 = 运输净额 + 地产净租    |    盈利榜按航段统计，不含船队维护、站内收支及资产交易。", Dim, 15);
     }
 }

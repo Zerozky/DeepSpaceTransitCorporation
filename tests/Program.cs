@@ -7,7 +7,7 @@ using System.Runtime.Loader;
 using System.Xml.Linq;
 using DeepSpaceTransit;
 
-internal static class Program
+internal static partial class Program
 {
     private const BindingFlags Static = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static;
 
@@ -108,7 +108,7 @@ internal static class Program
 
         var single = Today();
         Report("01 weekday", single);
-        Check(Cash() == 0 && State().StartsWith("6|1100000000|0,4,1,0,0,0,1,-1,0,1,2,0|"), "exact funds and duplicate construction");
+        Check(Cash() == 0 && State().StartsWith("7|1100000000|0,4,1,0,0,0,1,-1,0,1,2,0|"), "exact funds and duplicate construction");
         Check(Balanced(single) && single.Net > 0 && single.Transfers == 0 && single.Trips == single.Lines[0].Riders &&
               single.Revenue == (single.Trips * 16 + 50) / 100 && single.Expenses == 6, "direct passengers and actual receipts");
         var weekend = new Traffic(Read(), 6);
@@ -181,7 +181,7 @@ internal static class Program
         ExpectBlocked(() => Ledger.Build(1), "full terminal blocks construction before charging");
         Ledger.Upgrade(0, 1);
         Ledger.Upgrade(0, 1);
-        Check(Cash() == 395 && State().StartsWith("6|2100000000|0,1,1,1,1,10,1,-1,0,1,2,0|"), "migration and stale upgrade confirmation");
+        Check(Cash() == 395 && State().StartsWith("7|2100000000|0,1,1,1,1,10,1,-1,0,1,2,0|"), "migration and stale upgrade confirmation");
         var quote = new Traffic(Read(), 2, 1);
         Check(!Read().Lines[1].Built && Read().Levels[2] == 0 && Cash() == 395, "preview cannot change ledger");
         Ledger.Build(1);
@@ -235,7 +235,7 @@ internal static class Program
         Check(State() == "1|1|0|7|3" && Cash() == 100, "paused legacy slot remains untouched");
         Ledger.SetRunning(0, true);
         Sleep();
-        Check(State().StartsWith("6|1100000000|0,1,1,7,3,30,1,-1,0,1,2,0|") && Cash() == 100, "legacy resume preserves paid day and earnings");
+        Check(State().StartsWith("7|1100000000|0,1,1,7,3,30,1,-1,0,1,2,0|") && Cash() == 100, "legacy resume preserves paid day and earnings");
 
         Reset(4, 259);
         const string old = "2|2110000000|0,1,1,3,3,30|1,3,1,3,1,14";
@@ -360,7 +360,7 @@ internal static class Program
         ModHelper.SetModData(id, "company", previous);
         Check(Today().Payout == 38 && Read().Land.Rent == 0 && State() == previous, "v0.3 read-only preview and no invented holdings");
         Ledger.Buy(0, 62);
-        Check(State().StartsWith("6|") && Cash() == 170 && Read().Levels[2] == 2 &&
+        Check(State().StartsWith("7|") && Cash() == 170 && Read().Levels[2] == 2 &&
               Read().Lines[1].Frequency == 2 && Read().Lines.Sum(l => l.Earnings) == 82, "v0.3 migration preserves assets and earnings");
         Ledger.Buy(0, 62);
         Check(Cash() == 170 && Read().Land.Plots.Count(p => p.Owned) == 1, "duplicate buy cannot double charge");
@@ -518,7 +518,7 @@ internal static class Program
         Check(Read().History.Latest == null && Read().Land.TotalRent == 2 && Read().Lines[0].LastNet == 4 &&
               State() == legacy4, "v0.4 reduced timetable and property load without synthetic history");
         Ledger.SetFrequency(0, 1);
-        Check(Read().Lines[0].LastNet == 4 && Read().History.Latest == null && State().StartsWith("6|"),
+        Check(Read().Lines[0].LastNet == 4 && Read().History.Latest == null && State().StartsWith("7|"),
               "v0.6 still accepts prior reduced cost on an unsettled migrated line");
         var migrated = Today();
         Sleep();
@@ -553,7 +553,7 @@ internal static class Program
               "three passenger price sensitivities and independent demand");
         Ledger.Invest(premium);
         ExpectBlocked(() => Ledger.Invest(cheap), "stale fare order");
-        Check(State().StartsWith("6|") && Today().Payout == premium.Result.Payout &&
+        Check(State().StartsWith("7|") && Today().Payout == premium.Result.Payout &&
               Read().History.Latest.Lines[0].Rate == 16 && Cash() == 10000, "v0.5 fare history survives repricing");
         Sleep();
         Ledger.Invest(RouteOrder(0, "标准"));
@@ -735,6 +735,7 @@ internal static class Program
             if (!Balanced(flow)) throw new Exception("mixed price sample " + i);
         }
         Check(State() != null && Read().Lines.All(l => l.Grade == 4), "1000 variable fare and track samples conserve flow without changing saved grades");
+        CheckFleet(Sleep, Save, Restore);
         entry.OnDisable();
         StoreStation.Instance.dayCounter++;
         before = Cash();

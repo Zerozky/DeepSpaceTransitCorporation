@@ -5,16 +5,18 @@ namespace DeepSpaceTransit;
 
 public sealed partial class TransitPanel
 {
-    private enum Layer { Network, Price, Riders, Congestion }
+    private enum Layer { Network, Price, Riders, Congestion, Services }
     private Layer layer;
     private const int MapTop = 50;
     private readonly List<(RectTransform ship, int route, float period)> ships = new();
     private readonly List<(RectTransform tower, float delay)> towers = new();
+    private readonly List<(RectTransform icon, Sailing run, float duration)> fleetIcons = new();
     private float drawTime;
 
     private void ClearMotion()
     {
         ships.Clear();
+        fleetIcons.Clear();
         towers.Clear();
     }
 
@@ -30,6 +32,25 @@ public sealed partial class TransitPanel
             float t = phase <= 1 ? phase : 2 - phase;
             item.ship.anchoredPosition = new Vector2(Mathf.Lerp(a.X, b.X, t), -MapTop - Mathf.Lerp(a.Y, b.Y, t));
             item.ship.localScale = new Vector3(phase <= 1 ? 1 : -1, 1, 1);
+        }
+        foreach (var item in fleetIcons)
+        {
+            var run = item.run;
+            float phase = Mathf.Repeat(now * 4 + run.Ship.Id * 7.3f, item.duration * 2);
+            bool reverse = phase >= item.duration;
+            float elapsed = reverse ? 2 * item.duration - phase : phase;
+            for (int i = 0; i < run.Edges.Length; i++)
+            {
+                if (i > 0 && run.Route.Calls(i, run.Ship.Class)) elapsed -= 2;
+                if (elapsed > run.Minutes[i] && i + 1 < run.Edges.Length) { elapsed -= run.Minutes[i]; continue; }
+                var a = Network.Stations[run.Route.Path[i]];
+                var b = Network.Stations[run.Route.Path[i + 1]];
+                float t = elapsed / run.Minutes[i];
+                item.icon.anchoredPosition = new Vector2(Mathf.Lerp(a.X, b.X, t), -MapTop - Mathf.Lerp(a.Y, b.Y, t));
+                item.icon.localRotation = Quaternion.Euler(0, 0, -Mathf.Atan2(b.Y - a.Y, b.X - a.X) * Mathf.Rad2Deg);
+                item.icon.localScale = new Vector3(reverse ? -1 : 1, 1, 1);
+                break;
+            }
         }
         foreach (var item in towers)
             item.tower.localScale = new Vector3(1, Mathf.SmoothStep(0, 1, (now - drawTime - item.delay) * 2), 1);
@@ -51,6 +72,33 @@ public sealed partial class TransitPanel
         Pixel(13, 4, 3, 2, White);
         Pixel(9, 3, 3, 4, Ink);
         ships.Add((ship, id, (3.8f - ledger.Lines[id].Frequency * 0.85f) * Infrastructure.Minutes(Network.Routes[id], ledger.Lines[id].Grade) / Network.Routes[id].Minutes));
+    }
+
+    private void FleetIcon(Sailing run)
+    {
+        int model = run.Ship.Model;
+        int width = model switch { 0 => 18, 1 => 20, 2 => 23, 3 => 22, 4 => 26, _ => 30 };
+        int height = model == 5 ? 16 : model == 2 ? 14 : 10;
+        int color = Fleet.Colors[run.Route.Color];
+        var icon = Place("Fleet", 0, 0, width, height);
+        void Part(int x, int y, int w, int h, int rgb)
+        {
+            var part = Box(x, y, w, h, rgb).rectTransform;
+            part.SetParent(icon, false);
+        }
+        Part(0, height / 2 - 2, 7, 4, Ink);
+        Part(0, height / 2 - 1, 7, 2, Gold);
+        Part(4, 0, model == 3 || model == 4 ? 9 : 5, height, color);
+        Part(5, 2, width - 7, height - 4, Ink);
+        Part(6, 3, width - 8, height - 6, color);
+        Part(6, height / 2 - 2, 9, 4, Ink);
+        Part(width - 5, height / 2 - 2, 5, 4, White);
+        for (int k = 0; k <= run.Ship.Class; k++) Part(7 + 3 * k, height / 2 - 1, 2, 2, White);
+        if (model == 4 || model == 5) Part(9, 1, width - 15, 2, Gold);
+        float duration = 0;
+        for (int i = 0; i < run.Minutes.Length; i++)
+            duration += run.Minutes[i] + (i > 0 && run.Route.Calls(i, run.Ship.Class) ? 2 : 0);
+        fleetIcons.Add((icon, run, duration));
     }
 
     private void SkylineAtStation(int id)
@@ -108,7 +156,22 @@ public sealed partial class TransitPanel
                     length, thickness, color);
                 track.rectTransform.localRotation = heading;
             }
-            if (line.Grade == 1) Rail(0, route == i ? 8 : line.Built ? 5 : 3, tint);
+            if (layer == Layer.Services)
+            {
+                var colors = new List<int>();
+                foreach (var l in ledger.Fleet.Routes)
+                    if (traffic.Runs.Exists(r => r.Route.Id == l.Id && System.Array.IndexOf(r.Edges, i) >= 0))
+                        colors.Add(Fleet.Colors[l.Color]);
+                tint = colors.Count == 0 ? Planned : colors[0];
+                if (colors.Count == 0) Rail(0, 2, Planned);
+                else
+                {
+                    int width = colors.Count <= 2 ? 6 : colors.Count <= 5 ? 4 : 2;
+                    for (int j = 0; j < colors.Count; j++)
+                        Rail((j - (colors.Count - 1) / 2f) * (width + 1), width, colors[j]);
+                }
+            }
+            else if (line.Grade == 1) Rail(0, route == i ? 8 : line.Built ? 5 : 3, tint);
             else if (line.Grade == 4) { Rail(0, 11, tint); Rail(0, 3, White); }
             else
             {
@@ -117,7 +180,7 @@ public sealed partial class TransitPanel
                 if (line.Grade == 3) { Rail(-8, 2, tint); Rail(8, 2, tint); }
             }
             if (line.Remaining > 0) Rail(0, 2, Gold);
-            if (traffic.Dispatch && line.Running) Ship(i, heading);
+            if (traffic.Dispatch && line.Running && !traffic.Lines[i].Manual && layer != Layer.Services) Ship(i, heading);
             int id = i;
             string label = layer == Layer.Riders ? traffic.Lines[i].Riders.ToString() :
                 layer == Layer.Congestion ? traffic.Lines[i].Blocked.ToString() : $"{id + 1:00}";
@@ -125,6 +188,8 @@ public sealed partial class TransitPanel
             Button(x - 17, y - 12, 34, 24, label, () => SelectRoute(id),
                    tint, tint == Planned ? White : Ink, 14);
         }
+        if (traffic.Dispatch && (layer == Layer.Network || layer == Layer.Services))
+            foreach (var run in traffic.Runs) FleetIcon(run);
         for (int i = 0; i < Network.Stations.Length; i++)
         {
             int id = i;
@@ -148,6 +213,7 @@ public sealed partial class TransitPanel
         AnimateMap();
         string legend = layer switch
         {
+            Layer.Services => "彩线表示已排班的运营线路    /    船窗 1 普通    2 急行    3 特急    ·    仅显示自购船",
             Layer.Price => "每块地价    /    绿 80 以下    黄 80–149    红 150 起    ·    线中为编号",
             Layer.Riders => "预计站点吞吐与航线载客    /    绿 1–64    黄 65–111    红 112 起",
             Layer.Congestion => "预计各处流失人数    /    绿 无流失    黄 1–29    红 30 起",
@@ -155,11 +221,12 @@ public sealed partial class TransitPanel
         };
         Label(22, 52, 598, 28, legend, Dim, 14);
         void Toggle(int x, string title, Layer target) =>
-            Button(x, 398, 144, 34, title, () => { layer = target; Draw(); },
+            Button(x, 398, 114, 34, title, () => { layer = target; Draw(); },
                 layer == target ? Teal : Tile, layer == target ? Ink : White);
         Toggle(20, "航线编号", Layer.Network);
-        Toggle(172, "地价", Layer.Price);
-        Toggle(324, "客流", Layer.Riders);
-        Toggle(476, "拥堵", Layer.Congestion);
+        Toggle(142, "地价", Layer.Price);
+        Toggle(264, "客流", Layer.Riders);
+        Toggle(386, "拥堵", Layer.Congestion);
+        Toggle(508, "运营线路", Layer.Services);
     }
 }

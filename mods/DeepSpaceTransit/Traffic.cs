@@ -6,7 +6,10 @@ namespace DeepSpaceTransit;
 internal sealed class LineFlow
 {
     internal int Grade, Fare, Frequency, Capacity, Riders, Blocked, Cost, Rate, Minutes;
-    internal int Revenue => (Riders * Rate + 50) / 100;
+    internal bool Manual;
+    internal int Express, Limited;
+    internal int Revenue => ((Riders - Express - Limited) * Rate + Express * Traffic.ServiceRate(Rate, 1) +
+        Limited * Traffic.ServiceRate(Rate, 2) + 50) / 100;
     internal int Net => Revenue - Cost;
 }
 
@@ -21,7 +24,7 @@ internal sealed class StationFlow
 
 // One deterministic day. The preview, construction quote and sleep hook all use
 // the same model. Each completed trip reserves every leg and station together.
-internal sealed class Traffic
+internal sealed partial class Traffic
 {
     internal readonly LineFlow[] Lines = new LineFlow[Network.Routes.Length];
     internal readonly StationFlow[] Stops = new StationFlow[Network.Stations.Length];
@@ -30,7 +33,7 @@ internal sealed class Traffic
     internal int Demand, Trips, Transfers, Diverted, Revenue, Expenses;
     internal int Missed => Demand - Trips;
     internal int Retail, Maintenance;
-    internal int Net => Revenue + Retail - Expenses - Maintenance;
+    internal int Net => Revenue + Retail - Expenses - Maintenance - FleetCost;
     internal readonly District[] Areas;
     internal readonly int Rent;
     internal bool Dispatch => Expenses > 0 && Net + Rent >= 0;
@@ -74,11 +77,11 @@ internal sealed class Traffic
             int f = i == preview && frequency >= 0 ? frequency : service.Frequency;
             var flow = Lines[i] = ServiceFlow(route, f, service.Grade, service.Fare);
             variableFares |= service.Fare != 2;
-            Stops[route.A].Active = Stops[route.B].Active = true;
-            Expenses += flow.Cost;
             if (Stops[route.A].Capacity == 0) Stops[route.A].Capacity = Throughput(1);
             if (Stops[route.B].Capacity == 0) Stops[route.B].Capacity = Throughput(1);
         }
+        Schedule(ledger.Fleet);
+        variableFares |= Runs.Count > 0;
         if (Expenses == 0) return;
         for (int p = 0; p < 3; p++)
         {
@@ -119,13 +122,12 @@ internal sealed class Traffic
         for (int a = 0; a < n; a++)
             for (int b = 0; b < n; b++)
                 cost[a, b] = a == b ? 0 : Infinity;
-        for (int i = 0; i < Lines.Length; i++)
+        for (int i = 0; i < rides.Count; i++)
         {
-            var flow = Lines[i];
-            var route = Network.Routes[i];
-            int a = route.A, b = route.B;
-            if (flow.Riders == flow.Capacity || Full(a) || Full(b)) continue;
-            cost[a, b] = cost[b, a] = flow.Minutes + PricePenalty(route, flow.Rate, purpose);
+            var ride = rides[i];
+            int a = ride.A, b = ride.B;
+            if (ride.Cost[purpose] >= cost[a, b] || Full(a) || Full(b) || ride.Bottleneck(a) >= 0) continue;
+            cost[a, b] = cost[b, a] = ride.Cost[purpose];
             first[a, b] = first[b, a] = i;
         }
         for (int k = 0; k < n; k++)
@@ -211,10 +213,20 @@ internal sealed class Traffic
         {
             int id = first[group.Purpose][a, b];
             diverted |= id != preferred[a, b];
-            var flow = Lines[id];
-            flow.Riders++;
-            dirty |= flow.Riders == flow.Capacity;
-            a = Network.Routes[id].Other(a);
+            var ride = rides[id];
+            var run = ride.Run;
+            run.Boardings++;
+            Through += ride.End - ride.Start - 1;
+            for (int i = ride.Start; i < ride.End; i++)
+            {
+                var flow = Lines[run.Edges[i]];
+                flow.Riders++;
+                if (run.Ship?.Class == 1) flow.Express++;
+                if (run.Ship?.Class == 2) flow.Limited++;
+                run.Receipts += run.Fares[i];
+                dirty |= ++run.Used[i] == run.Quota[i];
+            }
+            a = ride.Other(a);
             if (a == b) Stops[a].Exits++;
             else
             {
@@ -234,13 +246,14 @@ internal sealed class Traffic
     {
         while (a != b && !Full(a))
         {
-            int id = preferred[a, b];
-            if (Lines[id].Riders == Lines[id].Capacity)
+            var ride = rides[preferred[a, b]];
+            int id = ride.Bottleneck(a);
+            if (id >= 0)
             {
                 Lines[id].Blocked++;
                 return;
             }
-            a = Network.Routes[id].Other(a);
+            a = ride.Other(a);
         }
         Stops[a].Blocked++;
     }

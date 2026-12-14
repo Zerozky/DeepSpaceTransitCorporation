@@ -21,6 +21,7 @@ internal sealed class Ledger
     internal const string ModId = "zeroz_deep_space_transit";
     internal const string Key = "company";
     internal readonly Estate Land;
+    internal Fleet Fleet = new();
     internal readonly Reports History = new Reports();
     internal readonly Service[] Lines = new Service[Network.Routes.Length];
     internal readonly int[] Levels = new int[Network.Stations.Length];
@@ -29,7 +30,7 @@ internal sealed class Ledger
 
     internal Ledger CopyForPlan()
     {
-        var copy = new Ledger(Land.Copy());
+        var copy = new Ledger(Land.Copy()) { Fleet = Fleet.Copy() };
         Levels.CopyTo(copy.Levels, 0);
         Equipment.CopyTo(copy.Equipment, 0);
         for (int i = 0; i < Lines.Length; i++) copy.Lines[i] = Lines[i].Copy();
@@ -46,7 +47,7 @@ internal sealed class Ledger
 
     private string Encode()
     {
-        var data = new StringBuilder("6|");
+        var data = new StringBuilder("7|");
         foreach (int level in Levels) data.Append((char)('0' + level));
         for (int i = 0; i < Lines.Length; i++)
         {
@@ -57,6 +58,7 @@ internal sealed class Ledger
         Land.Write(data);
         data.Append("|F");
         foreach (var mask in Equipment) data.Append(FacilityCodes[(int)mask]);
+        Fleet.Write(data);
         History.Write(data);
         return data.ToString();
     }
@@ -122,8 +124,18 @@ internal sealed class Ledger
                     int receipts = (line.LastRiders * Infrastructure.Rate(route, fare) + 50) / 100;
                     if (line.LastNet == receipts - Traffic.OperatingCost(route, f, g)) possible = true;
                 }
+        if (version >= 7)
+        {
+            // The daily snapshots validate the exact service mix. For older
+            // runs outside the window, bound the possible weighted receipt.
+            int maxRate = Traffic.ServiceRate(Infrastructure.Rate(route, 4), 2);
+            int minRate = Infrastructure.Rate(route, 0);
+            possible |= line.LastNet >= (minRate * line.LastRiders + 50) / 100 - Traffic.OperatingCost(route, 2, line.Grade) &&
+                line.LastNet <= (maxRate * line.LastRiders + 50) / 100 - Traffic.ManualCost(route, 1);
+        }
         long earlier = line.Count - 1L;
         int maxRevenue = version >= 6 ? (Traffic.Seats(2, line.Grade) * Infrastructure.Rate(route, 4) + 50) / 100 : 2 * route.Rate;
+        if (version >= 7) maxRevenue = (Traffic.Seats(2, line.Grade) * Traffic.ServiceRate(Infrastructure.Rate(route, 4), 2) + 50) / 100;
         if (!possible || earlier < 0 || line.Earnings < line.LastNet - earlier * Traffic.OperatingCost(route, 2, line.Grade) ||
             line.Earnings > line.LastNet + earlier * maxRevenue) throw Invalid();
     }
@@ -143,7 +155,7 @@ internal sealed class Ledger
             ledger.Levels[0] = ledger.Levels[1] = 1;
             return ledger;
         }
-        int version = parts[0] switch { "2" => 2, "3" => 3, "4" => 4, "5" => 5, "6" => 6, _ => throw Invalid() };
+        int version = parts[0] switch { "2" => 2, "3" => 3, "4" => 4, "5" => 5, "6" => 6, "7" => 7, _ => throw Invalid() };
         if (parts.Length < (version >= 4 ? 4 : 3) ||
             parts.Length > ledger.Lines.Length + (version >= 4 ? ledger.Land.Plots.Length + 4 : 2) +
                 (version >= 5 ? Reports.Limit + version - 4 : 0) ||
@@ -173,6 +185,11 @@ internal sealed class Ledger
                 for (int i = 0; i < ledger.Equipment.Length; i++)
                     ledger.Equipment[i] = (Facility)FacilityCodes.IndexOf(parts[iPart][i + 1]);
                 iPart++;
+            }
+            if (version >= 7)
+            {
+                if (iPart >= parts.Length) throw Invalid();
+                ledger.Fleet.Read(parts[iPart++], ledger, day);
             }
             if (version >= 5) ledger.History.Read(parts, iPart, ledger, version);
             else if (iPart != parts.Length) throw Invalid();
@@ -359,6 +376,7 @@ internal sealed class Ledger
             line.LastNet = flow.Net;
             line.Earnings = checked(line.Earnings + flow.Net);
         }
+        current.Fleet.Settle(traffic);
         current.Land.Advance(traffic, day);
         current.Commit(traffic.Payout);
         return traffic.Payout;
