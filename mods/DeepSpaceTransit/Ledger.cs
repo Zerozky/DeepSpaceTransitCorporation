@@ -8,6 +8,8 @@ internal sealed class Service
 {
     internal int Opened, Last, Count;
     internal long Earnings;
+    internal int Frequency = 1;
+    internal int LastRiders = -1, LastNet;
     internal bool Running;
     internal bool Built => Opened > 0;
     internal string Status => !Built ? "待建" : Running ? "运营" : "停运";
@@ -27,13 +29,13 @@ internal sealed class Ledger
 
     private string Encode()
     {
-        var data = new StringBuilder("2|");
+        var data = new StringBuilder("3|");
         foreach (int level in Levels) data.Append((char)('0' + level));
         for (int i = 0; i < Lines.Length; i++)
         {
             Service line = Lines[i];
             if (line.Built)
-                data.Append(FormattableString.Invariant($"|{i},{line.Opened},{(line.Running ? 1 : 0)},{line.Last},{line.Count},{line.Earnings}"));
+                data.Append(FormattableString.Invariant($"|{i},{line.Opened},{(line.Running ? 1 : 0)},{line.Last},{line.Count},{line.Earnings},{line.Frequency},{line.LastRiders},{line.LastNet}"));
         }
         return data.ToString();
     }
@@ -44,7 +46,7 @@ internal sealed class Ledger
     private static int Number(string s) =>
         int.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? n : throw Invalid();
 
-    private void ReadLine(int id, string[] fields, int day, bool legacy)
+    private void ReadLine(int id, string[] fields, int day, int version)
     {
         if ((uint)id >= Lines.Length || Lines[id].Built) throw Invalid();
         Service line = Lines[id];
@@ -55,10 +57,38 @@ internal sealed class Ledger
         if (line.Opened < 1 || line.Opened > day || line.Last > day ||
             (line.Count == 0 ? line.Last != 0 : line.Last < line.Opened || line.Count > line.Last - line.Opened + 1))
             throw Invalid();
-        if (legacy) line.Earnings = 10L * line.Count;
-        else if (!long.TryParse(fields[5], NumberStyles.None, CultureInfo.InvariantCulture, out line.Earnings) ||
-                 line.Earnings != (long)Network.Routes[id].Net * line.Count)
+        if (version == 1)
+        {
+            line.Earnings = 10L * line.Count;
+            return;
+        }
+        var route = Network.Routes[id];
+        if (!long.TryParse(fields[5], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out line.Earnings))
             throw Invalid();
+        if (version == 2)
+        {
+            if (line.Earnings != (long)route.LegacyNet * line.Count) throw Invalid();
+            return;
+        }
+        line.Frequency = Number(fields[6]);
+        line.LastRiders = fields[7] == "-1" ? -1 : Number(fields[7]);
+        if (line.Frequency > 2 || line.LastRiders > Traffic.Seats(2) ||
+            !int.TryParse(fields[8], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out line.LastNet))
+            throw Invalid();
+        // A migrated line has no passenger count until the first v0.3 settlement.
+        if (line.LastRiders < 0)
+        {
+            if (line.LastNet != 0 || line.Earnings != (long)route.LegacyNet * line.Count) throw Invalid();
+            return;
+        }
+        bool possible = false;
+        int revenue = (line.LastRiders * route.Rate + 50) / 100;
+        for (int f = 0; f <= 2; f++)
+            if (line.LastRiders <= Traffic.Seats(f) && line.LastNet == revenue - Traffic.OperatingCost(route, f))
+                possible = true;
+        long earlier = line.Count - 1L;
+        if (!possible || earlier < 0 || line.Earnings < line.LastNet - earlier * Traffic.OperatingCost(route, 2) ||
+            line.Earnings > line.LastNet + earlier * 2 * route.Rate) throw Invalid();
     }
 
     internal static Ledger Load(int day)
@@ -72,17 +102,18 @@ internal sealed class Ledger
         string[] parts = raw.Split('|');
         if (parts[0] == "1" && parts.Length == 5)
         {
-            ledger.ReadLine(0, parts, day, true);
+            ledger.ReadLine(0, parts, day, 1);
             ledger.Levels[0] = ledger.Levels[1] = 1;
             return ledger;
         }
-        if (parts[0] != "2" || parts.Length < 3 || parts.Length > ledger.Lines.Length + 2 ||
+        int version = parts[0] switch { "2" => 2, "3" => 3, _ => throw Invalid() };
+        if (parts.Length < 3 || parts.Length > ledger.Lines.Length + 2 ||
             parts[1].Length != ledger.Levels.Length) throw Invalid();
         for (int i = 2; i < parts.Length; i++)
         {
             string[] fields = parts[i].Split(',');
-            if (fields.Length != 6) throw Invalid();
-            ledger.ReadLine(Number(fields[0]), fields, day, false);
+            if (fields.Length != (version == 2 ? 6 : 9)) throw Invalid();
+            ledger.ReadLine(Number(fields[0]), fields, day, version);
         }
         for (int i = 0; i < ledger.Levels.Length; i++)
         {
@@ -177,23 +208,47 @@ internal sealed class Ledger
         current.Commit(0);
     }
 
+    internal static void SetFrequency(int id, int frequency)
+    {
+        Ledger current = Load(StoreStation.GetDayCounter());
+        Service line = current.Lines[id];
+        if (!line.Built || line.Frequency == frequency) return;
+        if ((uint)frequency > 2) throw new InvalidOperationException("班次无效。");
+        line.Frequency = frequency;
+        current.Commit(0);
+    }
+
+    // Routes now share the same passengers. Once a network has settled, even
+    // adding a route must not let the same passengers travel twice that day.
+    internal bool Settled(int day)
+    {
+        foreach (var line in Lines)
+            if (line.Last == day) return true;
+        return false;
+    }
+
     internal static int Settle()
     {
         if (!PlayerStore.HasInstance) return 0;
         int day = StoreStation.GetDayCounter();
         Ledger current = Load(day);
-        int total = 0;
+        if (current.Settled(day)) return 0;
+        var traffic = new Traffic(current, day);
+        // Cancel a loss-making timetable before dispatch. The pawn shop never
+        // has to fund a deficit, but individual services can cross-subsidize.
+        if (traffic.Expenses == 0 || traffic.Net < 0) return 0;
         for (int i = 0; i < current.Lines.Length; i++)
         {
             Service line = current.Lines[i];
-            if (!line.Running || line.Last >= day) continue;
-            int net = Network.Routes[i].Net;
+            if (!line.Running) continue;
+            var flow = traffic.Lines[i];
             line.Last = day;
             line.Count++;
-            line.Earnings = checked(line.Earnings + net);
-            total = checked(total + net);
+            line.LastRiders = flow.Riders;
+            line.LastNet = flow.Net;
+            line.Earnings = checked(line.Earnings + flow.Net);
         }
-        if (total != 0) current.Commit(total);
-        return total;
+        current.Commit(traffic.Net);
+        return traffic.Net;
     }
 }

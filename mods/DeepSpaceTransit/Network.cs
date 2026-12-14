@@ -22,16 +22,17 @@ internal sealed class Station
 
 internal sealed class Route
 {
-    internal readonly int A, B, Cost, Fares, Expenses;
-    internal int Net => Fares - Expenses;
+    internal readonly int A, B, Cost, Rate, Expenses;
+    internal int LegacyNet => Rate - Expenses;
+    internal int Minutes => 7 + Expenses / 2;
     internal string Name => Network.Stations[A].Short + " — " + Network.Stations[B].Short;
 
-    internal Route(int a, int b, int cost, int fares, int expenses)
+    internal Route(int a, int b, int cost, int rate, int expenses)
     {
         A = a;
         B = b;
         Cost = cost;
-        Fares = fares;
+        Rate = rate;
         Expenses = expenses;
     }
 

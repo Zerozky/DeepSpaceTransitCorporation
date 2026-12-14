@@ -1,0 +1,196 @@
+using System;
+using System.Collections.Generic;
+
+namespace DeepSpaceTransit;
+
+internal sealed class LineFlow
+{
+    internal int Capacity, Riders, Blocked, Cost, Rate, Minutes;
+    internal int Revenue => (Riders * Rate + 50) / 100;
+    internal int Net => Revenue - Cost;
+}
+
+internal sealed class StationFlow
+{
+    internal int Capacity, Entries, Exits, Transfers, Blocked;
+    internal int Used => Entries + Exits + Transfers;
+}
+
+// One deterministic day. The preview, construction quote and sleep hook all use
+// the same model. Each completed trip reserves every leg and station together.
+internal sealed class Traffic
+{
+    internal readonly LineFlow[] Lines = new LineFlow[Network.Routes.Length];
+    internal readonly StationFlow[] Stops = new StationFlow[Network.Stations.Length];
+    internal readonly int[] Requested = new int[3], Served = new int[3];
+    internal readonly bool Weekend;
+    internal int Demand, Trips, Transfers, Diverted, Revenue, Expenses;
+    internal int Missed => Demand - Trips;
+    internal int Net => Revenue - Expenses;
+    internal int Payout => Math.Max(0, Net);
+
+    private const int TransferPenalty = 9, DetourLimit = 16, Infinity = 100000;
+    private readonly int n = Network.Stations.Length;
+    private readonly int[,] cost, first;
+    private bool dirty;
+
+    internal static int Throughput(int level) => level switch { 1 => 125, 2 => 245, 3 => 450, _ => 0 };
+    internal static int Seats(int frequency) => frequency switch { 0 => 64, 1 => 112, _ => 176 };
+    internal static int OperatingCost(Route route, int frequency) =>
+        (route.Expenses * (frequency switch { 0 => 70, 1 => 100, _ => 155 }) + 50) / 100;
+
+    internal Traffic(Ledger ledger, int day, int preview = -1)
+    {
+        Weekend = (day - 1) % 7 >= 5;
+        cost = new int[n, n];
+        first = new int[n, n];
+        for (int i = 0; i < n; i++)
+            Stops[i] = new StationFlow { Capacity = Throughput(ledger.Levels[i]) };
+        for (int i = 0; i < Lines.Length; i++)
+        {
+            var route = Network.Routes[i];
+            var service = ledger.Lines[i];
+            var flow = Lines[i] = new LineFlow();
+            if (!service.Running && i != preview) continue;
+            int f = service.Frequency;
+            flow.Capacity = Seats(f);
+            flow.Rate = route.Rate;
+            flow.Cost = OperatingCost(route, f);
+            int wait = f switch { 0 => 12, 1 => 6, _ => 3 };
+            flow.Minutes = route.Minutes + wait;
+            Expenses += flow.Cost;
+            if (Stops[route.A].Capacity == 0) Stops[route.A].Capacity = Throughput(1);
+            if (Stops[route.B].Capacity == 0) Stops[route.B].Capacity = Throughput(1);
+        }
+        if (Expenses == 0) return;
+        FindPaths();
+        Allocate();
+        foreach (var flow in Lines) Revenue += flow.Revenue;
+    }
+
+    // First-edge matrix on the residual network. All edge weights are positive.
+    // Charge the transfer penalty only when joining two nonempty paths.
+    private void FindPaths()
+    {
+        dirty = false;
+        for (int a = 0; a < n; a++)
+            for (int b = 0; b < n; b++)
+                cost[a, b] = a == b ? 0 : Infinity;
+        for (int i = 0; i < Lines.Length; i++)
+        {
+            var flow = Lines[i];
+            var route = Network.Routes[i];
+            int a = route.A, b = route.B;
+            if (flow.Riders == flow.Capacity || Full(a) || Full(b)) continue;
+            cost[a, b] = cost[b, a] = flow.Minutes + flow.Rate / 4;
+            first[a, b] = first[b, a] = i;
+        }
+        for (int k = 0; k < n; k++)
+            for (int a = 0; a < n; a++)
+                for (int b = 0; b < n; b++)
+                {
+                    int via = cost[a, k] + TransferPenalty + cost[k, b];
+                    if (via >= cost[a, b]) continue;
+                    cost[a, b] = via;
+                    first[a, b] = first[a, k];
+                }
+    }
+
+    private bool Full(int station) => Stops[station].Used == Stops[station].Capacity;
+
+    private sealed class Group
+    {
+        internal int Origin, Destination, Purpose, Count, Budget;
+    }
+
+    private void Allocate()
+    {
+        var groups = new List<Group>();
+        int rounds = 0;
+        for (int a = 0; a < n; a++)
+            for (int b = 0; b < n; b++)
+            {
+                if (a == b || cost[a, b] == Infinity) continue;
+                var from = Network.Stations[a];
+                var to = Network.Stations[b];
+                // Calibrated game-scale gravity model. A remote destination loses
+                // demand as the square of the generalized cost of getting there.
+                double access = 32.0 / (12 + cost[a, b]);
+                double scale = from.Population / 1000.0 * access * access;
+                void Add(int purpose, double attraction)
+                {
+                    int count = (int)(scale * attraction + 0.5);
+                    if (count == 0) return;
+                    groups.Add(new Group { Origin = a, Destination = b, Purpose = purpose,
+                        Count = count, Budget = cost[a, b] + DetourLimit });
+                    rounds = Math.Max(rounds, count);
+                    Requested[purpose] += count;
+                    Demand += count;
+                }
+                Add(0, to.Jobs / 5000.0 * (Weekend ? 0.42 : 1));
+                Add(1, to.Prosperity / 70.0 * (b == 3 ? 1.8 : 1) * (Weekend ? 1.45 : 1));
+                Add(2, (b == 6 ? 2.6 : to.Prosperity / 380.0) * (Weekend ? 2.5 : 1));
+            }
+
+        // Spread each OD group proportionally across the day, including small
+        // groups. Rotate the tie-break to avoid filling a hub in station-ID order.
+        int[,] preferred = (int[,])first.Clone();
+        for (int t = 0; t < rounds; t++)
+            for (int j = 0; j < groups.Count; j++)
+            {
+                int idx = (j + t) % groups.Count;
+                var group = groups[idx];
+                int phase = idx * 37 % rounds;
+                if ((t * group.Count + phase) % rounds >= group.Count) continue;
+                if (dirty) FindPaths();
+                if (cost[group.Origin, group.Destination] > group.Budget)
+                    RecordBlock(group.Origin, group.Destination, preferred);
+                else
+                    Board(group, preferred);
+            }
+    }
+
+    private void Board(Group group, int[,] preferred)
+    {
+        int a = group.Origin, b = group.Destination;
+        Stops[a].Entries++;
+        dirty |= Full(a);
+        bool diverted = false;
+        while (a != b)
+        {
+            int id = first[a, b];
+            diverted |= id != preferred[a, b];
+            var flow = Lines[id];
+            flow.Riders++;
+            dirty |= flow.Riders == flow.Capacity;
+            a = Network.Routes[id].Other(a);
+            if (a == b) Stops[a].Exits++;
+            else
+            {
+                Stops[a].Transfers++;
+                Transfers++;
+            }
+            dirty |= Full(a);
+        }
+        if (diverted) Diverted++;
+        Served[group.Purpose]++;
+        Trips++;
+    }
+
+    // Attribute each missed passenger once, to the first saturated resource on
+    // their original itinerary. No partial boarding or revenue from a failed trip.
+    private void RecordBlock(int a, int b, int[,] preferred)
+    {
+        while (a != b && !Full(a))
+        {
+            int id = preferred[a, b];
+            if (Lines[id].Riders == Lines[id].Capacity)
+            {
+                Lines[id].Blocked++;
+                return;
+            }
+            a = Network.Routes[id].Other(a);
+        }
+        Stops[a].Blocked++;
+    }
+}

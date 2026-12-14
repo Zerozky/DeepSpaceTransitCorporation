@@ -21,7 +21,9 @@ public sealed class TransitPanel : MonoBehaviour
     private ModLog log;
     private Ledger ledger;
     private int station, route = -1, balance, day;
-    private bool assets;
+    private enum Page { Map, Flow, Assets }
+    private Page page;
+    private Traffic traffic;
 
     internal void Bind(ModLog logger)
     {
@@ -29,7 +31,7 @@ public sealed class TransitPanel : MonoBehaviour
         Close();
         station = 0;
         route = -1;
-        assets = false;
+        page = Page.Map;
     }
 
     internal void Close()
@@ -69,7 +71,7 @@ public sealed class TransitPanel : MonoBehaviour
         font = ui.Last.Rect.GetComponentInChildren<TMP_Text>(true).font;
         ui.Last.SetVisible(false);
         var area = ((RectTransform)window.Rect.parent).rect;
-        float scale = Mathf.Min(1f, Mathf.Min((area.width - 16) / (Width + 24), (area.height - 16) / (Height + 54)));
+        float scale = Mathf.Min(1.25f, Mathf.Min((area.width - 16) / (Width + 24), (area.height - 16) / (Height + 54)));
         if (scale > 0) window.Rect.localScale = Vector3.one * scale;
         ui.Show();
         Draw();
@@ -127,7 +129,7 @@ public sealed class TransitPanel : MonoBehaviour
     {
         station = id;
         route = -1;
-        assets = false;
+        page = Page.Map;
         Draw();
     }
 
@@ -160,40 +162,43 @@ public sealed class TransitPanel : MonoBehaviour
         day = StoreStation.GetDayCounter();
         balance = PlayerStore.Instance.GetCash();
         Box(0, 0, Width, 3, Teal);
-        Label(16, 8, 150, 34, $"第 {day} 天", Blue, 18);
-        cash = Label(156, 8, 270, 34, BalanceText(), White, 18);
+        Label(16, 8, 146, 34, $"第 {day} 天   {((day - 1) % 7 >= 5 ? "周末" : "平日")}", Blue, 18);
+        cash = Label(156, 8, 208, 34, BalanceText(), White, 18);
         Button(908, 10, 42, 30, "关闭", Close, Tile, White, 14);
         try { ledger = Ledger.Load(day); }
         catch (Exception ex) { Label(24, 96, 900, 48, ex.Message, Gold); return; }
 
-        int count = 0, active = 0, net = 0;
+        traffic = new Traffic(ledger, day);
+        int count = 0, active = 0;
         long earnings = 0;
-        for (int i = 0; i < ledger.Lines.Length; i++)
+        foreach (var line in ledger.Lines)
         {
-            Service line = ledger.Lines[i];
             if (line.Built) count++;
-            if (line.Running)
-            {
-                active++;
-                if (line.Last < day) net += Network.Routes[i].Net;
-            }
+            if (line.Running) active++;
             earnings += line.Earnings;
         }
-        Label(428, 8, 190, 34, $"今晚预计  +{net:N0}", Teal, 18);
-        Button(660, 10, 116, 30, "航线星图", () => { assets = false; Draw(); }, assets ? Tile : Teal, assets ? White : Ink);
-        Button(782, 10, 116, 30, "公司资产", () => { assets = true; Draw(); }, assets ? Teal : Tile, assets ? Ink : White);
-        if (assets) DrawAssets(count, active, earnings);
+        string forecast = ledger.Settled(day) ? "今日已结算" : traffic.Net < 0 ? "亏损停班  0" : $"今晚预计  +{traffic.Payout:N0}";
+        Label(368, 8, 176, 34, forecast, traffic.Net < 0 ? Gold : Teal, 18);
+        void Tab(int x, string title, Page target) =>
+            Button(x, 10, 112, 30, title, () => { page = target; Draw(); },
+                page == target ? Teal : Tile, page == target ? Ink : White);
+        Tab(554, "航线星图", Page.Map);
+        Tab(672, "客流预测", Page.Flow);
+        Tab(790, "公司资产", Page.Assets);
+        if (page == Page.Assets) DrawAssets(count, active, earnings);
+        else if (page == Page.Flow) DrawTraffic();
         else DrawMap();
         Box(638, 50, 312, 390, Panel);
         if (route < 0) DrawStation(confirm);
         else DrawRoute(confirm);
         Box(10, 448, 940, 1, Tile);
         Label(16, 450, 928, 30, notice.Length > 0 ? notice :
-            $"持有 {count} / {Network.Routes.Length}    运营 {active}    累计运营净额 +{earnings:N0}     |     入睡结算，随游戏保存。Home / Esc 关闭",
-            notice.Length > 0 ? Gold : Dim, 15);
+            traffic.Net < 0 ? "今日方案预计亏损，全网停班且不扣款。请尝试减班或暂停亏损航线。" :
+            $"持有 {count} / {Network.Routes.Length}    运营 {active}    累计净额 {Signed(earnings)}     |     送达 {traffic.Trips} 人    换乘 {traffic.Transfers} 次    未运 {traffic.Missed} 人     |     入睡结算",
+            notice.Length > 0 || traffic.Net < 0 ? Gold : Dim, 15);
     }
 
-    private int ColorOf(int id) => ledger.Lines[id].Running ? Teal : ledger.Lines[id].Built ? Gold : Planned;
+    private int ColorOf(int id) => traffic.Lines[id].Blocked > 0 ? Coral : ledger.Lines[id].Running ? Teal : ledger.Lines[id].Built ? Gold : Planned;
 
     private void DrawMap()
     {
@@ -224,23 +229,73 @@ public sealed class TransitPanel : MonoBehaviour
             int id = i;
             var s = Network.Stations[i];
             bool selected = route < 0 ? station == i : Network.Routes[route].Other(i) >= 0;
-            int color = selected ? Blue : ledger.Levels[i] > 0 ? Teal : Planned;
+            int color = selected ? Blue : traffic.Stops[i].Blocked > 0 ? Coral : ledger.Levels[i] > 0 ? Teal : Planned;
             Box(s.X - 47, top + s.Y - 18, 94, 36, color);
             Button(s.X - 45, top + s.Y - 16, 90, 32, s.Short, () => SelectStation(id),
                    selected ? Blue : Panel, selected ? Ink : White);
             for (int k = 0; k < ledger.Levels[i]; k++)
                 Box(s.X - 39 + k * 10, top + s.Y + 14, 7, 4, Teal);
         }
-        Label(24, 406, 308, 28, "点站名查看详情，点编号管理航线", Dim, 15);
+        Label(24, 406, 308, 28, "点站名或编号查看详情", Dim, 15);
+        Label(266, 406, 70, 28, "拥堵", Coral);
         Label(342, 406, 70, 28, "待建", Dim);
         Label(412, 406, 70, 28, "运营", Teal);
         Label(482, 406, 70, 28, "停运", Gold);
         Label(552, 406, 70, 28, "选中", Blue);
     }
 
+    private const int Coral = 0xFF907A;
+    private static string Signed(long value) => value.ToString("+0;-0;0");
+
+    private void DrawTraffic()
+    {
+        int[] values = { traffic.Demand, traffic.Trips, traffic.Transfers, traffic.Missed };
+        string[] titles = { "可达需求", "送达人数", "换乘次数", "未能登乘" };
+        for (int i = 0; i < 4; i++)
+        {
+            int x = 10 + i * 156;
+            Box(x, 50, 150, 74, Panel);
+            Label(x + 12, 56, 126, 24, titles[i], Dim, 15);
+            Label(x + 12, 80, 126, 38, $"{values[i]:N0}", i == 3 && values[i] > 0 ? Coral : Teal, 24);
+        }
+        Box(10, 130, 618, 104, Panel);
+        string[] purposes = { "通勤", "购物", "旅游" };
+        for (int i = 0; i < purposes.Length; i++)
+        {
+            int y = 140 + i * 28, demand = traffic.Requested[i], served = traffic.Served[i];
+            Label(24, y, 60, 24, purposes[i]);
+            Box(88, y + 7, 200, 10, Tile);
+            if (demand > 0) Box(88, y + 7, 200f * served / demand, 10, i == 0 ? Blue : i == 1 ? Teal : Gold);
+            Label(302, y, 116, 24, $"{served} / {demand}", White, 15);
+        }
+        Label(432, 140, 180, 24, $"绕行送达   {traffic.Diverted} 人", Blue);
+        Label(432, 168, 180, 24, $"票款 {traffic.Revenue}    成本 {traffic.Expenses}");
+        Label(432, 196, 180, 24, $"全网净额   {Signed(traffic.Net)}", traffic.Net < 0 ? Coral : Teal);
+        Label(16, 240, 600, 30, "拥堵位置     /     流失人数前四位，点击处理", Gold);
+        int rank = 0;
+        var blocks = new System.Collections.Generic.List<(int lost, int id, bool stop)>();
+        for (int i = 0; i < traffic.Lines.Length; i++)
+            if (traffic.Lines[i].Blocked > 0) blocks.Add((traffic.Lines[i].Blocked, i, false));
+        for (int i = 0; i < traffic.Stops.Length; i++)
+            if (traffic.Stops[i].Blocked > 0) blocks.Add((traffic.Stops[i].Blocked, i, true));
+        blocks.Sort((a, b) => b.lost.CompareTo(a.lost));
+        foreach (var block in blocks)
+        {
+            if (rank == 4) break;
+            int id = block.id;
+            string target = block.stop ? Network.Stations[id].Name : $"{id + 1:00}    {Network.Routes[id].Name}";
+            string hint = block.stop ? "航站已满" : "航线满载";
+            Button(12, 274 + rank++ * 36, 614, 32, $"{target}      {hint}      流失 {block.lost} 人",
+                () => { if (block.stop) SelectStation(id); else SelectRoute(id); }, Tile, White);
+        }
+        if (rank == 0)
+            Label(18, 286, 590, 42, traffic.Demand == 0 ? "开通航线后，这里会显示沿线需求。" : "当前班次能满足全部可达需求。", Dim);
+        Label(16, 416, 610, 24, "仅统计已连通站点。每次出行计一人，换乘分段购票。", Dim, 14);
+    }
+
     private void DrawAssets(int count, int active, long earnings)
     {
-        Label(20, 53, 602, 32, $"线路资产     运营 {active}     停运 {count - active}     累计净额 +{earnings:N0}", Teal, 18);
+        Label(20, 53, 602, 32, $"线路资产     运营 {active}     停运 {count - active}     累计净额 {Signed(earnings)}", Teal, 18);
         if (count == 0) Label(20, 170, 600, 60, "尚未持有航线。返回星图，点编号查看建设报价。", Dim);
         int index = 0;
         for (int i = 0; i < ledger.Lines.Length; i++)
@@ -249,7 +304,7 @@ public sealed class TransitPanel : MonoBehaviour
             if (!line.Built) continue;
             int id = i;
             var edge = Network.Routes[i];
-            string amount = line.Running ? $"+{edge.Net}/日" : "停运";
+            string amount = line.Running ? $"{traffic.Lines[i].Riders}人  {Signed(traffic.Lines[i].Net)}" : "停运";
             Button(16 + index / 8 * 308, 92 + index % 8 * 43, 300, 36,
                    $"{id + 1:00}    {edge.Name}    {amount}", () => SelectRoute(id),
                    id == route ? Blue : Tile, id == route ? Ink : ColorOf(id));
@@ -265,13 +320,15 @@ public sealed class TransitPanel : MonoBehaviour
         Label(654, 94, 280, 26, $"{s.Industry}     繁荣 {s.Prosperity}     地价 {s.LandPrice}", Gold);
         Label(654, 122, 280, 26, $"人口 {s.Population:N0}     岗位 {s.Jobs:N0}", Dim);
         Box(654, 158, 280, 1, Planned);
-        Label(654, 166, 280, 26, level == 0 ? "首条航线含简易航站楼" :
+        Label(654, 166, 280, 26, level == 0 ? "首条航线含简易站 · 125 人/日" :
               $"航站 Lv.{level}      运营席位 {ledger.At(id, true)} / {Network.Capacity(level)}", Teal);
         if (ledger.CanUpgrade(id))
-            Purchase(200, $"升级至 {Network.Capacity(level + 1)} 席", Network.UpgradeCost(level),
+            Purchase(200, $"升 {Network.Capacity(level + 1)} 席 · {Traffic.Throughput(level + 1)} 人", Network.UpgradeCost(level),
                      confirm, () => Ledger.Upgrade(id, level));
         else Label(654, 200, 280, 32, level == 0 ? "选择下方目的地查看报价" : "已能覆盖所有相邻航线", Dim, 15);
-        Label(654, 240, 280, 24, "相邻航线    /    目的地", Blue, 15);
+        var stop = traffic.Stops[id];
+        Label(654, 240, 280, 24, level == 0 ? "相邻航线    /    目的地" :
+              $"吞吐 {stop.Used}/{stop.Capacity}   换乘 {stop.Transfers}   流失 {stop.Blocked}", stop.Blocked > 0 ? Coral : Blue, 15);
         int y = 268;
         for (int i = 0; i < Network.Routes.Length; i++)
         {
@@ -291,14 +348,42 @@ public sealed class TransitPanel : MonoBehaviour
         int id = route;
         var edge = Network.Routes[id];
         var line = ledger.Lines[id];
-        Label(654, 60, 280, 32, $"{id + 1:00}    {edge.Name}", White, 20);
-        Label(654, 100, 280, 26, $"{line.Status}     每日净额  +{edge.Net}", line.Built ? ColorOf(id) : Blue, 18);
-        Label(654, 132, 280, 26, $"票款 {edge.Fares}     成本 {edge.Expenses}     建设 {edge.Cost}", Dim);
-        Box(654, 166, 280, 1, Planned);
-        Label(654, 176, 280, 26, line.Built ? $"第 {line.Opened} 天开通    运营 {line.Count} 天" : "建设费包含两端所需的简易站");
-        Label(654, 206, 280, 26, line.Built ? $"累计运营净额  +{line.Earnings:N0}" : $"预计回本  {(edge.Cost + edge.Net - 1) / edge.Net} 个运营日");
-        Label(654, 236, 280, 26, line.Last == 0 ? "尚无结算记录" : $"最近结算    第 {line.Last} 天", Dim);
         int full = line.Running ? -1 : ledger.FullStation(edge);
+        var plan = line.Running || full >= 0 ? traffic : new Traffic(ledger, day, id);
+        var flow = plan.Lines[id];
+        Label(654, 56, 280, 32, $"{id + 1:00}    {edge.Name}", White, 20);
+        Label(654, 88, 280, 24, $"{line.Status}    每百人 {edge.Rate} 点    航程 {edge.Minutes} 分", Dim, 15);
+        if (full >= 0)
+        {
+            Label(654, 118, 280, 26, $"建设 {edge.Cost}    预计成本 {Traffic.OperatingCost(edge, line.Frequency)}/日");
+            Label(654, 150, 280, 26, "腾出席位后可试算客流", Gold);
+        }
+        else
+        {
+            string prefix = line.Running ? "今日" : "开行后";
+            Label(654, 116, 280, 26, $"{prefix} {flow.Riders} / {flow.Capacity} 人    流失 {flow.Blocked}", flow.Blocked > 0 ? Coral : Blue);
+            Label(654, 144, 280, 26, $"票款 {flow.Revenue}    成本 {flow.Cost}    净额 {Signed(flow.Net)}", flow.Net < 0 ? Coral : Teal);
+        }
+        if (line.Built)
+        {
+            string last = line.LastRiders < 0 ? "暂无客流" : $"{line.LastRiders} 人  {Signed(line.LastNet)}";
+            Label(654, 174, 280, 24, $"已运营 {line.Count} 天    累计净额 {Signed(line.Earnings)}", White, 15);
+            Label(654, 198, 280, 24, line.Last == 0 ? "尚无结算记录" : $"上次  第 {line.Last} 天   {last}", Dim, 15);
+            string[] modes = { "减班", "常规", "加班" };
+            for (int i = 0; i < modes.Length; i++)
+            {
+                int mode = i;
+                bool selected = mode == line.Frequency;
+                Button(654 + i * 95, 234, 90, 32, modes[i], () => Act(() => Ledger.SetFrequency(id, mode)),
+                       selected ? Blue : Tile, selected ? Ink : White);
+            }
+        }
+        else
+        {
+            Label(654, 182, 280, 26, $"建设 {edge.Cost}    含两端简易站");
+            if (full < 0)
+                Label(654, 214, 280, 28, $"建成后全网净额 {Signed(plan.Net)}", plan.Net < 0 ? Coral : Teal);
+        }
         if (full >= 0)
         {
             Label(654, 273, 280, 30, "席位已满，升级或暂停其他航线", Gold);
@@ -306,8 +391,9 @@ public sealed class TransitPanel : MonoBehaviour
         }
         else
         {
-            Label(654, 273, 280, 30, !line.Built ? "开通后立即运营，入睡时结算" :
-                  line.Running ? "暂停释放席位，恢复免费" : "停运不收费，恢复后不补发", Dim);
+            string hint = plan.Net < 0 ? "全网亏损，当天停班不扣款" :
+                line.Built ? "调班改变座位、候车时间和成本" : "开通后按实际载客量结算";
+            Label(654, 273, 280, 30, hint, plan.Net < 0 ? Coral : Dim);
             if (!line.Built) Purchase(310, "建设航线", edge.Cost, confirm, () => Ledger.Build(id));
             else Button(654, 310, 280, 36, line.Running ? "暂停运营" : "恢复运营",
                         () => Act(() => Ledger.SetRunning(id, !line.Running)), line.Running ? Gold : Teal, Ink);

@@ -1,0 +1,81 @@
+PASS manifest, version and packaged assembly
+PASS native manifest parser
+Game scan: methods=117, flags=0, capabilities=, error=
+PASS native mod scan
+PASS ten stations, fifteen unique valid routes
+PASS opt-in only
+PASS insufficient funds
+01 weekday: demand=87, served=87, transfers=0, rerouted=0, missed=0, revenue=14, cost=6, net=8
+PASS exact funds and duplicate construction
+PASS direct passengers and actual receipts
+PASS weekend travel mix and variable revenue
+PASS day 4 settles forecast once
+PASS game saves playerCash
+PASS game saves modData
+PASS game saves dayCounter
+PASS fresh slot B isolated
+PASS slot A ES3 round trip, no replay
+PASS next operating day
+PASS ES3 paused, no costs or demand
+PASS resume without fee or backfill
+PASS v0.1 test slot read and duplicate build do not rewrite or charge
+PASS full terminal blocks construction before charging
+PASS migration and stale upgrade confirmation
+PASS preview cannot change ledger
+01+02 weekday: demand=275, served=197, transfers=27, rerouted=0, missed=78, revenue=45, cost=16, net=29
+PASS shared interchange and build quote
+PASS crowding attributed to saturated leg
+PASS two routes settle once, history preserved
+PASS occupied slot blocks resume
+PASS network cannot resell the same passengers after changes
+PASS invalid frequency blocked
+PASS ES3 preserves frequency, levels, mixed operations and settlement
+PASS maximum level and cost
+PASS insufficient upgrade funds
+PASS aggregate overflow has no partial payment
+PASS paused legacy slot remains untouched
+PASS legacy resume preserves paid day and earnings
+PASS v0.2 test slot previews without rewrite
+01+02 extra departures: demand=308, served=209, transfers=28, rerouted=0, missed=99, revenue=48, cost=22, net=26
+PASS headway affects demand, seats and cost
+PASS terminal throughput limits shared passenger flow
+01+02 expanded terminal: demand=308, served=245, transfers=40, rerouted=0, missed=63, revenue=60, cost=22, net=38
+PASS terminal expansion releases passenger capacity
+PASS v0.2 migration, variable settlement, reload and replay
+PASS no phantom transfers after suspension
+15 alone: demand=11, served=11, transfers=0, rerouted=0, missed=0, revenue=2, cost=7, net=-5
+PASS loss-making network cancels without debiting shop
+PASS other lines can subsidize a loss and persist negative earnings
+05 weekday: demand=43, served=43, transfers=0, rerouted=0, missed=0, revenue=5, cost=5, net=0
+PASS break-even line still records passengers and paid day
+Full network: demand=1308, served=980, transfers=340, rerouted=26, missed=328, revenue=313, cost=151, net=162
+PASS all fifteen routes settle together once
+PASS 1000 network samples conserve trips, transfers and bottlenecks with rerouting
+Diverted journeys across samples: 6290
+PASS unsubscribed sleep hook
+PASS reject build on invalid record garbage
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 4|1|1|4|4
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 3|1100000000|0,1,1,1,1,10,3,-1,0
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 3|1100000000|0,1,1,1,1,10,1,177,10
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 3|1100000000|0,1,1,1,1,10,1,0,10
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 3|1100000000|0,1,1,1,1,-99,1,0,-6
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 1|1|1|9|10
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 1|1|1|14|1
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 2|1100000000|0,1,1,1,1,10|0,1,1,1,1,10
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 2|1100000000|15,1,1,0,0,0
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 2|1000000000|0,1,1,0,0,0
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 2|1100000000|0,1,1,1,1,11
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 2|1110000000|0,1,1,0,0,0|1,1,1,0,0,0
+PASS preserve invalid record on sleep
