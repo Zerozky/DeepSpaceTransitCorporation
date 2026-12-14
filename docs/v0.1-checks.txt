@@ -1,0 +1,24 @@
+PASS manifest, version and packaged assembly
+PASS native manifest parser
+Game scan: methods=32, flags=0, capabilities=, error=
+PASS native mod scan
+PASS opt-in only
+PASS insufficient funds
+PASS exact funds and duplicate construction
+PASS day 4 pays once
+PASS game saves playerCash
+PASS game saves modData
+PASS game saves dayCounter
+PASS fresh slot B isolated
+PASS ES3 cash, day and mod data round trip
+PASS slot A round trip, no replay
+PASS next operating day
+PASS paused, no payment
+PASS ES3 paused state
+PASS resume without fee or backfill
+PASS unsubscribed sleep hook
+PASS overflow guard
+PASS invalid or newer record preserved: garbage
+PASS invalid or newer record preserved: 2|1|1|4|4
+PASS invalid or newer record preserved: 1|1|1|9|10
+PASS invalid or newer record preserved: 1|1|1|13|1

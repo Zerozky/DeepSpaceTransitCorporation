@@ -1,0 +1,10 @@
+.tools/
+**/bin/
+**/obj/
+dist/
+*.user
+.vs/
+*.local.ps1
+*.es3
+*.dll
+*.pdb

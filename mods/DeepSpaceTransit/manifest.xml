@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Manifest>
+  <ID>zeroz_deep_space_transit</ID>
+  <Name>深空运输公司</Name>
+  <Author>zeroz</Author>
+  <ModVersion>0.1.0</ModVersion>
+  <Description>读取存档后按 Home 管理试运营航线。开通花费 100 信用点，每个运营日净收益 10。默认不开通，建议使用测试存档。</Description>
+  <GameVersions><Version>1.0.1.5</Version></GameVersions>
+  <Prerequisites />
+  <Assemblies><Assembly>DeepSpaceTransit.dll</Assembly></Assemblies>
+  <Capabilities />
+</Manifest>
