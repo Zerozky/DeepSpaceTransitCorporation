@@ -108,7 +108,7 @@ internal static class Program
 
         var single = Today();
         Report("01 weekday", single);
-        Check(Cash() == 0 && State().StartsWith("4|1100000000|0,4,1,0,0,0,1,-1,0|"), "exact funds and duplicate construction");
+        Check(Cash() == 0 && State().StartsWith("5|1100000000|0,4,1,0,0,0,1,-1,0|"), "exact funds and duplicate construction");
         Check(Balanced(single) && single.Net > 0 && single.Transfers == 0 && single.Trips == single.Lines[0].Riders &&
               single.Revenue == (single.Trips * 16 + 50) / 100 && single.Expenses == 6, "direct passengers and actual receipts");
         var weekend = new Traffic(Read(), 6);
@@ -144,10 +144,14 @@ internal static class Program
             StoreStation.Instance.dayCounter = ES3.Deserialize<int>(File.ReadAllBytes(stationFile),opts);
         }
         string day4 = State();
+        var firstReport = Read().History.Latest;
+        Check(Read().History.Days.Count == 1 && firstReport.Day == 4 && firstReport.Paid == Cash() &&
+              firstReport.Revenue == single.Revenue && firstReport.Expenses == single.Expenses &&
+              firstReport.Trips == single.Trips && firstReport.Missed == single.Missed, "one actual report after duplicate sleep");
         Save();
         Reset(1, 200);
         Sleep();
-        Check(Cash() == 200 && State() == null && Today().Demand == 0, "fresh slot B isolated");
+        Check(Cash() == 200 && State() == null && Today().Demand == 0 && Read().History.Latest == null, "fresh slot B isolated");
         Restore();
         Sleep();
         Check(Cash() == single.Net && State() == day4 && StoreStation.GetDayCounter() == 4, "slot A ES3 round trip, no replay");
@@ -160,10 +164,14 @@ internal static class Program
         Save();
         Restore();
         Check(Cash() == 2 * single.Net && !Read().Lines[0].Running && Today().Expenses == 0, "ES3 paused, no costs or demand");
-        StoreStation.Instance.dayCounter = 10;
+        StoreStation.Instance.dayCounter = 11;
         Ledger.SetRunning(0, true);
         Sleep();
         Check(Cash() == 3 * single.Net && Read().Lines[0].Earnings == Cash(), "resume without fee or backfill");
+        Check(Read().History.Days.Select(d => d.Day).SequenceEqual(new[] { 4, 5, 6, 11 }) &&
+              Read().History.Days[2].Paid == 0 && Read().History.Days[2].Expenses == 0, "idle day recorded without inventing missing days");
+        Check(Read().History.Rank(Read(), Today(), Ranking.Week).Single().net == 2 * single.Net,
+              "seven calendar days exclude day four across a gap");
 
         Reset(2, 455);
         ModHelper.SetModData(id, "company", "1|1|1|1|1");
@@ -173,7 +181,7 @@ internal static class Program
         ExpectBlocked(() => Ledger.Build(1), "full terminal blocks construction before charging");
         Ledger.Upgrade(0, 1);
         Ledger.Upgrade(0, 1);
-        Check(Cash() == 395 && State().StartsWith("4|2100000000|0,1,1,1,1,10,1,-1,0|"), "migration and stale upgrade confirmation");
+        Check(Cash() == 395 && State().StartsWith("5|2100000000|0,1,1,1,1,10,1,-1,0|"), "migration and stale upgrade confirmation");
         var quote = new Traffic(Read(), 2, 1);
         Check(!Read().Lines[1].Built && Read().Levels[2] == 0 && Cash() == 395, "preview cannot change ledger");
         Ledger.Build(1);
@@ -182,6 +190,11 @@ internal static class Program
         Check(Balanced(pair) && pair.Transfers > 0 && pair.Stops[0].Transfers == pair.Transfers &&
               pair.Trips == quote.Trips && pair.Net == quote.Net, "shared interchange and build quote");
         Check(pair.Missed > 0 && pair.Lines[1].Blocked > 0, "crowding attributed to saturated leg");
+        var pairState = State();
+        var options = Enumerable.Range(0, 3).Select(f => new Traffic(Read(), 2, 1, f)).ToArray();
+        Check(State() == pairState && options[1].Payout == pair.Payout && options[2].Payout < pair.Payout &&
+              options[0].Lines[1].Cost == 6, "three frequency quotes show company payout without changing service");
+        Console.WriteLine("Frequency comparison: " + string.Join(", ", options.Select(t => t.Payout)));
         Sleep();
         Sleep();
         Check(Cash() == 235 + pair.Net && Read().Lines.Sum(l => l.Earnings) == 10 + pair.Net,
@@ -191,6 +204,13 @@ internal static class Program
         ExpectBlocked(() => Ledger.SetRunning(0, true), "occupied slot blocks resume");
         Sleep();
         Check(Cash() == 155 + pair.Net && Read().Lines[4].Count == 0, "network cannot resell the same passengers after changes");
+        var ranked = Read().History.Rank(Read(), Today(), Ranking.Week);
+        Check(ranked[0].id == 1 && ranked[1].id == 0 && !ranked[2].included &&
+              ranked.Sum(r => r.net) == pair.Net && Read().History.Latest.Transfers == pair.Transfers,
+              "weekly ranking keeps paused earnings and separates unserved new line");
+        Check(Read().History.Rank(Read(), Today(), Ranking.Lifetime).Sum(r => r.net) == 10 + pair.Net &&
+              !Read().History.Rank(Read(), Today(), Ranking.Forecast).Last().included,
+              "lifetime includes legacy earnings, forecast puts suspended lines last");
         Ledger.SetRunning(4, false);
         Ledger.SetRunning(0, true);
         Ledger.SetFrequency(1, 2);
@@ -215,7 +235,7 @@ internal static class Program
         Check(State() == "1|1|0|7|3" && Cash() == 100, "paused legacy slot remains untouched");
         Ledger.SetRunning(0, true);
         Sleep();
-        Check(State().StartsWith("4|1100000000|0,1,1,7,3,30,1,-1,0|") && Cash() == 100, "legacy resume preserves paid day and earnings");
+        Check(State().StartsWith("5|1100000000|0,1,1,7,3,30,1,-1,0|") && Cash() == 100, "legacy resume preserves paid day and earnings");
 
         Reset(4, 259);
         const string old = "2|2110000000|0,1,1,3,3,30|1,3,1,3,1,14";
@@ -249,10 +269,18 @@ internal static class Program
         Sleep();
         Check(loss.Net < 0 && Cash() == 410 && Read().Lines[14].Count == 0, "loss-making network cancels without debiting shop");
         Ledger.Build(2);
+        Sleep();
+        var cancelled = Read().History.Latest;
+        Check(cancelled.Day == 5 && cancelled.Shortfall == -loss.Net && cancelled.Trips == 0 &&
+              cancelled.Missed == loss.Demand && cancelled.Expenses == 0 && cancelled.Revenue == 0 &&
+              Cash() == 170, "cancelled report excludes phantom trips and prevents same-day replay");
+        StoreStation.Instance.dayCounter = 8;
         var offset = Today();
         Sleep();
         Check(offset.Net > 0 && Read().Lines[14].Earnings < 0 && Cash() == 170 + offset.Net,
               "other lines can subsidize a loss and persist negative earnings");
+        Check(Read().History.Rank(Read(), Today(), Ranking.Week).Last().net == offset.Lines[14].Net,
+              "negative line profit survives ranking and persistence");
 
         Reset(1, 200);
         Ledger.Build(4);
@@ -292,6 +320,38 @@ internal static class Program
             diverted += result.Diverted;
         }
         Check(diverted > 0, "1000 network samples conserve trips, transfers and bottlenecks with rerouting");
+        PlayerStore.Instance.playerCash = 30000;
+        for (int i = 0; i < 40; i++)
+        {
+            Ledger.Buy(i, Read().Land.Value(i));
+            Ledger.Develop(i, i / 4 == 2 ? Use.Mall : (Use)(i % 4 + 1));
+        }
+        for (int d = 13; d <= 48; d++)
+        {
+            StoreStation.Instance.dayCounter = d;
+            Ledger.SetFrequency(d % 15, d % 3);
+            var predicted = Today();
+            before = Cash();
+            Sleep();
+            Sleep();
+            var actual = Read().History.Latest;
+            if (actual.Day != d || actual.Paid != Cash() - before || actual.Paid != predicted.Payout ||
+                actual.Transfers != predicted.Transfers || actual.Trips != predicted.Trips ||
+                actual.Missed != predicted.Missed || actual.Lines.Sum(f => f.Net) != actual.Net)
+                throw new Exception("report mismatch on day " + d);
+        }
+        var metropolis = State();
+        Save();
+        Restore();
+        Sleep();
+        var month = Read().History;
+        Check(State() == metropolis && month.Days.Count == 28 && month.Days[0].Day == 21 &&
+              month.Latest.Day == 48 && month.Latest.Lines.All(l => l != null), "15 routes, 40 plots and 28 reports round trip without replay");
+        Check(month.Rank(Read(), Today(), Ranking.Week).Sum(r => r.net) == month.Days.TakeLast(7).Sum(d => d.Net),
+              "weekly profit reconciles with full-network daily reports");
+        Check(Read().Land.Plots.Skip(8).Take(4).All(p => p.Occupancy == 58),
+              "four malls at a saturated hub compete for tenants");
+        Console.WriteLine($"Full company: record length={metropolis.Length}, last 28 payouts={month.Days.Sum(d => d.Paid)}");
         Console.WriteLine($"Diverted journeys across samples: {diverted}");
         // The production save slot is never opened. Recreate its v0.3 format
         // in the isolated game singletons, then migrate it by purchasing land.
@@ -300,7 +360,7 @@ internal static class Program
         ModHelper.SetModData(id, "company", previous);
         Check(Today().Payout == 38 && Read().Land.Rent == 0 && State() == previous, "v0.3 read-only preview and no invented holdings");
         Ledger.Buy(0, 62);
-        Check(State().StartsWith("4|") && Cash() == 170 && Read().Levels[2] == 2 &&
+        Check(State().StartsWith("5|") && Cash() == 170 && Read().Levels[2] == 2 &&
               Read().Lines[1].Frequency == 2 && Read().Lines.Sum(l => l.Earnings) == 82, "v0.3 migration preserves assets and earnings");
         Ledger.Buy(0, 62);
         Check(Cash() == 170 && Read().Land.Plots.Count(p => p.Owned) == 1, "duplicate buy cannot double charge");
@@ -406,6 +466,9 @@ internal static class Program
         int onlyRent = Today().Rent;
         Sleep();
         Check(onlyRent > 0 && Cash() == prior + onlyRent && Read().Land.LastRent == onlyRent, "rent pays when routes are paused");
+        var subsidy = Read().History.Days[^2];
+        Check(subsidy.Net < 0 && subsidy.Paid == supported.Payout && subsidy.Shortfall == 0 &&
+              Read().History.Latest.Paid == onlyRent && Read().History.Latest.Trips == 0, "subsidy and rent-only reports reflect actual payments");
 
         Reset(1, 2000);
         Ledger.Build(0);
@@ -449,6 +512,28 @@ internal static class Program
               Today().Areas.All(a => a.Developed == 4), "40 developed plots round trip without routes");
         Console.WriteLine($"40 lots without routes: record length={city.Length}, daily rent={Today().Rent}");
 
+        Reset(3, 200);
+        const string legacy4 = "4|1100000000|0,1,1,2,2,12,0,50,4|2,2,2|106,106,100,100,100,100,100,100,100,100|P0,1,1,0,60";
+        ModHelper.SetModData(id, "company", legacy4);
+        Check(Read().History.Latest == null && Read().Land.TotalRent == 2 && Read().Lines[0].LastNet == 4 &&
+              State() == legacy4, "v0.4 reduced timetable and property load without synthetic history");
+        Ledger.SetFrequency(0, 1);
+        Check(Read().Lines[0].LastNet == 4 && Read().History.Latest == null && State().StartsWith("5|"),
+              "v0.5 still accepts prior reduced cost on an unsettled migrated line");
+        var migrated = Today();
+        Sleep();
+        Check(Read().History.Days.Count == 1 && Read().History.Latest.Day == 3 &&
+              Read().History.Latest.Paid == migrated.Payout && Read().Lines[0].Earnings == 12 + migrated.Net &&
+              Read().Land.TotalRent == 2 + migrated.Rent, "v0.4 migration adds only the new payment to history");
+        var valid = State();
+        string tail = valid.Substring(valid.IndexOf("|D", StringComparison.Ordinal));
+        foreach (var bad in new[] { valid.Replace("|H1", "|H2"), valid.Replace("|D3", "|D4"),
+            valid.Replace("|H1", "|H2") + tail, valid + ",0:1:10", valid + ",15:0:1",
+            valid.Replace(":1:", ":3:"), valid.Replace(tail, "|D3,2,1,0,0"), valid.Replace(tail, "|D3,2,0,1,1,0:0:0") })
+        {
+            ModHelper.SetModData(id, "company", bad);
+            ExpectBlocked(() => Ledger.Settle(), "malformed report cannot overwrite cash or history");
+        }
         entry.OnDisable();
         StoreStation.Instance.dayCounter++;
         before = Cash();

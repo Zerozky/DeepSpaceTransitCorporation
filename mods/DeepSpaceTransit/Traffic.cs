@@ -5,7 +5,7 @@ namespace DeepSpaceTransit;
 
 internal sealed class LineFlow
 {
-    internal int Capacity, Riders, Blocked, Cost, Rate, Minutes;
+    internal int Frequency, Capacity, Riders, Blocked, Cost, Rate, Minutes;
     internal int Revenue => (Riders * Rate + 50) / 100;
     internal int Net => Revenue - Cost;
 }
@@ -41,9 +41,9 @@ internal sealed class Traffic
     internal static int Throughput(int level) => level switch { 1 => 125, 2 => 245, 3 => 450, _ => 0 };
     internal static int Seats(int frequency) => frequency switch { 0 => 64, 1 => 112, _ => 176 };
     internal static int OperatingCost(Route route, int frequency) =>
-        (route.Expenses * (frequency switch { 0 => 70, 1 => 100, _ => 155 }) + 50) / 100;
+        (route.Expenses * (frequency switch { 0 => 55, 1 => 100, _ => 155 }) + 50) / 100;
 
-    internal Traffic(Ledger ledger, int day, int preview = -1)
+    internal Traffic(Ledger ledger, int day, int preview = -1, int frequency = -1)
     {
         Areas = ledger.Land.Snapshot();
         Rent = ledger.Land.Rent;
@@ -58,7 +58,7 @@ internal sealed class Traffic
             var service = ledger.Lines[i];
             var flow = Lines[i] = new LineFlow();
             if (!service.Running && i != preview) continue;
-            int f = service.Frequency;
+            int f = flow.Frequency = i == preview && frequency >= 0 ? frequency : service.Frequency;
             flow.Capacity = Seats(f);
             flow.Rate = route.Rate;
             flow.Cost = OperatingCost(route, f);

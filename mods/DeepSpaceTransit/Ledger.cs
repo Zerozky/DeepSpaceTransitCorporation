@@ -20,6 +20,7 @@ internal sealed class Ledger
     internal const string ModId = "zeroz_deep_space_transit";
     internal const string Key = "company";
     internal readonly Estate Land = new Estate();
+    internal readonly Reports History = new Reports();
     internal readonly Service[] Lines = new Service[Network.Routes.Length];
     internal readonly int[] Levels = new int[Network.Stations.Length];
 
@@ -30,7 +31,7 @@ internal sealed class Ledger
 
     private string Encode()
     {
-        var data = new StringBuilder("4|");
+        var data = new StringBuilder("5|");
         foreach (int level in Levels) data.Append((char)('0' + level));
         for (int i = 0; i < Lines.Length; i++)
         {
@@ -39,6 +40,7 @@ internal sealed class Ledger
                 data.Append(FormattableString.Invariant($"|{i},{line.Opened},{(line.Running ? 1 : 0)},{line.Last},{line.Count},{line.Earnings},{line.Frequency},{line.LastRiders},{line.LastNet}"));
         }
         Land.Write(data);
+        History.Write(data);
         return data.ToString();
     }
 
@@ -83,8 +85,10 @@ internal sealed class Ledger
             if (line.LastNet != 0 || line.Earnings != (long)route.LegacyNet * line.Count) throw Invalid();
             return;
         }
-        bool possible = false;
         int revenue = (line.LastRiders * route.Rate + 50) / 100;
+        // The last trip may still be a v0.3/v0.4 reduced service after migration.
+        bool possible = line.LastRiders <= Traffic.Seats(0) &&
+                        line.LastNet == revenue - (route.Expenses * 70 + 50) / 100;
         for (int f = 0; f <= 2; f++)
             if (line.LastRiders <= Traffic.Seats(f) && line.LastNet == revenue - Traffic.OperatingCost(route, f))
                 possible = true;
@@ -108,28 +112,31 @@ internal sealed class Ledger
             ledger.Levels[0] = ledger.Levels[1] = 1;
             return ledger;
         }
-        int version = parts[0] switch { "2" => 2, "3" => 3, "4" => 4, _ => throw Invalid() };
-        if (parts.Length < (version == 4 ? 4 : 3) ||
-            parts.Length > ledger.Lines.Length + (version == 4 ? ledger.Land.Plots.Length + 4 : 2) ||
+        int version = parts[0] switch { "2" => 2, "3" => 3, "4" => 4, "5" => 5, _ => throw Invalid() };
+        if (parts.Length < (version >= 4 ? 4 : 3) ||
+            parts.Length > ledger.Lines.Length + (version >= 4 ? ledger.Land.Plots.Length + 4 : 2) +
+                (version == 5 ? Reports.Limit + 1 : 0) ||
             parts[1].Length != ledger.Levels.Length) throw Invalid();
         int iPart = 2;
         while (iPart < parts.Length)
         {
             string[] fields = parts[iPart].Split(',');
-            if (version == 4 && fields.Length == 3) break;
+            if (version >= 4 && fields.Length == 3) break;
             if (fields.Length != (version == 2 ? 6 : 9)) throw Invalid();
             ledger.ReadLine(Number(fields[0]), fields, day, version);
             iPart++;
         }
-        if (version == 4)
+        if (version >= 4)
         {
             if (iPart + 1 >= parts.Length) throw Invalid();
             ledger.Land.Read(parts[iPart], parts[iPart + 1], day);
             for (iPart += 2; iPart < parts.Length; iPart++)
             {
-                if (parts[iPart].Length == 0 || parts[iPart][0] != 'P') throw Invalid();
+                if (!parts[iPart].StartsWith("P", StringComparison.Ordinal)) break;
                 ledger.Land.ReadPlot(parts[iPart].Split(','));
             }
+            if (version == 5) ledger.History.Read(parts, iPart, ledger);
+            else if (iPart != parts.Length) throw Invalid();
         }
         for (int i = 0; i < ledger.Levels.Length; i++)
         {
@@ -283,7 +290,8 @@ internal sealed class Ledger
         Ledger current = Load(day);
         if (current.Settled(day)) return 0;
         var traffic = new Traffic(current, day);
-        if (!traffic.Dispatch && !current.Land.HasActivity) return 0;
+        if (!current.Land.HasActivity && !Array.Exists(current.Lines, line => line.Built)) return 0;
+        current.History.Append(DailyReport.Capture(day, current, traffic));
         for (int i = 0; i < current.Lines.Length; i++)
         {
             Service line = current.Lines[i];

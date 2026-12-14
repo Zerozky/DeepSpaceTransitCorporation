@@ -1,0 +1,151 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace DeepSpaceTransit;
+
+public sealed partial class TransitPanel
+{
+    private enum Layer { Network, Price, Riders, Congestion }
+    private Layer layer;
+    private const int MapTop = 50;
+    private readonly List<(RectTransform ship, int route, float period)> ships = new();
+    private readonly List<(RectTransform tower, float delay)> towers = new();
+    private float drawTime;
+
+    private void ClearMotion()
+    {
+        ships.Clear();
+        towers.Clear();
+    }
+
+    private void AnimateMap()
+    {
+        float now = Time.unscaledTime;
+        foreach (var item in ships)
+        {
+            var edge = Network.Routes[item.route];
+            var a = Network.Stations[edge.A];
+            var b = Network.Stations[edge.B];
+            float phase = Mathf.Repeat(now / item.period + item.route * 0.37f, 2);
+            float t = phase <= 1 ? phase : 2 - phase;
+            item.ship.anchoredPosition = new Vector2(Mathf.Lerp(a.X, b.X, t), -MapTop - Mathf.Lerp(a.Y, b.Y, t));
+            item.ship.localScale = new Vector3(phase <= 1 ? 1 : -1, 1, 1);
+        }
+        foreach (var item in towers)
+            item.tower.localScale = new Vector3(1, Mathf.SmoothStep(0, 1, (now - drawTime - item.delay) * 2), 1);
+        if (now - drawTime > 1) towers.Clear();
+    }
+
+    private void Ship(int id, Quaternion heading)
+    {
+        var ship = Place("Shuttle", 0, 0, 16, 10);
+        ship.localRotation = heading;
+        void Pixel(int x, int y, int w, int h, int color)
+        {
+            var part = Box(x, y, w, h, color).rectTransform;
+            part.SetParent(ship, false);
+        }
+        Pixel(0, 4, 6, 2, Gold);
+        Pixel(4, 0, 4, 10, Blue);
+        Pixel(5, 2, 8, 6, White);
+        Pixel(13, 4, 3, 2, White);
+        Pixel(9, 3, 3, 4, Ink);
+        ships.Add((ship, id, 3.8f - ledger.Lines[id].Frequency * 0.85f));
+    }
+
+    private void SkylineAtStation(int id)
+    {
+        var s = Network.Stations[id];
+        for (int k = 0; k < Estate.PerStation; k++)
+        {
+            var p = ledger.Land.Plots[id * Estate.PerStation + k];
+            if (p.Use == Use.Land) continue;
+            int h = p.Complete ? 6 + p.Occupancy / 10 : 4;
+            var tower = Box(s.X - 18 + k * 10, MapTop + s.Y - 18 - h, 8, h,
+                !p.Complete ? Gold : p.Owned ? Teal : Planned).rectTransform;
+            tower.pivot = new Vector2(0.5f, 0);
+            tower.anchoredPosition -= new Vector2(0, h / 2f);
+            towers.Add((tower, k * 0.09f));
+        }
+    }
+
+    private static int Heat(int value, int medium, int high) =>
+        value >= high ? Coral : value >= medium ? Gold : value > 0 ? Teal : Planned;
+
+    private int LayerColor(int id, bool stop)
+    {
+        bool active = stop ? ledger.Levels[id] > 0 : ledger.Lines[id].Running;
+        int blocked = stop ? traffic.Stops[id].Blocked : traffic.Lines[id].Blocked;
+        if (layer == Layer.Price) return stop ? Heat(ledger.Land.LandPrice(id), 80, 150) : active ? Teal : Planned;
+        if (layer == Layer.Riders) return Heat(stop ? traffic.Stops[id].Used : traffic.Lines[id].Riders, 65, 112);
+        if (layer == Layer.Congestion) return blocked > 0 ? Heat(blocked, 1, 30) : active ? Teal : Planned;
+        return stop ? blocked > 0 ? Coral : active ? Teal : Planned : ColorOf(id);
+    }
+
+    private void DrawMap()
+    {
+        Box(10, MapTop, 620, 390, 0x0B202F);
+        for (int x = 32; x < 630; x += 40) Box(x, MapTop, 1, 340, Grid);
+        for (int y = 28; y < 340; y += 40) Box(10, MapTop + y, 620, 1, Grid);
+        for (int j = 0; j < 42; j++)
+            Box(20 + j * 89 % 600, MapTop + 12 + j * j * 11 % 328, 2, 2, j % 5 == 0 ? Dim : Planned);
+
+        drawTime = Time.unscaledTime;
+        for (int i = 0; i < Network.Routes.Length; i++)
+        {
+            var edge = Network.Routes[i];
+            var a = Network.Stations[edge.A];
+            var b = Network.Stations[edge.B];
+            int dx = b.X - a.X, dy = b.Y - a.Y;
+            int x = (a.X + b.X) / 2, y = MapTop + (a.Y + b.Y) / 2;
+            float length = Mathf.Sqrt(dx * dx + dy * dy);
+            int tint = LayerColor(i, false);
+            int thickness = route == i ? 8 : ledger.Lines[i].Built ? 5 : 3;
+            var track = Box(x - length / 2, y - thickness / 2f, length, thickness, tint);
+            track.rectTransform.localRotation = Quaternion.Euler(0, 0, -Mathf.Atan2(dy, dx) * Mathf.Rad2Deg);
+            if (traffic.Dispatch && ledger.Lines[i].Running) Ship(i, track.rectTransform.localRotation);
+            int id = i;
+            string label = layer == Layer.Riders ? traffic.Lines[i].Riders.ToString() :
+                layer == Layer.Congestion ? traffic.Lines[i].Blocked.ToString() : $"{id + 1:00}";
+            if (route == id) Box(x - 19, y - 14, 38, 28, Blue);
+            Button(x - 17, y - 12, 34, 24, label, () => SelectRoute(id),
+                   tint, tint == Planned ? White : Ink, 14);
+        }
+        for (int i = 0; i < Network.Stations.Length; i++)
+        {
+            int id = i;
+            var s = Network.Stations[i];
+            bool selected = route < 0 ? station == i : Network.Routes[route].Other(i) >= 0;
+            int color = LayerColor(i, true);
+            SkylineAtStation(i);
+            Box(s.X - 47, MapTop + s.Y - 18, 94, 36, color);
+            string metric = layer switch
+            {
+                Layer.Price => " " + ledger.Land.LandPrice(i),
+                Layer.Riders => " " + traffic.Stops[i].Used,
+                Layer.Congestion => " " + traffic.Stops[i].Blocked,
+                _ => ""
+            };
+            Button(s.X - 45, MapTop + s.Y - 16, 90, 32, s.Short + metric, () => SelectStation(id),
+                   selected ? Blue : Panel, selected ? Ink : White, layer == Layer.Network ? 16 : 14);
+            for (int k = 0; k < ledger.Levels[i]; k++)
+                Box(s.X - 39 + k * 10, MapTop + s.Y + 14, 7, 4, Teal);
+        }
+        AnimateMap();
+        string legend = layer switch
+        {
+            Layer.Price => "每块地价    /    绿 80 以下    黄 80–149    红 150 起    ·    线中为编号",
+            Layer.Riders => "预计站点吞吐与航线载客    /    绿 1–64    黄 65–111    红 112 起",
+            Layer.Congestion => "预计各处流失人数    /    绿 无流失    黄 1–29    红 30 起",
+            _ => "绿 运营    黄 停运    红 拥堵    蓝 选中    灰 待建    /    站顶楼群表示开发进度"
+        };
+        Label(22, 52, 598, 28, legend, Dim, 14);
+        void Toggle(int x, string title, Layer target) =>
+            Button(x, 398, 144, 34, title, () => { layer = target; Draw(); },
+                layer == target ? Teal : Tile, layer == target ? Ink : White);
+        Toggle(20, "航线编号", Layer.Network);
+        Toggle(172, "地价", Layer.Price);
+        Toggle(324, "客流", Layer.Riders);
+        Toggle(476, "拥堵", Layer.Congestion);
+    }
+}

@@ -158,7 +158,9 @@ internal sealed class Estate
                     _ => area.Prosperity / 5 + (traffic.Dispatch ? stop.Exits / 3 : 0) + (i == 6 ? 18 : 0)
                 };
                 int competition = 14 * (supply[(int)plot.Use] - 1);
-                int target = Math.Clamp(12 + draw + access + riders / 7 - competition, 5, 100);
+                // Saturated hubs still have a finite tenant pool to share.
+                int demand = Math.Min(100, 12 + draw + access + riders / 7);
+                int target = Math.Max(5, demand - competition);
                 plot.Occupancy = plot.Occupancy == 0 ? target : Approach(plot.Occupancy, target, 12);
                 occupied += plot.Occupancy;
                 completed++;
