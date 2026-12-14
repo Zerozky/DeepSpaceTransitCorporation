@@ -5,13 +5,15 @@ namespace DeepSpaceTransit;
 
 internal sealed class LineFlow
 {
-    internal int Frequency, Capacity, Riders, Blocked, Cost, Rate, Minutes;
+    internal int Grade, Fare, Frequency, Capacity, Riders, Blocked, Cost, Rate, Minutes;
     internal int Revenue => (Riders * Rate + 50) / 100;
     internal int Net => Revenue - Cost;
 }
 
 internal sealed class StationFlow
 {
+    internal Facility Facilities;
+    internal bool Active;
     internal int Access, ReachableJobs, ReachableResidents;
     internal int Capacity, Entries, Exits, Transfers, Blocked;
     internal int Used => Entries + Exits + Transfers;
@@ -27,7 +29,8 @@ internal sealed class Traffic
     internal readonly bool Weekend;
     internal int Demand, Trips, Transfers, Diverted, Revenue, Expenses;
     internal int Missed => Demand - Trips;
-    internal int Net => Revenue - Expenses;
+    internal int Retail, Maintenance;
+    internal int Net => Revenue + Retail - Expenses - Maintenance;
     internal readonly District[] Areas;
     internal readonly int Rent;
     internal bool Dispatch => Expenses > 0 && Net + Rent >= 0;
@@ -35,42 +38,62 @@ internal sealed class Traffic
 
     private const int TransferPenalty = 9, DetourLimit = 16, Infinity = 100000;
     private readonly int n = Network.Stations.Length;
-    private readonly int[,] cost, first;
+    private readonly int[][,] cost = new int[3][,], first = new int[3][,];
+    private readonly bool variableFares;
     private bool dirty;
 
-    internal static int Throughput(int level) => level switch { 1 => 125, 2 => 245, 3 => 450, _ => 0 };
-    internal static int Seats(int frequency) => frequency switch { 0 => 64, 1 => 112, _ => 176 };
-    internal static int OperatingCost(Route route, int frequency) =>
-        (route.Expenses * (frequency switch { 0 => 55, 1 => 100, _ => 155 }) + 50) / 100;
+    internal static int Throughput(int level) => level switch { 1 => 125, 2 => 245, 3 => 450, 4 => 900, 5 => 1800, _ => 0 };
+    internal static int Seats(int frequency, int grade = 1) =>
+        ((frequency switch { 0 => 64, 1 => 112, _ => 176 }) *
+        (grade switch { 2 => 180, 3 => 300, 4 => 450, _ => 100 }) + 50) / 100;
+
+    internal static int OperatingCost(Route route, int frequency, int grade = 1) =>
+        (route.Expenses * (frequency switch { 0 => 55, 1 => 100, _ => 155 }) + 50) / 100 +
+        (route.Expenses * (grade switch { 2 => 35, 3 => 85, 4 => 175, _ => 0 }) + 50) / 100;
+
+    internal static LineFlow ServiceFlow(Route edge, int frequency, int grade, int fare) => new()
+    {
+        Grade = grade, Fare = fare, Frequency = frequency, Capacity = Seats(frequency, grade),
+        Rate = Infrastructure.Rate(edge, fare), Cost = OperatingCost(edge, frequency, grade),
+        Minutes = Infrastructure.Minutes(edge, grade) + (frequency switch { 0 => 12, 1 => 6, _ => 3 })
+    };
 
     internal Traffic(Ledger ledger, int day, int preview = -1, int frequency = -1)
     {
         Areas = ledger.Land.Snapshot();
         Rent = ledger.Land.Rent;
         Weekend = (day - 1) % 7 >= 5;
-        cost = new int[n, n];
-        first = new int[n, n];
         for (int i = 0; i < n; i++)
-            Stops[i] = new StationFlow { Capacity = Throughput(ledger.Levels[i]) };
+            Stops[i] = new StationFlow { Capacity = Infrastructure.Capacity(ledger.Levels[i], ledger.Equipment[i]),
+                Facilities = ledger.Equipment[i] };
         for (int i = 0; i < Lines.Length; i++)
         {
             var route = Network.Routes[i];
             var service = ledger.Lines[i];
-            var flow = Lines[i] = new LineFlow();
-            if (!service.Running && i != preview) continue;
-            int f = flow.Frequency = i == preview && frequency >= 0 ? frequency : service.Frequency;
-            flow.Capacity = Seats(f);
-            flow.Rate = route.Rate;
-            flow.Cost = OperatingCost(route, f);
-            int wait = f switch { 0 => 12, 1 => 6, _ => 3 };
-            flow.Minutes = route.Minutes + wait;
+            if (!service.Running && i != preview) { Lines[i] = new LineFlow(); continue; }
+            int f = i == preview && frequency >= 0 ? frequency : service.Frequency;
+            var flow = Lines[i] = ServiceFlow(route, f, service.Grade, service.Fare);
+            variableFares |= service.Fare != 2;
+            Stops[route.A].Active = Stops[route.B].Active = true;
             Expenses += flow.Cost;
             if (Stops[route.A].Capacity == 0) Stops[route.A].Capacity = Throughput(1);
             if (Stops[route.B].Capacity == 0) Stops[route.B].Capacity = Throughput(1);
         }
         if (Expenses == 0) return;
+        for (int p = 0; p < 3; p++)
+        {
+            cost[p] = p == 0 || variableFares ? new int[n, n] : cost[0];
+            first[p] = p == 0 || variableFares ? new int[n, n] : first[0];
+        }
         FindPaths();
         Allocate();
+        foreach (var stop in Stops)
+        {
+            if (!stop.Active) continue;
+            if ((stop.Facilities & Facility.Shops) != 0) Retail += Infrastructure.ShopRevenue(stop.Used);
+            foreach (var item in Infrastructure.Facilities)
+                if ((stop.Facilities & item.Kind) != 0) Maintenance += item.Maintenance;
+        }
         foreach (var flow in Lines) Revenue += flow.Revenue;
     }
 
@@ -79,6 +102,20 @@ internal sealed class Traffic
     private void FindPaths()
     {
         dirty = false;
+        for (int p = 0; p < (variableFares ? 3 : 1); p++) FindPaths(p, cost[p], first[p]);
+    }
+
+    // Preserve the standard fare baseline. Price changes affect both the
+    // initial destination demand and residual routing after a bottleneck.
+    internal static int PricePenalty(Route route, int rate, int purpose)
+    {
+        int delta = rate - route.Rate;
+        int weight = purpose switch { 0 => 65, 1 => 85, _ => 25 };
+        return route.Rate / 4 + Math.Sign(delta) * ((Math.Abs(delta) * weight + 50) / 100);
+    }
+
+    private void FindPaths(int purpose, int[,] cost, int[,] first)
+    {
         for (int a = 0; a < n; a++)
             for (int b = 0; b < n; b++)
                 cost[a, b] = a == b ? 0 : Infinity;
@@ -88,14 +125,14 @@ internal sealed class Traffic
             var route = Network.Routes[i];
             int a = route.A, b = route.B;
             if (flow.Riders == flow.Capacity || Full(a) || Full(b)) continue;
-            cost[a, b] = cost[b, a] = flow.Minutes + flow.Rate / 4;
+            cost[a, b] = cost[b, a] = flow.Minutes + PricePenalty(route, flow.Rate, purpose);
             first[a, b] = first[b, a] = i;
         }
         for (int k = 0; k < n; k++)
             for (int a = 0; a < n; a++)
                 for (int b = 0; b < n; b++)
                 {
-                    int via = cost[a, k] + TransferPenalty + cost[k, b];
+                    int via = cost[a, k] + ((Stops[k].Facilities & Facility.Transfer) != 0 ? 3 : TransferPenalty) + cost[k, b];
                     if (via >= cost[a, b]) continue;
                     cost[a, b] = via;
                     first[a, b] = first[a, k];
@@ -116,35 +153,39 @@ internal sealed class Traffic
         for (int a = 0; a < n; a++)
             for (int b = 0; b < n; b++)
             {
-                if (a == b || cost[a, b] == Infinity) continue;
+                if (a == b || cost[0][a, b] == Infinity) continue;
                 var from = Areas[a];
                 var to = Areas[b];
                 // Calibrated game-scale gravity model. A remote destination loses
                 // demand as the square of the generalized cost of getting there.
-                double access = 32.0 / (12 + cost[a, b]);
+                double access = 32.0 / (12 + cost[0][a, b]);
                 var origin = Stops[a];
                 origin.ReachableJobs += (int)(to.Jobs * access * access);
                 origin.ReachableResidents += (int)(to.Population * access * access);
                 origin.Access = Math.Min(38, origin.Access + (int)(10 * access));
-                double scale = from.Population / 1000.0 * access * access;
                 void Add(int purpose, double attraction)
                 {
+                    int price = cost[purpose][a, b];
+                    double reach = 32.0 / (12 + price);
+                    double scale = from.Population / 1000.0 * reach * reach;
                     int count = (int)(scale * attraction + 0.5);
                     if (count == 0) return;
                     groups.Add(new Group { Origin = a, Destination = b, Purpose = purpose,
-                        Count = count, Budget = cost[a, b] + DetourLimit });
+                        Count = count, Budget = price + DetourLimit });
                     rounds = Math.Max(rounds, count);
                     Requested[purpose] += count;
                     Demand += count;
                 }
                 Add(0, to.Jobs / 5000.0 * (Weekend ? 0.42 : 1));
                 Add(1, to.Prosperity / 70.0 * (b == 3 ? 1.8 : 1) * (Weekend ? 1.45 : 1));
-                Add(2, ((b == 6 ? 2.6 : to.Prosperity / 380.0) + to.Visitors / 80.0) * (Weekend ? 2.5 : 1));
+                Add(2, ((b == 6 ? 2.6 : to.Prosperity / 380.0) + to.Visitors / 80.0 +
+                    ((Stops[b].Facilities & Facility.Lounge) != 0 ? 1 : 0)) * (Weekend ? 2.5 : 1));
             }
 
         // Spread each OD group proportionally across the day, including small
         // groups. Rotate the tie-break to avoid filling a hub in station-ID order.
-        int[,] preferred = (int[,])first.Clone();
+        var preferred = new int[3][,];
+        for (int p = 0; p < 3; p++) preferred[p] = (int[,])first[p].Clone();
         for (int t = 0; t < rounds; t++)
             for (int j = 0; j < groups.Count; j++)
             {
@@ -153,10 +194,10 @@ internal sealed class Traffic
                 int phase = idx * 37 % rounds;
                 if ((t * group.Count + phase) % rounds >= group.Count) continue;
                 if (dirty) FindPaths();
-                if (cost[group.Origin, group.Destination] > group.Budget)
-                    RecordBlock(group.Origin, group.Destination, preferred);
+                if (cost[group.Purpose][group.Origin, group.Destination] > group.Budget)
+                    RecordBlock(group.Origin, group.Destination, preferred[group.Purpose]);
                 else
-                    Board(group, preferred);
+                    Board(group, preferred[group.Purpose]);
             }
     }
 
@@ -168,7 +209,7 @@ internal sealed class Traffic
         bool diverted = false;
         while (a != b)
         {
-            int id = first[a, b];
+            int id = first[group.Purpose][a, b];
             diverted |= id != preferred[a, b];
             var flow = Lines[id];
             flow.Riders++;

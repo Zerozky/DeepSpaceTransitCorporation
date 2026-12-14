@@ -75,8 +75,11 @@ internal static class Network
         new(8, 9, 90, 14, 7)
     };
 
-    internal static int Capacity(int level) => level == 0 ? 0 : 1 << (level - 1);
-    internal static int UpgradeCost(int level) => level == 1 ? 60 : 140;
+    internal static int Capacity(int level) => level switch { 0 => 0, 1 => 1, 2 => 2, _ => 4 };
+    internal static int UpgradeCost(int level) => level switch
+    {
+        1 => 60, 2 => 140, 3 => 360, 4 => 800, _ => throw Ledger.Invalid()
+    };
 
     internal static int Degree(int station)
     {

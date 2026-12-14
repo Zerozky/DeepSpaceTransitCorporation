@@ -8,7 +8,8 @@ internal sealed class Service
 {
     internal int Opened, Last, Count;
     internal long Earnings;
-    internal int Frequency = 1;
+    internal int Frequency = 1, Grade = 1, Fare = 2, Remaining;
+    internal Service Copy() => (Service)MemberwiseClone();
     internal int LastRiders = -1, LastNet;
     internal bool Running;
     internal bool Built => Opened > 0;
@@ -19,27 +20,43 @@ internal sealed class Ledger
 {
     internal const string ModId = "zeroz_deep_space_transit";
     internal const string Key = "company";
-    internal readonly Estate Land = new Estate();
+    internal readonly Estate Land;
     internal readonly Reports History = new Reports();
     internal readonly Service[] Lines = new Service[Network.Routes.Length];
     internal readonly int[] Levels = new int[Network.Stations.Length];
 
-    private Ledger()
+    internal readonly Facility[] Equipment = new Facility[Network.Stations.Length];
+
+    internal Ledger CopyForPlan()
     {
+        var copy = new Ledger(Land.Copy());
+        Levels.CopyTo(copy.Levels, 0);
+        Equipment.CopyTo(copy.Equipment, 0);
+        for (int i = 0; i < Lines.Length; i++) copy.Lines[i] = Lines[i].Copy();
+        return copy;
+    }
+
+    private Ledger(Estate land = null)
+    {
+        Land = land ?? new Estate();
         for (int i = 0; i < Lines.Length; i++) Lines[i] = new Service();
     }
 
+    private const string FacilityCodes = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
     private string Encode()
     {
-        var data = new StringBuilder("5|");
+        var data = new StringBuilder("6|");
         foreach (int level in Levels) data.Append((char)('0' + level));
         for (int i = 0; i < Lines.Length; i++)
         {
             Service line = Lines[i];
             if (line.Built)
-                data.Append(FormattableString.Invariant($"|{i},{line.Opened},{(line.Running ? 1 : 0)},{line.Last},{line.Count},{line.Earnings},{line.Frequency},{line.LastRiders},{line.LastNet}"));
+                data.Append(FormattableString.Invariant($"|{i},{line.Opened},{(line.Running ? 1 : 0)},{line.Last},{line.Count},{line.Earnings},{line.Frequency},{line.LastRiders},{line.LastNet},{line.Grade},{line.Fare},{line.Remaining}"));
         }
         Land.Write(data);
+        data.Append("|F");
+        foreach (var mask in Equipment) data.Append(FacilityCodes[(int)mask]);
         History.Write(data);
         return data.ToString();
     }
@@ -74,9 +91,17 @@ internal sealed class Ledger
             if (line.Earnings != (long)route.LegacyNet * line.Count) throw Invalid();
             return;
         }
+        if (version >= 6)
+        {
+            line.Grade = Number(fields[9]);
+            line.Fare = Number(fields[10]);
+            line.Remaining = Number(fields[11]);
+            if (line.Grade < 1 || line.Grade > 4 || line.Fare >= Infrastructure.Fares.Length ||
+                line.Remaining > Infrastructure.Nights(line.Grade)) throw Invalid();
+        }
         line.Frequency = Number(fields[6]);
         line.LastRiders = fields[7] == "-1" ? -1 : Number(fields[7]);
-        if (line.Frequency > 2 || line.LastRiders > Traffic.Seats(2) ||
+        if (line.Frequency > 2 || line.LastRiders > Traffic.Seats(2, line.Grade) ||
             !int.TryParse(fields[8], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out line.LastNet))
             throw Invalid();
         // A migrated line has no passenger count until the first v0.3 settlement.
@@ -89,12 +114,18 @@ internal sealed class Ledger
         // The last trip may still be a v0.3/v0.4 reduced service after migration.
         bool possible = line.LastRiders <= Traffic.Seats(0) &&
                         line.LastNet == revenue - (route.Expenses * 70 + 50) / 100;
-        for (int f = 0; f <= 2; f++)
-            if (line.LastRiders <= Traffic.Seats(f) && line.LastNet == revenue - Traffic.OperatingCost(route, f))
-                possible = true;
+        for (int g = 1; g <= line.Grade && !possible; g++)
+            for (int fare = version >= 6 ? 0 : 2; fare <= (version >= 6 ? 4 : 2); fare++)
+                for (int f = 0; f <= 2; f++)
+                {
+                    if (line.LastRiders > Traffic.Seats(f, g)) continue;
+                    int receipts = (line.LastRiders * Infrastructure.Rate(route, fare) + 50) / 100;
+                    if (line.LastNet == receipts - Traffic.OperatingCost(route, f, g)) possible = true;
+                }
         long earlier = line.Count - 1L;
-        if (!possible || earlier < 0 || line.Earnings < line.LastNet - earlier * Traffic.OperatingCost(route, 2) ||
-            line.Earnings > line.LastNet + earlier * 2 * route.Rate) throw Invalid();
+        int maxRevenue = version >= 6 ? (Traffic.Seats(2, line.Grade) * Infrastructure.Rate(route, 4) + 50) / 100 : 2 * route.Rate;
+        if (!possible || earlier < 0 || line.Earnings < line.LastNet - earlier * Traffic.OperatingCost(route, 2, line.Grade) ||
+            line.Earnings > line.LastNet + earlier * maxRevenue) throw Invalid();
     }
 
     internal static Ledger Load(int day)
@@ -112,17 +143,17 @@ internal sealed class Ledger
             ledger.Levels[0] = ledger.Levels[1] = 1;
             return ledger;
         }
-        int version = parts[0] switch { "2" => 2, "3" => 3, "4" => 4, "5" => 5, _ => throw Invalid() };
+        int version = parts[0] switch { "2" => 2, "3" => 3, "4" => 4, "5" => 5, "6" => 6, _ => throw Invalid() };
         if (parts.Length < (version >= 4 ? 4 : 3) ||
             parts.Length > ledger.Lines.Length + (version >= 4 ? ledger.Land.Plots.Length + 4 : 2) +
-                (version == 5 ? Reports.Limit + 1 : 0) ||
+                (version >= 5 ? Reports.Limit + version - 4 : 0) ||
             parts[1].Length != ledger.Levels.Length) throw Invalid();
         int iPart = 2;
         while (iPart < parts.Length)
         {
             string[] fields = parts[iPart].Split(',');
             if (version >= 4 && fields.Length == 3) break;
-            if (fields.Length != (version == 2 ? 6 : 9)) throw Invalid();
+            if (fields.Length != (version == 2 ? 6 : version >= 6 ? 12 : 9)) throw Invalid();
             ledger.ReadLine(Number(fields[0]), fields, day, version);
             iPart++;
         }
@@ -135,14 +166,23 @@ internal sealed class Ledger
                 if (!parts[iPart].StartsWith("P", StringComparison.Ordinal)) break;
                 ledger.Land.ReadPlot(parts[iPart].Split(','));
             }
-            if (version == 5) ledger.History.Read(parts, iPart, ledger);
+            if (version >= 6)
+            {
+                if (iPart >= parts.Length || parts[iPart].Length != ledger.Levels.Length + 1 || parts[iPart][0] != 'F')
+                    throw Invalid();
+                for (int i = 0; i < ledger.Equipment.Length; i++)
+                    ledger.Equipment[i] = (Facility)FacilityCodes.IndexOf(parts[iPart][i + 1]);
+                iPart++;
+            }
+            if (version >= 5) ledger.History.Read(parts, iPart, ledger, version);
             else if (iPart != parts.Length) throw Invalid();
         }
         for (int i = 0; i < ledger.Levels.Length; i++)
         {
             int level = parts[1][i] - '0';
-            if (level < 0 || level > 3 || (level == 0) != (ledger.At(i, false) == 0) ||
-                (level == 3 && Network.Degree(i) <= 2) || ledger.At(i, true) > Network.Capacity(level))
+            if (level < 0 || level > (version >= 6 ? 5 : 3) || (level == 0) != (ledger.At(i, false) == 0) ||
+                (uint)ledger.Equipment[i] > 31 || Infrastructure.Used(ledger.Equipment[i]) > Infrastructure.Slots(level) ||
+                (version < 6 && level == 3 && Network.Degree(i) <= 2) || ledger.At(i, true) > Network.Capacity(level))
                 throw Invalid();
             ledger.Levels[i] = level;
         }
@@ -163,7 +203,7 @@ internal sealed class Ledger
         return Full(route.A) ? route.A : Full(route.B) ? route.B : -1;
     }
 
-    internal bool CanUpgrade(int id) => Levels[id] > 0 && Network.Capacity(Levels[id]) < Network.Degree(id);
+    internal bool CanUpgrade(int id) => Levels[id] > 0 && Levels[id] < 5;
 
     // Called synchronously on the game thread. Both values belong to the same save slot.
     private void Commit(int delta)
@@ -199,12 +239,17 @@ internal sealed class Ledger
         int day = StoreStation.GetDayCounter();
         Ledger current = Load(day);
         if (current.Lines[id].Built) return;
+        current.OpenLine(id, day);
+        current.Commit(-Network.Routes[id].Cost);
+    }
+
+    internal void OpenLine(int id, int day)
+    {
         Route route = Network.Routes[id];
-        current.RequireSlot(route);
-        current.Lines[id] = new Service { Opened = day, Running = true };
-        if (current.Levels[route.A] == 0) current.Levels[route.A] = 1;
-        if (current.Levels[route.B] == 0) current.Levels[route.B] = 1;
-        current.Commit(-route.Cost);
+        RequireSlot(route);
+        Lines[id] = new Service { Opened = day, Running = true };
+        if (Levels[route.A] == 0) Levels[route.A] = 1;
+        if (Levels[route.B] == 0) Levels[route.B] = 1;
     }
 
     private void RequireSlot(Route route)
@@ -219,6 +264,16 @@ internal sealed class Ledger
         if (!current.CanUpgrade(id) || current.Levels[id] != expectedLevel) return;
         current.Levels[id]++;
         current.Commit(-Network.UpgradeCost(expectedLevel));
+    }
+
+    internal static void Invest(Investment order)
+    {
+        int day = StoreStation.GetDayCounter();
+        var current = Load(day);
+        if (day != order.Day || current.Encode() != order.Source.Encode())
+            throw new InvalidOperationException("经营状况已变化，请重新试算。");
+        order.Apply(current, false);
+        current.Commit(-order.Cost);
     }
 
     internal static void SetRunning(int id, bool running)
@@ -291,10 +346,11 @@ internal sealed class Ledger
         if (current.Settled(day)) return 0;
         var traffic = new Traffic(current, day);
         if (!current.Land.HasActivity && !Array.Exists(current.Lines, line => line.Built)) return 0;
-        current.History.Append(DailyReport.Capture(day, current, traffic));
+        current.History.Append(DailyReport.Capture(day, traffic));
         for (int i = 0; i < current.Lines.Length; i++)
         {
             Service line = current.Lines[i];
+            if (line.Remaining > 0 && --line.Remaining == 0) line.Grade++;
             if (!traffic.Dispatch || !line.Running) continue;
             var flow = traffic.Lines[i];
             line.Last = day;

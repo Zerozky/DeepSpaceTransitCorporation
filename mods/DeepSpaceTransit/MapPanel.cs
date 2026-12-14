@@ -50,7 +50,7 @@ public sealed partial class TransitPanel
         Pixel(5, 2, 8, 6, White);
         Pixel(13, 4, 3, 2, White);
         Pixel(9, 3, 3, 4, Ink);
-        ships.Add((ship, id, 3.8f - ledger.Lines[id].Frequency * 0.85f));
+        ships.Add((ship, id, (3.8f - ledger.Lines[id].Frequency * 0.85f) * Infrastructure.Minutes(Network.Routes[id], ledger.Lines[id].Grade) / Network.Routes[id].Minutes));
     }
 
     private void SkylineAtStation(int id)
@@ -100,10 +100,24 @@ public sealed partial class TransitPanel
             int x = (a.X + b.X) / 2, y = MapTop + (a.Y + b.Y) / 2;
             float length = Mathf.Sqrt(dx * dx + dy * dy);
             int tint = LayerColor(i, false);
-            int thickness = route == i ? 8 : ledger.Lines[i].Built ? 5 : 3;
-            var track = Box(x - length / 2, y - thickness / 2f, length, thickness, tint);
-            track.rectTransform.localRotation = Quaternion.Euler(0, 0, -Mathf.Atan2(dy, dx) * Mathf.Rad2Deg);
-            if (traffic.Dispatch && ledger.Lines[i].Running) Ship(i, track.rectTransform.localRotation);
+            var line = ledger.Lines[i];
+            var heading = Quaternion.Euler(0, 0, -Mathf.Atan2(dy, dx) * Mathf.Rad2Deg);
+            void Rail(float offset, int thickness, int color)
+            {
+                var track = Box(x - length / 2 - dy * offset / length, y - thickness / 2f + dx * offset / length,
+                    length, thickness, color);
+                track.rectTransform.localRotation = heading;
+            }
+            if (line.Grade == 1) Rail(0, route == i ? 8 : line.Built ? 5 : 3, tint);
+            else if (line.Grade == 4) { Rail(0, 11, tint); Rail(0, 3, White); }
+            else
+            {
+                Rail(-3, 3, tint);
+                Rail(3, 3, tint);
+                if (line.Grade == 3) { Rail(-8, 2, tint); Rail(8, 2, tint); }
+            }
+            if (line.Remaining > 0) Rail(0, 2, Gold);
+            if (traffic.Dispatch && line.Running) Ship(i, heading);
             int id = i;
             string label = layer == Layer.Riders ? traffic.Lines[i].Riders.ToString() :
                 layer == Layer.Congestion ? traffic.Lines[i].Blocked.ToString() : $"{id + 1:00}";
@@ -137,7 +151,7 @@ public sealed partial class TransitPanel
             Layer.Price => "每块地价    /    绿 80 以下    黄 80–149    红 150 起    ·    线中为编号",
             Layer.Riders => "预计站点吞吐与航线载客    /    绿 1–64    黄 65–111    红 112 起",
             Layer.Congestion => "预计各处流失人数    /    绿 无流失    黄 1–29    红 30 起",
-            _ => "绿 运营    黄 停运    红 拥堵    蓝 选中    灰 待建    /    站顶楼群表示开发进度"
+            _ => "绿 运营    黄 停运    红 拥堵    蓝 选中    灰 待建    /    金色细线施工，白芯跃迁"
         };
         Label(22, 52, 598, 28, legend, Dim, 14);
         void Toggle(int x, string title, Layer target) =>

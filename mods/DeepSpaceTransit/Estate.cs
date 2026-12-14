@@ -82,6 +82,18 @@ internal sealed class Estate
         for (int i = 0; i < Index.Length; i++) Index[i] = 100;
     }
 
+    internal Estate Copy()
+    {
+        var copy = new Estate { LastDay = LastDay, LastRent = LastRent, TotalRent = TotalRent };
+        Index.CopyTo(copy.Index, 0);
+        for (int i = 0; i < Plots.Length; i++)
+        {
+            var p = Plots[i];
+            copy.Plots[i] = new Plot { Owned = p.Owned, Use = p.Use, Remaining = p.Remaining, Occupancy = p.Occupancy };
+        }
+        return copy;
+    }
+
     internal District[] Snapshot()
     {
         var areas = new District[Index.Length];
@@ -157,6 +169,8 @@ internal sealed class Estate
                     Use.Mall => area.Population / 1200 + riders / 5,
                     _ => area.Prosperity / 5 + (traffic.Dispatch ? stop.Exits / 3 : 0) + (i == 6 ? 18 : 0)
                 };
+                if (traffic.Dispatch && stop.Active && (stop.Facilities & Facility.Feeder) != 0 &&
+                    (plot.Use == Use.Housing || plot.Use == Use.Office)) draw += 15;
                 int competition = 14 * (supply[(int)plot.Use] - 1);
                 // Saturated hubs still have a finite tenant pool to share.
                 int demand = Math.Min(100, 12 + draw + access + riders / 7);
