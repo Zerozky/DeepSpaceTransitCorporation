@@ -7,7 +7,7 @@ namespace DeepSpaceTransit;
 
 // The game owns window focus, dragging, Escape and lifetime. The schematic uses
 // local coordinates so the edges, buttons and captions scale as one unit.
-public sealed class TransitPanel : MonoBehaviour
+public sealed partial class TransitPanel : MonoBehaviour
 {
     private const string Id = Ledger.ModId + ".office";
     private const int Width = 960, Height = 484;
@@ -21,7 +21,7 @@ public sealed class TransitPanel : MonoBehaviour
     private ModLog log;
     private Ledger ledger;
     private int station, route = -1, balance, day;
-    private enum Page { Map, Flow, Assets }
+    private enum Page { Map, Flow, Land, Assets }
     private Page page;
     private Traffic traffic;
 
@@ -29,7 +29,7 @@ public sealed class TransitPanel : MonoBehaviour
     {
         log = logger;
         Close();
-        station = 0;
+        station = parcel = 0;
         route = -1;
         page = Page.Map;
     }
@@ -146,7 +146,7 @@ public sealed class TransitPanel : MonoBehaviour
         Draw();
     }
 
-    private void Draw(bool confirm = false, string notice = "")
+    private void Draw(bool confirm = false, string notice = "", string order = "", Action accept = null)
     {
         if (board != null)
         {
@@ -177,24 +177,35 @@ public sealed class TransitPanel : MonoBehaviour
             if (line.Running) active++;
             earnings += line.Earnings;
         }
-        string forecast = ledger.Settled(day) ? "今日已结算" : traffic.Net < 0 ? "亏损停班  0" : $"今晚预计  +{traffic.Payout:N0}";
+        string forecast = ledger.Settled(day) ? "今日已结算" : $"今晚预计  +{traffic.Payout:N0}";
         Label(368, 8, 176, 34, forecast, traffic.Net < 0 ? Gold : Teal, 18);
         void Tab(int x, string title, Page target) =>
-            Button(x, 10, 112, 30, title, () => { page = target; Draw(); },
+            Button(x, 10, 90, 30, title, () => { page = target; Draw(); },
                 page == target ? Teal : Tile, page == target ? Ink : White);
-        Tab(554, "航线星图", Page.Map);
-        Tab(672, "客流预测", Page.Flow);
-        Tab(790, "公司资产", Page.Assets);
+        Tab(524, "航线星图", Page.Map);
+        Tab(619, "客流预测", Page.Flow);
+        Tab(714, "区域地产", Page.Land);
+        Tab(809, "公司资产", Page.Assets);
+        Box(638, 50, 312, 390, Panel);
+        if (page == Page.Land)
+        {
+            DrawEstate(order, accept);
+            Box(10, 448, 940, 1, Tile);
+            string service = traffic.Dispatch ? Signed(traffic.Net) : traffic.Expenses > 0 ? "停班" : "0";
+            Label(16, 450, 928, 30, notice.Length > 0 ? notice :
+                $"今晚   运输 {service}    地产净租 +{traffic.Rent}    合计 +{traffic.Payout}      |      入睡结算，次日更新地价与出租率",
+                notice.Length > 0 ? Gold : Dim, 15);
+            return;
+        }
         if (page == Page.Assets) DrawAssets(count, active, earnings);
         else if (page == Page.Flow) DrawTraffic();
         else DrawMap();
-        Box(638, 50, 312, 390, Panel);
         if (route < 0) DrawStation(confirm);
         else DrawRoute(confirm);
         Box(10, 448, 940, 1, Tile);
         Label(16, 450, 928, 30, notice.Length > 0 ? notice :
-            traffic.Net < 0 ? "今日方案预计亏损，全网停班且不扣款。请尝试减班或暂停亏损航线。" :
-            $"持有 {count} / {Network.Routes.Length}    运营 {active}    累计净额 {Signed(earnings)}     |     送达 {traffic.Trips} 人    换乘 {traffic.Transfers} 次    未运 {traffic.Missed} 人     |     入睡结算",
+            !traffic.Dispatch && traffic.Expenses > 0 ? $"运输亏损超出租金，今日停班。地产净租 +{traffic.Rent}。请尝试减班或暂停亏损航线。" :
+            $"持有 {count} / {Network.Routes.Length}    运营 {active}    运输累计 {Signed(earnings)}   今晚净租 +{traffic.Rent}     |     送达 {traffic.Trips} 人    换乘 {traffic.Transfers} 次    未运 {traffic.Missed} 人     |     入睡结算",
             notice.Length > 0 || traffic.Net < 0 ? Gold : Dim, 15);
     }
 
@@ -270,7 +281,7 @@ public sealed class TransitPanel : MonoBehaviour
         }
         Label(432, 140, 180, 24, $"绕行送达   {traffic.Diverted} 人", Blue);
         Label(432, 168, 180, 24, $"票款 {traffic.Revenue}    成本 {traffic.Expenses}");
-        Label(432, 196, 180, 24, $"全网净额   {Signed(traffic.Net)}", traffic.Net < 0 ? Coral : Teal);
+        Label(432, 196, 180, 24, $"运输净额   {Signed(traffic.Net)}", traffic.Net < 0 ? Coral : Teal);
         Label(16, 240, 600, 30, "拥堵位置     /     流失人数前四位，点击处理", Gold);
         int rank = 0;
         var blocks = new System.Collections.Generic.List<(int lost, int id, bool stop)>();
@@ -316,9 +327,11 @@ public sealed class TransitPanel : MonoBehaviour
     {
         int id = station, level = ledger.Levels[id];
         var s = Network.Stations[id];
-        Label(654, 60, 280, 32, s.Name, White, 21);
-        Label(654, 94, 280, 26, $"{s.Industry}     繁荣 {s.Prosperity}     地价 {s.LandPrice}", Gold);
-        Label(654, 122, 280, 26, $"人口 {s.Population:N0}     岗位 {s.Jobs:N0}", Dim);
+        var area = traffic.Areas[id];
+        Label(654, 60, 194, 32, s.Name, White, 21);
+        Button(850, 60, 84, 30, "地产", () => SelectDistrict(id), Tile, Teal);
+        Label(654, 94, 280, 26, $"{s.Industry}     繁荣 {area.Prosperity}     地价 {ledger.Land.LandPrice(id)}", Gold);
+        Label(654, 122, 280, 26, $"人口 {area.Population:N0}     岗位 {area.Jobs:N0}", Dim);
         Box(654, 158, 280, 1, Planned);
         Label(654, 166, 280, 26, level == 0 ? "首条航线含简易站 · 125 人/日" :
               $"航站 Lv.{level}      运营席位 {ledger.At(id, true)} / {Network.Capacity(level)}", Teal);
@@ -382,7 +395,7 @@ public sealed class TransitPanel : MonoBehaviour
         {
             Label(654, 182, 280, 26, $"建设 {edge.Cost}    含两端简易站");
             if (full < 0)
-                Label(654, 214, 280, 28, $"建成后全网净额 {Signed(plan.Net)}", plan.Net < 0 ? Coral : Teal);
+                Label(654, 214, 280, 28, $"建成后运输净额 {Signed(plan.Net)}", plan.Net < 0 ? Coral : Teal);
         }
         if (full >= 0)
         {
@@ -391,7 +404,7 @@ public sealed class TransitPanel : MonoBehaviour
         }
         else
         {
-            string hint = plan.Net < 0 ? "全网亏损，当天停班不扣款" :
+            string hint = !plan.Dispatch ? "租金不足抵亏，当天停班" : plan.Net < 0 ? "由地产净租补贴运输亏损" :
                 line.Built ? "调班改变座位、候车时间和成本" : "开通后按实际载客量结算";
             Label(654, 273, 280, 30, hint, plan.Net < 0 ? Coral : Dim);
             if (!line.Built) Purchase(310, "建设航线", edge.Cost, confirm, () => Ledger.Build(id));

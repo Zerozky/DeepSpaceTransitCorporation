@@ -3,8 +3,8 @@
   <ID>zeroz_deep_space_transit</ID>
   <Name>深空运输公司</Name>
   <Author>zeroz</Author>
-  <ModVersion>0.3.0</ModVersion>
-  <Description>进入店铺按 Home 管理 10 站 15 线。模拟通勤、购物、旅游及换乘，调整班次疏解拥堵，按实际乘客结算。兼容旧版公司存档。</Description>
+  <ModVersion>0.4.0</ModVersion>
+  <Description>进入店铺按 Home 经营星际私铁。10 站 15 线、40 块土地，开发住宅、办公楼、商场和酒店，沿线客流带动租金和地价。兼容旧版公司存档。</Description>
   <GameVersions><Version>1.0.1.5</Version></GameVersions>
   <Prerequisites />
   <Assemblies><Assembly>DeepSpaceTransit.dll</Assembly></Assemblies>

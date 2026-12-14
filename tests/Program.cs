@@ -108,7 +108,7 @@ internal static class Program
 
         var single = Today();
         Report("01 weekday", single);
-        Check(Cash() == 0 && State() == "3|1100000000|0,4,1,0,0,0,1,-1,0", "exact funds and duplicate construction");
+        Check(Cash() == 0 && State().StartsWith("4|1100000000|0,4,1,0,0,0,1,-1,0|"), "exact funds and duplicate construction");
         Check(Balanced(single) && single.Net > 0 && single.Transfers == 0 && single.Trips == single.Lines[0].Riders &&
               single.Revenue == (single.Trips * 16 + 50) / 100 && single.Expenses == 6, "direct passengers and actual receipts");
         var weekend = new Traffic(Read(), 6);
@@ -173,7 +173,7 @@ internal static class Program
         ExpectBlocked(() => Ledger.Build(1), "full terminal blocks construction before charging");
         Ledger.Upgrade(0, 1);
         Ledger.Upgrade(0, 1);
-        Check(Cash() == 395 && State() == "3|2100000000|0,1,1,1,1,10,1,-1,0", "migration and stale upgrade confirmation");
+        Check(Cash() == 395 && State().StartsWith("4|2100000000|0,1,1,1,1,10,1,-1,0|"), "migration and stale upgrade confirmation");
         var quote = new Traffic(Read(), 2, 1);
         Check(!Read().Lines[1].Built && Read().Levels[2] == 0 && Cash() == 395, "preview cannot change ledger");
         Ledger.Build(1);
@@ -215,7 +215,7 @@ internal static class Program
         Check(State() == "1|1|0|7|3" && Cash() == 100, "paused legacy slot remains untouched");
         Ledger.SetRunning(0, true);
         Sleep();
-        Check(State() == "3|1100000000|0,1,1,7,3,30,1,-1,0" && Cash() == 100, "legacy resume preserves paid day and earnings");
+        Check(State().StartsWith("4|1100000000|0,1,1,7,3,30,1,-1,0|") && Cash() == 100, "legacy resume preserves paid day and earnings");
 
         Reset(4, 259);
         const string old = "2|2110000000|0,1,1,3,3,30|1,3,1,3,1,14";
@@ -293,13 +293,173 @@ internal static class Program
         }
         Check(diverted > 0, "1000 network samples conserve trips, transfers and bottlenecks with rerouting");
         Console.WriteLine($"Diverted journeys across samples: {diverted}");
+        // The production save slot is never opened. Recreate its v0.3 format
+        // in the isolated game singletons, then migrate it by purchasing land.
+        Reset(5, 232);
+        const string previous = "3|2120000000|0,1,1,4,4,42,1,110,12|1,3,1,4,2,40,2,175,26";
+        ModHelper.SetModData(id, "company", previous);
+        Check(Today().Payout == 38 && Read().Land.Rent == 0 && State() == previous, "v0.3 read-only preview and no invented holdings");
+        Ledger.Buy(0, 62);
+        Check(State().StartsWith("4|") && Cash() == 170 && Read().Levels[2] == 2 &&
+              Read().Lines[1].Frequency == 2 && Read().Lines.Sum(l => l.Earnings) == 82, "v0.3 migration preserves assets and earnings");
+        Ledger.Buy(0, 62);
+        Check(Cash() == 170 && Read().Land.Plots.Count(p => p.Owned) == 1, "duplicate buy cannot double charge");
+        ExpectBlocked(() => Ledger.Buy(1, 1), "stale buy price");
+        ExpectBlocked(() => Ledger.Sell(0, 999), "stale sale price");
+        ExpectBlocked(() => Ledger.Develop(1, Use.Office), "cannot develop unowned lot");
+        Ledger.Develop(0, Use.Housing);
+        ExpectBlocked(() => Ledger.Develop(0, Use.Office), "no duplicate construction");
+        ExpectBlocked(() => Ledger.Sell(0, Read().Land.Sale(0)), "no sale during construction");
+        Check(Cash() == 122 && Today().Payout == 38 && Today().Areas[0].Population == 18500, "construction costs once and has no early effect");
+        Sleep();
+        var built = Read().Land;
+        Check(Cash() == 160 && built.Plots[0].Complete && built.LastRent == 0 && built.Rent > 0 &&
+              built.Index[0] == 106, "one-night completion, capped appreciation and no early rent");
+        string firstNight = State();
+        Sleep();
+        Check(State() == firstNight && Cash() == 160, "duplicate sleep cannot move the market");
+        StoreStation.Instance.dayCounter = 6;
+        var withHousing = Today();
+        var baseline = Read();
+        baseline.Land.Plots[0] = new Plot();
+        Check(withHousing.Areas[0].Population > 18500 && Network.Stations[0].Population == 18500 &&
+              withHousing.Demand > new Traffic(baseline, 6).Demand && Balanced(withHousing), "occupied homes grow local demand without mutating the map");
+        Save();
+        Reset(1, 1000);
+        Check(Today().Areas[0].Population == 18500 && Read().Land.LandPrice(0) == 62 && !Read().Land.HasActivity, "property and prices isolated by save slot");
+        Restore();
+        Check(State() == firstNight && Today().Payout == withHousing.Payout, "ES3 property and rent forecast round trip");
+        Sleep();
+        Sleep();
+        Check(Cash() == 160 + withHousing.Payout && Read().Land.TotalRent == withHousing.Rent &&
+              withHousing.Payout == withHousing.Net + withHousing.Rent, "combined fares and net rent credited exactly once");
+        Console.WriteLine($"Housing: population={withHousing.Areas[0].Population}, demand={withHousing.Demand}, rent={withHousing.Rent}, payout={withHousing.Payout}");
+        int resale = Read().Land.Sale(0), was = Cash(), pop = Today().Areas[0].Population;
+        Ledger.Sell(0, resale);
+        Ledger.Sell(0, resale);
+        Check(Cash() == was + resale && Today().Rent == 0 && Today().Areas[0].Population == pop,
+              "sale credits once, removes landlord income and keeps local development");
+        int rebuy = Read().Land.Value(0);
+        Ledger.Buy(0, rebuy);
+        Check(rebuy > resale && Cash() < was && Read().Land.Plots[0].Complete && Today().Rent > 0, "repurchase intact property with spread");
+        PlayerStore.Instance.playerCash = int.MaxValue;
+        ExpectBlocked(() => Ledger.Sell(0, resale), "sale overflow preserves title");
+        StoreStation.Instance.dayCounter++;
+        ExpectBlocked(() => Ledger.Settle(), "combined payout overflow preserves cash, property and market");
+
+        Reset(1, 61);
+        ExpectBlocked(() => Ledger.Buy(0, 62), "insufficient cash for land");
+        ModHelper.AddCredit(1, false);
+        Ledger.Buy(0, 62);
+        ExpectBlocked(() => Ledger.Develop(0, Use.Housing), "insufficient construction funds");
+        Check(Cash() == 0 && !Read().Lines.Any(l => l.Built), "buy before opening a line");
+        ModHelper.AddCredit(48, false);
+        Ledger.Develop(0, Use.Housing);
+        Sleep();
+        Check(Read().Land.Plots[0].Complete && Read().Land.Plots[0].Occupancy < built.Plots[0].Occupancy &&
+              Read().Land.Index[0] < 100 && Cash() == 0, "isolated construction, vacancy and land depreciation");
+        int vacant = Read().Land.Plots[0].Occupancy;
+        StoreStation.Instance.dayCounter++;
+        ModHelper.AddCredit(100, false);
+        Ledger.Build(0);
+        int frozen = Read().Land.Value(0);
+        Ledger.SetRunning(0, false);
+        Ledger.SetRunning(0, true);
+        Check(Read().Land.Value(0) == frozen, "no intraday price manipulation");
+        Sleep();
+        Check(Read().Land.Plots[0].Occupancy > vacant && Read().Land.Value(0) > frozen, "service attracts tenants and raises land price");
+
+        Reset(1, 3000);
+        Ledger.Build(0);
+        for (int i = 0; i < 4; i++)
+        {
+            Ledger.Buy(i, 62);
+            Ledger.Develop(i, (Use)(i + 1));
+        }
+        Sleep();
+        Save();
+        Restore();
+        Sleep();
+        Check(Read().Land.Plots[3].Remaining == 2 && Read().Land.Plots[1].Remaining == 1 &&
+              Today().Areas[0].Jobs == 3200, "different construction times survive save and duplicate sleep");
+        StoreStation.Instance.dayCounter++;
+        Sleep();
+        var retail = Today();
+        Check(retail.Areas[0].Jobs > 3200 && retail.Areas[0].Prosperity > 48 && retail.Areas[0].Visitors == 0 &&
+              retail.Requested[1] > single.Requested[1], "office and mall add jobs and shopping before hotel opens");
+        StoreStation.Instance.dayCounter++;
+        Sleep();
+        var hotel = Today();
+        Check(hotel.Areas[0].Developed == 4 && hotel.Areas[0].Visitors > 0 && hotel.Requested[2] > retail.Requested[2] &&
+              hotel.Rent > retail.Rent && Balanced(hotel), "hotel increases tourism and mixed rental income");
+        Ledger.SetRunning(0, false);
+        Ledger.Build(14);
+        StoreStation.Instance.dayCounter++;
+        var supported = Today();
+        int prior = Cash();
+        Sleep();
+        Check(supported.Net < 0 && supported.Dispatch && Cash() == prior + supported.Rent + supported.Net &&
+              Read().Lines[14].Count == 1, "rent can subsidize a loss-making line");
+        Ledger.SetRunning(14, false);
+        StoreStation.Instance.dayCounter++;
+        prior = Cash();
+        int onlyRent = Today().Rent;
+        Sleep();
+        Check(onlyRent > 0 && Cash() == prior + onlyRent && Read().Land.LastRent == onlyRent, "rent pays when routes are paused");
+
+        Reset(1, 2000);
+        Ledger.Build(0);
+        for (int i = 0; i < 4; i++)
+        {
+            Ledger.Buy(i, 62);
+            Ledger.Develop(i, Use.Housing);
+        }
+        Sleep();
+        var crowded = Read().Land;
+        Check(crowded.Plots.Take(4).Select(p => p.Occupancy).Distinct().Count() == 1 &&
+              crowded.Plots[0].Occupancy < (hotel.Areas[0].Population - 18500) / 32, "same-use competition and simultaneous completion");
+        for (int i = 2; i <= 60; i++)
+        {
+            StoreStation.Instance.dayCounter = i;
+            if (i % 10 == 0) Ledger.SetRunning(0, !Read().Lines[0].Running);
+            var forecast = Today();
+            int start = Cash();
+            Sleep();
+            Sleep();
+            if (Cash() != start + forecast.Payout || !Balanced(forecast) ||
+                Read().Land.Index.Any(value => value < 75 || value > 190)) throw new Exception("market day " + i);
+        }
+        Check(Read().Land.LastDay == 60, "60-day simulation with interruptions, bounded prices and deterministic settlement");
+
+        Reset(1, 25000);
+        for (int i = 0; i < 40; i++)
+        {
+            Ledger.Buy(i, Read().Land.Value(i));
+            Ledger.Develop(i, (Use)(i % 4 + 1));
+        }
+        for (int i = 1; i <= 4; i++)
+        {
+            StoreStation.Instance.dayCounter = i;
+            Sleep();
+        }
+        string city = State();
+        Save();
+        Restore();
+        Check(State() == city && Read().Land.Plots.All(p => p.Complete && p.Owned) &&
+              Today().Areas.All(a => a.Developed == 4), "40 developed plots round trip without routes");
+        Console.WriteLine($"40 lots without routes: record length={city.Length}, daily rent={Today().Rent}");
+
         entry.OnDisable();
         StoreStation.Instance.dayCounter++;
         before = Cash();
         Sleep();
         Check(Cash() == before, "unsubscribed sleep hook");
         Reset(13, 400);
-        foreach (string record in new[] { "garbage", "4|1|1|4|4", "3|1100000000|0,1,1,1,1,10,3,-1,0",
+        const string header = "4|0000000000|0,0,0|100,100,100,100,100,100,100,100,100,100";
+        foreach (string record in new[] { "garbage", "5|0000000000|0,0,0", header + "|P40,1,0,0,0",
+            header + "|P0,1,0,0,0|P0,1,0,0,0", header + "|P0,1,9,0,0", header + "|P0,1,1,2,0",
+            header + "|P0,1,1,0,101", header + "|P0,0,1,1,0", header + "|P0,1,1,1,50",
+            header.Replace("100,100", "191,100"), header.Replace("0,0,0|", "14,0,0|"), "4|1|1|4|4", "3|1100000000|0,1,1,1,1,10,3,-1,0",
             "3|1100000000|0,1,1,1,1,10,1,177,10", "3|1100000000|0,1,1,1,1,10,1,0,10", "3|1100000000|0,1,1,1,1,-99,1,0,-6", "1|1|1|9|10", "1|1|1|14|1",
             "2|1100000000|0,1,1,1,1,10|0,1,1,1,1,10", "2|1100000000|15,1,1,0,0,0",
             "2|1000000000|0,1,1,0,0,0", "2|1100000000|0,1,1,1,1,11",

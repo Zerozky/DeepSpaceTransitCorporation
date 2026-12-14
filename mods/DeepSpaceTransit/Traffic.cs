@@ -12,6 +12,7 @@ internal sealed class LineFlow
 
 internal sealed class StationFlow
 {
+    internal int Access, ReachableJobs, ReachableResidents;
     internal int Capacity, Entries, Exits, Transfers, Blocked;
     internal int Used => Entries + Exits + Transfers;
 }
@@ -27,7 +28,10 @@ internal sealed class Traffic
     internal int Demand, Trips, Transfers, Diverted, Revenue, Expenses;
     internal int Missed => Demand - Trips;
     internal int Net => Revenue - Expenses;
-    internal int Payout => Math.Max(0, Net);
+    internal readonly District[] Areas;
+    internal readonly int Rent;
+    internal bool Dispatch => Expenses > 0 && Net + Rent >= 0;
+    internal int Payout => Rent + (Dispatch ? Net : 0);
 
     private const int TransferPenalty = 9, DetourLimit = 16, Infinity = 100000;
     private readonly int n = Network.Stations.Length;
@@ -41,6 +45,8 @@ internal sealed class Traffic
 
     internal Traffic(Ledger ledger, int day, int preview = -1)
     {
+        Areas = ledger.Land.Snapshot();
+        Rent = ledger.Land.Rent;
         Weekend = (day - 1) % 7 >= 5;
         cost = new int[n, n];
         first = new int[n, n];
@@ -111,11 +117,15 @@ internal sealed class Traffic
             for (int b = 0; b < n; b++)
             {
                 if (a == b || cost[a, b] == Infinity) continue;
-                var from = Network.Stations[a];
-                var to = Network.Stations[b];
+                var from = Areas[a];
+                var to = Areas[b];
                 // Calibrated game-scale gravity model. A remote destination loses
                 // demand as the square of the generalized cost of getting there.
                 double access = 32.0 / (12 + cost[a, b]);
+                var origin = Stops[a];
+                origin.ReachableJobs += (int)(to.Jobs * access * access);
+                origin.ReachableResidents += (int)(to.Population * access * access);
+                origin.Access = Math.Min(38, origin.Access + (int)(10 * access));
                 double scale = from.Population / 1000.0 * access * access;
                 void Add(int purpose, double attraction)
                 {
@@ -129,7 +139,7 @@ internal sealed class Traffic
                 }
                 Add(0, to.Jobs / 5000.0 * (Weekend ? 0.42 : 1));
                 Add(1, to.Prosperity / 70.0 * (b == 3 ? 1.8 : 1) * (Weekend ? 1.45 : 1));
-                Add(2, (b == 6 ? 2.6 : to.Prosperity / 380.0) * (Weekend ? 2.5 : 1));
+                Add(2, ((b == 6 ? 2.6 : to.Prosperity / 380.0) + to.Visitors / 80.0) * (Weekend ? 2.5 : 1));
             }
 
         // Spread each OD group proportionally across the day, including small

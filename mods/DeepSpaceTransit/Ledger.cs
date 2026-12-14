@@ -19,6 +19,7 @@ internal sealed class Ledger
 {
     internal const string ModId = "zeroz_deep_space_transit";
     internal const string Key = "company";
+    internal readonly Estate Land = new Estate();
     internal readonly Service[] Lines = new Service[Network.Routes.Length];
     internal readonly int[] Levels = new int[Network.Stations.Length];
 
@@ -29,7 +30,7 @@ internal sealed class Ledger
 
     private string Encode()
     {
-        var data = new StringBuilder("3|");
+        var data = new StringBuilder("4|");
         foreach (int level in Levels) data.Append((char)('0' + level));
         for (int i = 0; i < Lines.Length; i++)
         {
@@ -37,13 +38,14 @@ internal sealed class Ledger
             if (line.Built)
                 data.Append(FormattableString.Invariant($"|{i},{line.Opened},{(line.Running ? 1 : 0)},{line.Last},{line.Count},{line.Earnings},{line.Frequency},{line.LastRiders},{line.LastNet}"));
         }
+        Land.Write(data);
         return data.ToString();
     }
 
-    private static InvalidOperationException Invalid() =>
+    internal static InvalidOperationException Invalid() =>
         new("公司记录异常或版本较新，已停止操作并保留原数据。");
 
-    private static int Number(string s) =>
+    internal static int Number(string s) =>
         int.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? n : throw Invalid();
 
     private void ReadLine(int id, string[] fields, int day, int version)
@@ -106,14 +108,28 @@ internal sealed class Ledger
             ledger.Levels[0] = ledger.Levels[1] = 1;
             return ledger;
         }
-        int version = parts[0] switch { "2" => 2, "3" => 3, _ => throw Invalid() };
-        if (parts.Length < 3 || parts.Length > ledger.Lines.Length + 2 ||
+        int version = parts[0] switch { "2" => 2, "3" => 3, "4" => 4, _ => throw Invalid() };
+        if (parts.Length < (version == 4 ? 4 : 3) ||
+            parts.Length > ledger.Lines.Length + (version == 4 ? ledger.Land.Plots.Length + 4 : 2) ||
             parts[1].Length != ledger.Levels.Length) throw Invalid();
-        for (int i = 2; i < parts.Length; i++)
+        int iPart = 2;
+        while (iPart < parts.Length)
         {
-            string[] fields = parts[i].Split(',');
+            string[] fields = parts[iPart].Split(',');
+            if (version == 4 && fields.Length == 3) break;
             if (fields.Length != (version == 2 ? 6 : 9)) throw Invalid();
             ledger.ReadLine(Number(fields[0]), fields, day, version);
+            iPart++;
+        }
+        if (version == 4)
+        {
+            if (iPart + 1 >= parts.Length) throw Invalid();
+            ledger.Land.Read(parts[iPart], parts[iPart + 1], day);
+            for (iPart += 2; iPart < parts.Length; iPart++)
+            {
+                if (parts[iPart].Length == 0 || parts[iPart][0] != 'P') throw Invalid();
+                ledger.Land.ReadPlot(parts[iPart].Split(','));
+            }
         }
         for (int i = 0; i < ledger.Levels.Length; i++)
         {
@@ -218,10 +234,43 @@ internal sealed class Ledger
         current.Commit(0);
     }
 
+    internal static void Buy(int id, int quote)
+    {
+        Ledger current = Load(StoreStation.GetDayCounter());
+        var plot = current.Land.Plots[id];
+        if (plot.Owned) return;
+        if (current.Land.Value(id) != quote) throw new InvalidOperationException("报价已变化，请重新确认。");
+        plot.Owned = true;
+        current.Commit(-quote);
+    }
+
+    internal static void Develop(int id, Use use)
+    {
+        Ledger current = Load(StoreStation.GetDayCounter());
+        var plot = current.Land.Plots[id];
+        if (!plot.Owned || plot.Use != Use.Land || use == Use.Land || (uint)use >= Estate.Catalog.Length)
+            throw new InvalidOperationException("只能在自有空地上建设。");
+        plot.Use = use;
+        plot.Remaining = plot.Project.Nights;
+        current.Commit(-plot.Project.Cost);
+    }
+
+    internal static void Sell(int id, int quote)
+    {
+        Ledger current = Load(StoreStation.GetDayCounter());
+        var plot = current.Land.Plots[id];
+        if (!plot.Owned) return;
+        if (plot.Remaining > 0) throw new InvalidOperationException("竣工后才可转售。");
+        if (current.Land.Sale(id) != quote) throw new InvalidOperationException("报价已变化，请重新确认。");
+        plot.Owned = false;
+        current.Commit(quote);
+    }
+
     // Routes now share the same passengers. Once a network has settled, even
     // adding a route must not let the same passengers travel twice that day.
     internal bool Settled(int day)
     {
+        if (Land.LastDay == day) return true;
         foreach (var line in Lines)
             if (line.Last == day) return true;
         return false;
@@ -234,13 +283,11 @@ internal sealed class Ledger
         Ledger current = Load(day);
         if (current.Settled(day)) return 0;
         var traffic = new Traffic(current, day);
-        // Cancel a loss-making timetable before dispatch. The pawn shop never
-        // has to fund a deficit, but individual services can cross-subsidize.
-        if (traffic.Expenses == 0 || traffic.Net < 0) return 0;
+        if (!traffic.Dispatch && !current.Land.HasActivity) return 0;
         for (int i = 0; i < current.Lines.Length; i++)
         {
             Service line = current.Lines[i];
-            if (!line.Running) continue;
+            if (!traffic.Dispatch || !line.Running) continue;
             var flow = traffic.Lines[i];
             line.Last = day;
             line.Count++;
@@ -248,7 +295,8 @@ internal sealed class Ledger
             line.LastNet = flow.Net;
             line.Earnings = checked(line.Earnings + flow.Net);
         }
-        current.Commit(traffic.Net);
-        return traffic.Net;
+        current.Land.Advance(traffic, day);
+        current.Commit(traffic.Payout);
+        return traffic.Payout;
     }
 }

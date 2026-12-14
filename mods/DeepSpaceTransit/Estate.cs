@@ -1,0 +1,226 @@
+using System;
+using System.Text;
+
+namespace DeepSpaceTransit;
+
+internal enum Use { Land, Housing, Office, Mall, Hotel }
+
+internal sealed class Project
+{
+    internal readonly string Name;
+    internal readonly int Cost, Nights, Rent, Upkeep;
+    internal Project(string name, int cost, int nights, int rent, int upkeep)
+    {
+        Name = name;
+        Cost = cost;
+        Nights = nights;
+        Rent = rent;
+        Upkeep = upkeep;
+    }
+}
+
+internal sealed class Plot
+{
+    internal bool Owned;
+    internal Use Use;
+    internal int Remaining, Occupancy;
+    internal Project Project => Estate.Catalog[(int)Use];
+    internal bool Complete => Use != Use.Land && Remaining == 0;
+    internal int Gross => Complete ? (Project.Rent * Occupancy + 50) / 100 : 0;
+    internal int Rent => Math.Max(0, Gross - Project.Upkeep);
+}
+
+// Daily station inputs are derived from occupied buildings, including those
+// sold to other owners. Nothing mutates the shared map or another save slot.
+internal sealed class District
+{
+    internal int Population, Jobs, Prosperity, Visitors, Developed;
+    internal readonly int[] Supply = new int[Estate.Catalog.Length];
+
+    internal District(Station station)
+    {
+        Population = station.Population;
+        Jobs = station.Jobs;
+        Prosperity = station.Prosperity;
+    }
+
+    internal void Include(Plot plot)
+    {
+        if (!plot.Complete) return;
+        int occ = plot.Occupancy;
+        Developed++;
+        Supply[(int)plot.Use]++;
+        switch (plot.Use)
+        {
+            case Use.Housing: Population += 32 * occ; break;
+            case Use.Office: Jobs += 42 * occ; break;
+            case Use.Mall: Jobs += 12 * occ; Prosperity += occ / 3; break;
+            case Use.Hotel: Jobs += 8 * occ; Visitors += occ; break;
+        }
+    }
+}
+
+internal sealed class Estate
+{
+    internal const int PerStation = 4;
+    internal static readonly Project[] Catalog =
+    {
+        new("空地", 0, 0, 0, 0),
+        new("住宅", 48, 1, 7, 2),
+        new("办公楼", 80, 2, 12, 3),
+        new("商场", 96, 2, 15, 4),
+        new("酒店", 120, 3, 19, 5)
+    };
+    internal readonly Plot[] Plots = new Plot[Network.Stations.Length * PerStation];
+    internal readonly int[] Index = new int[Network.Stations.Length];
+    internal int LastDay, LastRent;
+    internal long TotalRent;
+
+    internal Estate()
+    {
+        for (int i = 0; i < Plots.Length; i++) Plots[i] = new Plot();
+        for (int i = 0; i < Index.Length; i++) Index[i] = 100;
+    }
+
+    internal District[] Snapshot()
+    {
+        var areas = new District[Index.Length];
+        for (int i = 0; i < areas.Length; i++) areas[i] = new District(Network.Stations[i]);
+        for (int i = 0; i < Plots.Length; i++) areas[i / PerStation].Include(Plots[i]);
+        return areas;
+    }
+
+    internal int LandPrice(int station) => (Network.Stations[station].LandPrice * Index[station] + 50) / 100;
+
+    internal int Value(int id)
+    {
+        var p = Plots[id];
+        int land = LandPrice(id / PerStation);
+        return land + (p.Complete ? p.Project.Cost * (55 + p.Occupancy / 2) / 100 : 0);
+    }
+
+    internal int Sale(int id) => Value(id) * 85 / 100;
+
+    internal int Rent
+    {
+        get
+        {
+            int value = 0;
+            foreach (var plot in Plots)
+                if (plot.Owned) value += plot.Rent;
+            return value;
+        }
+    }
+
+    internal bool HasActivity
+    {
+        get
+        {
+            foreach (var plot in Plots)
+                if (plot.Owned || plot.Complete) return true;
+            foreach (int index in Index)
+                if (index != 100) return true;
+            return false;
+        }
+    }
+
+    // Keep the market fixed during the day. Apply only actual, dispatched
+    // passenger flows to tomorrow's occupancy and valuation.
+    internal void Advance(Traffic traffic, int day)
+    {
+        LastDay = day;
+        LastRent = Rent;
+        TotalRent = checked(TotalRent + LastRent);
+        for (int i = 0; i < Index.Length; i++)
+        {
+            var area = traffic.Areas[i];
+            var stop = traffic.Stops[i];
+            int riders = traffic.Dispatch ? stop.Used : 0;
+            int access = traffic.Dispatch ? stop.Access : 0;
+            int occupied = 0;
+            int completed = 0;
+            var supply = (int[])area.Supply.Clone();
+            for (int k = 0; k < PerStation; k++)
+            {
+                var plot = Plots[i * PerStation + k];
+                if (plot.Remaining == 1) supply[(int)plot.Use]++;
+            }
+            for (int k = 0; k < PerStation; k++)
+            {
+                Plot plot = Plots[i * PerStation + k];
+                if (plot.Use == Use.Land) continue;
+                if (plot.Remaining > 0 && --plot.Remaining > 0) continue;
+                int draw = plot.Use switch
+                {
+                    Use.Housing => area.Jobs / 800 + (traffic.Dispatch ? stop.ReachableJobs / 700 : 0),
+                    Use.Office => area.Population / 800 + (traffic.Dispatch ? stop.ReachableResidents / 700 : 0),
+                    Use.Mall => area.Population / 1200 + riders / 5,
+                    _ => area.Prosperity / 5 + (traffic.Dispatch ? stop.Exits / 3 : 0) + (i == 6 ? 18 : 0)
+                };
+                int competition = 14 * (supply[(int)plot.Use] - 1);
+                int target = Math.Clamp(12 + draw + access + riders / 7 - competition, 5, 100);
+                plot.Occupancy = plot.Occupancy == 0 ? target : Approach(plot.Occupancy, target, 12);
+                occupied += plot.Occupancy;
+                completed++;
+            }
+            int vacant = Math.Max(0, completed * 100 - occupied);
+            int market = 100 + access + riders / 6 + occupied / 10 - vacant / 8;
+            Index[i] = Approach(Index[i], Math.Clamp(market, 75, 190), 6);
+        }
+    }
+
+    private static int Approach(int value, int target, int step) =>
+        value + Math.Clamp(target - value, -step, step);
+
+    internal void Write(StringBuilder data)
+    {
+        data.Append(FormattableString.Invariant($"|{LastDay},{LastRent},{TotalRent}|"));
+        for (int i = 0; i < Index.Length; i++)
+        {
+            if (i > 0) data.Append(',');
+            data.Append(Index[i].ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+        for (int i = 0; i < Plots.Length; i++)
+        {
+            var p = Plots[i];
+            if (p.Owned || p.Complete)
+                data.Append(FormattableString.Invariant($"|P{i},{(p.Owned ? 1 : 0)},{(int)p.Use},{p.Remaining},{p.Occupancy}"));
+        }
+    }
+
+    internal void Read(string totals, string prices, int day)
+    {
+        var head = totals.Split(',');
+        var indices = prices.Split(',');
+        if (head.Length != 3 || indices.Length != Index.Length) throw Ledger.Invalid();
+        LastDay = Ledger.Number(head[0]);
+        LastRent = Ledger.Number(head[1]);
+        int maxRent = Plots.Length * 14;
+        if (LastDay > day || LastRent > maxRent ||
+            !long.TryParse(head[2], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out TotalRent) ||
+            TotalRent < LastRent || TotalRent > (long)LastDay * maxRent)
+            throw Ledger.Invalid();
+        for (int i = 0; i < indices.Length; i++)
+        {
+            Index[i] = Ledger.Number(indices[i]);
+            if (Index[i] < 75 || Index[i] > 190) throw Ledger.Invalid();
+        }
+    }
+
+    internal void ReadPlot(string[] fields)
+    {
+        if (fields.Length != 5) throw Ledger.Invalid();
+        int id = Ledger.Number(fields[0].Substring(1));
+        int use = Ledger.Number(fields[2]);
+        if ((uint)id >= Plots.Length || use >= Catalog.Length || Plots[id].Owned || Plots[id].Complete)
+            throw Ledger.Invalid();
+        var p = Plots[id];
+        p.Owned = fields[1] switch { "1" => true, "0" => false, _ => throw Ledger.Invalid() };
+        p.Use = (Use)use;
+        p.Remaining = Ledger.Number(fields[3]);
+        p.Occupancy = Ledger.Number(fields[4]);
+        if (p.Remaining > p.Project.Nights || (!p.Owned && !p.Complete) ||
+            (p.Complete ? p.Occupancy < 5 || p.Occupancy > 100 : p.Occupancy != 0))
+            throw Ledger.Invalid();
+    }
+}
