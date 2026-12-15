@@ -17,6 +17,7 @@ internal sealed class StationFlow
 {
     internal Facility Facilities;
     internal bool Active;
+    internal int Requests, Commuters, Shoppers, Tourists;
     internal int Access, ReachableJobs, ReachableResidents;
     internal int Capacity, Entries, Exits, Transfers, Blocked;
     internal int Used => Entries + Exits + Transfers;
@@ -148,6 +149,10 @@ internal sealed partial class Traffic
         internal int Origin, Destination, Purpose, Count, Budget;
     }
 
+    // Large cities have local trips too. Damp the intercity component once
+    // the district exceeds the size of the initial central station.
+    private static int Intercity(int count) => count <= 36000 ? count : 36000 + (count - 36000) / 5;
+
     private void Allocate()
     {
         var groups = new List<Group>();
@@ -169,16 +174,20 @@ internal sealed partial class Traffic
                 {
                     int price = cost[purpose][a, b];
                     double reach = 32.0 / (12 + price);
-                    double scale = from.Population / 1000.0 * reach * reach;
+                    double scale = Intercity(from.Population) / 1000.0 * reach * reach;
+                    if (purpose == 0 && from.Focus == Use.Housing) scale *= 1.08;
+                    if (purpose + 2 == (int)to.Focus) scale *= 1.12;
                     int count = (int)(scale * attraction + 0.5);
                     if (count == 0) return;
                     groups.Add(new Group { Origin = a, Destination = b, Purpose = purpose,
                         Count = count, Budget = price + DetourLimit });
                     rounds = Math.Max(rounds, count);
                     Requested[purpose] += count;
+                    Stops[a].Requests += count;
+                    Stops[b].Requests += count;
                     Demand += count;
                 }
-                Add(0, to.Jobs / 5000.0 * (Weekend ? 0.42 : 1));
+                Add(0, Intercity(to.Jobs) / 5000.0 * (Weekend ? 0.42 : 1));
                 Add(1, to.Prosperity / 70.0 * (b == 3 ? 1.8 : 1) * (Weekend ? 1.45 : 1));
                 Add(2, ((b == 6 ? 2.6 : to.Prosperity / 380.0) + to.Visitors / 80.0 +
                     ((Stops[b].Facilities & Facility.Lounge) != 0 ? 1 : 0)) * (Weekend ? 2.5 : 1));
@@ -236,6 +245,9 @@ internal sealed partial class Traffic
             dirty |= Full(a);
         }
         if (diverted) Diverted++;
+        if (group.Purpose == 0) Stops[b].Commuters++;
+        if (group.Purpose == 1) Stops[b].Shoppers++;
+        if (group.Purpose == 2) Stops[b].Tourists++;
         Served[group.Purpose]++;
         Trips++;
     }

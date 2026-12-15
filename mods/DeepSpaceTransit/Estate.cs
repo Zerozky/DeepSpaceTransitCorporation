@@ -34,7 +34,8 @@ internal sealed class Plot
 // sold to other owners. Nothing mutates the shared map or another save slot.
 internal sealed class District
 {
-    internal int Population, Jobs, Prosperity, Visitors, Developed;
+    internal int Population, Jobs, Prosperity, Visitors, Developed, Level, Housing;
+    internal Use Focus;
     internal readonly int[] Supply = new int[Estate.Catalog.Length];
 
     internal District(Station station)
@@ -73,6 +74,7 @@ internal sealed class Estate
     };
     internal readonly Plot[] Plots = new Plot[Network.Stations.Length * PerStation];
     internal readonly int[] Index = new int[Network.Stations.Length];
+    internal Cities Region = new();
     internal int LastDay, LastRent;
     internal long TotalRent;
 
@@ -84,7 +86,7 @@ internal sealed class Estate
 
     internal Estate Copy()
     {
-        var copy = new Estate { LastDay = LastDay, LastRent = LastRent, TotalRent = TotalRent };
+        var copy = new Estate { Region = Region.Copy(), LastDay = LastDay, LastRent = LastRent, TotalRent = TotalRent };
         Index.CopyTo(copy.Index, 0);
         for (int i = 0; i < Plots.Length; i++)
         {
@@ -99,10 +101,11 @@ internal sealed class Estate
         var areas = new District[Index.Length];
         for (int i = 0; i < areas.Length; i++) areas[i] = new District(Network.Stations[i]);
         for (int i = 0; i < Plots.Length; i++) areas[i / PerStation].Include(Plots[i]);
+        for (int i = 0; i < areas.Length; i++) Region.Towns[i].Apply(areas[i], i);
         return areas;
     }
 
-    internal int LandPrice(int station) => (Network.Stations[station].LandPrice * Index[station] + 50) / 100;
+    internal int LandPrice(int station) => (Network.Stations[station].LandPrice * Index[station] * Region.Towns[station].Premium(station) + 5000) / 10000;
 
     internal int Value(int id)
     {
@@ -171,7 +174,8 @@ internal sealed class Estate
                 };
                 if (traffic.Dispatch && stop.Active && (stop.Facilities & Facility.Feeder) != 0 &&
                     (plot.Use == Use.Housing || plot.Use == Use.Office)) draw += 15;
-                int competition = 14 * (supply[(int)plot.Use] - 1);
+                int competition = 14 * (supply[(int)plot.Use] - 1) +
+                    Math.Min(20, 2 * Region.Towns[i].Supply(plot.Use));
                 // Saturated hubs still have a finite tenant pool to share.
                 int demand = Math.Min(100, 12 + draw + access + riders / 7);
                 int target = Math.Max(5, demand - competition);
@@ -183,6 +187,7 @@ internal sealed class Estate
             int market = 100 + access + riders / 6 + occupied / 10 - vacant / 8;
             Index[i] = Approach(Index[i], Math.Clamp(market, 75, 190), 6);
         }
+        Region.Advance(this, traffic, day);
     }
 
     private static int Approach(int value, int target, int step) =>

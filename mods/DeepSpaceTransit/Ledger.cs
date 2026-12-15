@@ -47,7 +47,7 @@ internal sealed class Ledger
 
     private string Encode()
     {
-        var data = new StringBuilder("7|");
+        var data = new StringBuilder("8|");
         foreach (int level in Levels) data.Append((char)('0' + level));
         for (int i = 0; i < Lines.Length; i++)
         {
@@ -59,6 +59,7 @@ internal sealed class Ledger
         data.Append("|F");
         foreach (var mask in Equipment) data.Append(FacilityCodes[(int)mask]);
         Fleet.Write(data);
+        Land.Region.Write(data);
         History.Write(data);
         return data.ToString();
     }
@@ -155,7 +156,7 @@ internal sealed class Ledger
             ledger.Levels[0] = ledger.Levels[1] = 1;
             return ledger;
         }
-        int version = parts[0] switch { "2" => 2, "3" => 3, "4" => 4, "5" => 5, "6" => 6, "7" => 7, _ => throw Invalid() };
+        int version = parts[0] switch { "2" => 2, "3" => 3, "4" => 4, "5" => 5, "6" => 6, "7" => 7, "8" => 8, _ => throw Invalid() };
         if (parts.Length < (version >= 4 ? 4 : 3) ||
             parts.Length > ledger.Lines.Length + (version >= 4 ? ledger.Land.Plots.Length + 4 : 2) +
                 (version >= 5 ? Reports.Limit + version - 4 : 0) ||
@@ -190,6 +191,11 @@ internal sealed class Ledger
             {
                 if (iPart >= parts.Length) throw Invalid();
                 ledger.Fleet.Read(parts[iPart++], ledger, day);
+            }
+            if (version >= 8)
+            {
+                if (iPart >= parts.Length) throw Invalid();
+                ledger.Land.Region.Read(parts[iPart++], ledger.Land.LastDay);
             }
             if (version >= 5) ledger.History.Read(parts, iPart, ledger, version);
             else if (iPart != parts.Length) throw Invalid();

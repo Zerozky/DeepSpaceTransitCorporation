@@ -35,7 +35,7 @@ internal static partial class Program
         var plan = Investment.Configure(Read(), 2, draft);
         draft.Path[2] = 9;
         Ledger.Invest(plan);
-        Check(Read().Fleet.Route(1).Path[2] == 2 && Today().Trips == auto.Trips && State().StartsWith("7|"),
+        Check(Read().Fleet.Route(1).Path[2] == 2 && Today().Trips == auto.Trips && State().StartsWith("8|"),
             "creating a route snapshots its path and keeps the bundled service");
         Rejected(() => Ledger.Invest(plan), "stale route order rejected");
         Rejected(() => Investment.Configure(Read(), 2, draft), "disconnected segments rejected");

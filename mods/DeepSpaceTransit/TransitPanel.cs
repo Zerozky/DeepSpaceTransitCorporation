@@ -21,7 +21,7 @@ public sealed partial class TransitPanel : MonoBehaviour
     private ModLog log;
     private Ledger ledger;
     private int station, route = -1, balance, day;
-    private enum Page { Map, Flow, Land, Assets, Report, Fleet }
+    private enum Page { Map, Flow, Land, Assets, Report, Fleet, Cities }
     private Page page;
     private Ranking ranking;
     private Traffic traffic;
@@ -34,6 +34,8 @@ public sealed partial class TransitPanel : MonoBehaviour
         fleetPage = FleetPage.Routes;
         draft = null;
         station = parcel = reportOffset = 0;
+        citySort = CitySort.People;
+        cityDetail = CityDetail.Analysis;
         layer = Layer.Network;
         ranking = Ranking.Forecast;
         route = -1;
@@ -173,7 +175,7 @@ public sealed partial class TransitPanel : MonoBehaviour
         balance = PlayerStore.Instance.GetCash();
         Box(0, 0, Width, 3, Teal);
         Label(14, 8, 120, 34, $"第 {day} 天   {((day - 1) % 7 >= 5 ? "周末" : "平日")}", Blue, 16);
-        cash = Label(138, 8, 192, 34, BalanceText(), White, 16);
+        cash = Label(130, 8, 168, 34, BalanceText(), White, 14);
         Button(908, 10, 42, 30, "关闭", Close, Tile, White, 14);
         try { ledger = Ledger.Load(day); }
         catch (Exception ex) { Label(24, 96, 900, 48, ex.Message, Gold); return; }
@@ -188,17 +190,19 @@ public sealed partial class TransitPanel : MonoBehaviour
             earnings += line.Earnings;
         }
         string forecast = ledger.Settled(day) ? "今日已结算" : $"今晚预计  +{traffic.Payout:N0}";
-        Label(334, 8, 146, 34, forecast, traffic.Net < 0 ? Gold : Teal, 16);
+        Label(299, 8, 125, 34, forecast, traffic.Net < 0 ? Gold : Teal, 14);
         void Tab(int x, string title, Page target) =>
-            Button(x, 10, 66, 30, title, () => { draft = null; page = target; reportOffset = 0; Draw(); },
-                page == target ? Teal : Tile, page == target ? Ink : White, 15);
-        Tab(483, "航线星图", Page.Map);
-        Tab(553, "客流预测", Page.Flow);
-        Tab(623, "区域地产", Page.Land);
-        Tab(693, "公司资产", Page.Assets);
-        Tab(763, "经营日报", Page.Report);
-        Tab(833, "船队调度", Page.Fleet);
+            Button(x, 10, 64, 30, title, () => { draft = null; page = target; reportOffset = 0; Draw(); },
+                page == target ? Teal : Tile, page == target ? Ink : White, 14);
+        Tab(429, "航线星图", Page.Map);
+        Tab(497, "客流预测", Page.Flow);
+        Tab(565, "区域地产", Page.Land);
+        Tab(633, "公司资产", Page.Assets);
+        Tab(701, "经营日报", Page.Report);
+        Tab(769, "船队调度", Page.Fleet);
+        Tab(837, "星系发展", Page.Cities);
         Box(638, 50, 312, 390, Panel);
+        if (page == Page.Cities) { DrawCities(); return; }
         if (page == Page.Fleet) { DrawFleet(proposal, notice); return; }
         if (page == Page.Report) { DrawReports(); return; }
         if (page == Page.Land)
@@ -312,8 +316,9 @@ public sealed partial class TransitPanel : MonoBehaviour
         int id = station, level = ledger.Levels[id];
         var s = Network.Stations[id];
         var area = traffic.Areas[id];
-        Label(654, 60, 194, 32, s.Name, White, 21);
-        Button(850, 60, 84, 30, "地产", () => SelectDistrict(id), Tile, Teal);
+        Label(654, 60, 145, 32, s.Name, White, 18);
+        Button(794, 60, 52, 30, "城市", () => { page = Page.Cities; Draw(); }, Tile, Blue, 15);
+        Button(851, 60, 83, 30, "地产", () => SelectDistrict(id), Tile, Teal);
         Label(654, 94, 280, 26, $"{s.Industry}     繁荣 {area.Prosperity}     地价 {ledger.Land.LandPrice(id)}", Gold);
         Label(654, 122, 280, 26, $"人口 {area.Population:N0}     岗位 {area.Jobs:N0}", Dim);
         Box(654, 158, 280, 1, Planned);

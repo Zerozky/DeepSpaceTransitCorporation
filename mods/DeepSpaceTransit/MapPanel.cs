@@ -5,7 +5,7 @@ namespace DeepSpaceTransit;
 
 public sealed partial class TransitPanel
 {
-    private enum Layer { Network, Price, Riders, Congestion, Services }
+    private enum Layer { Network, Price, Riders, Congestion, Services, Cities }
     private Layer layer;
     private const int MapTop = 50;
     private readonly List<(RectTransform ship, int route, float period)> ships = new();
@@ -124,6 +124,12 @@ public sealed partial class TransitPanel
     {
         bool active = stop ? ledger.Levels[id] > 0 : ledger.Lines[id].Running;
         int blocked = stop ? traffic.Stops[id].Blocked : traffic.Lines[id].Blocked;
+        if (layer == Layer.Cities)
+        {
+            if (!stop) return active ? Planned : Grid;
+            int delta = ledger.Land.Region.Trend(id).population;
+            return delta < 0 ? Coral : delta > 0 ? Teal : Blue;
+        }
         if (layer == Layer.Price) return stop ? Heat(ledger.Land.LandPrice(id), 80, 150) : active ? Teal : Planned;
         if (layer == Layer.Riders) return Heat(stop ? traffic.Stops[id].Used : traffic.Lines[id].Riders, 65, 112);
         if (layer == Layer.Congestion) return blocked > 0 ? Heat(blocked, 1, 30) : active ? Teal : Planned;
@@ -186,7 +192,7 @@ public sealed partial class TransitPanel
                 layer == Layer.Congestion ? traffic.Lines[i].Blocked.ToString() : $"{id + 1:00}";
             if (route == id) Box(x - 19, y - 14, 38, 28, Blue);
             Button(x - 17, y - 12, 34, 24, label, () => SelectRoute(id),
-                   tint, tint == Planned ? White : Ink, 14);
+                   tint, tint == Planned || tint == Grid ? White : Ink, 14);
         }
         if (traffic.Dispatch && (layer == Layer.Network || layer == Layer.Services))
             foreach (var run in traffic.Runs) FleetIcon(run);
@@ -196,10 +202,12 @@ public sealed partial class TransitPanel
             var s = Network.Stations[i];
             bool selected = route < 0 ? station == i : Network.Routes[route].Other(i) >= 0;
             int color = LayerColor(i, true);
+            CitySkyline(i);
             SkylineAtStation(i);
             Box(s.X - 47, MapTop + s.Y - 18, 94, 36, color);
             string metric = layer switch
             {
+                Layer.Cities => " L" + traffic.Areas[i].Level,
                 Layer.Price => " " + ledger.Land.LandPrice(i),
                 Layer.Riders => " " + traffic.Stops[i].Used,
                 Layer.Congestion => " " + traffic.Stops[i].Blocked,
@@ -213,6 +221,7 @@ public sealed partial class TransitPanel
         AnimateMap();
         string legend = layer switch
         {
+            Layer.Cities => "L 城市等级   /   近七日人口   绿 增长    红 流失    蓝 持平或暂无记录",
             Layer.Services => "彩线表示已排班的运营线路    /    船窗 1 普通    2 急行    3 特急    ·    仅显示自购船",
             Layer.Price => "每块地价    /    绿 80 以下    黄 80–149    红 150 起    ·    线中为编号",
             Layer.Riders => "预计站点吞吐与航线载客    /    绿 1–64    黄 65–111    红 112 起",
@@ -221,12 +230,13 @@ public sealed partial class TransitPanel
         };
         Label(22, 52, 598, 28, legend, Dim, 14);
         void Toggle(int x, string title, Layer target) =>
-            Button(x, 398, 114, 34, title, () => { layer = target; Draw(); },
+            Button(x, 398, 94, 34, title, () => { layer = target; Draw(); },
                 layer == target ? Teal : Tile, layer == target ? Ink : White);
         Toggle(20, "航线编号", Layer.Network);
-        Toggle(142, "地价", Layer.Price);
-        Toggle(264, "客流", Layer.Riders);
-        Toggle(386, "拥堵", Layer.Congestion);
-        Toggle(508, "运营线路", Layer.Services);
+        Toggle(121, "地价", Layer.Price);
+        Toggle(222, "客流", Layer.Riders);
+        Toggle(323, "拥堵", Layer.Congestion);
+        Toggle(424, "运营线路", Layer.Services);
+        Toggle(525, "城市", Layer.Cities);
     }
 }

@@ -1,0 +1,207 @@
+using System;
+using System.Linq;
+using DeepSpaceTransit;
+
+internal static partial class Program
+{
+    private static void CheckCities(Action sleep, Action save, Action restore)
+    {
+        Ledger Read() => Ledger.Load(StoreStation.GetDayCounter());
+        string State() => ModHelper.GetModData(Ledger.ModId, Ledger.Key, null);
+        void Put(string raw) => ModHelper.SetModData(Ledger.ModId, Ledger.Key, raw);
+        int Cash() => PlayerStore.Instance.GetCash();
+        int Pop(int station) => Read().Land.Snapshot()[station].Population;
+
+        void Simulate(int nights, string label)
+        {
+            long payments = 0;
+            int transfers = 0, peak = 0, peakDemand = 0, firstMonth = 0, lastMonth = 0;
+            int start = StoreStation.GetDayCounter();
+            var initial = Read().Land.Snapshot();
+            var initialPeople = initial.Sum(a => a.Population);
+            var before = Cash();
+            for (int n = 1; n <= nights; n++)
+            {
+                int day = StoreStation.Instance.dayCounter = start + n;
+                var morning = Read();
+                var t = new Traffic(morning, day);
+                int cash = Cash();
+                int paid = Ledger.Settle();
+                var after = Read();
+                var towns = after.Land.Region;
+                var next = after.Land.Snapshot();
+                var d = towns.Week.Last();
+                if (paid != t.Payout || paid != Cash() - cash || paid < 0 || paid > 12000 ||
+                    after.History.Latest.Paid != paid || d.Day != day || towns.Week.Count > 7 ||
+                    d.Internal.Sum() != 0 || next.Sum(a => a.Population) > Cities.SystemLimit ||
+                    t.Stops.Sum(s => s.Requests) != 2 * t.Demand || t.Stops.Sum(s => s.Tourists) != t.Served[2] ||
+                    t.Stops.Sum(s => s.Commuters) != t.Served[0] || t.Stops.Sum(s => s.Shoppers) != t.Served[1] || t.Demand > 100000 ||
+                    after.Land.Index.Any(x => x < 75 || x > 190) || after.Land.Rent > 560)
+                    throw new Exception($"City accounting mismatch at {label} day {day}");
+                for (int i = 0; i < towns.Towns.Length; i++)
+                {
+                    var a = next[i];
+                    if (a.Population - t.Areas[i].Population != d.Population[i] ||
+                        a.Jobs - t.Areas[i].Jobs != d.Jobs[i] || a.Prosperity - t.Areas[i].Prosperity != d.Prosperity[i] ||
+                        a.Population > a.Housing || a.Population < Network.Stations[i].Population * 3 / 4 ||
+                        towns.Towns[i].Buildings > Cities.MaxBuildings || a.Level < 1 || a.Level > 6 ||
+                        after.Land.LandPrice(i) < 1 || after.Land.LandPrice(i) > 1040)
+                        throw new Exception($"City bounds at {label} day {day} station {i}");
+                }
+                payments += paid;
+                peak = Math.Max(peak, paid);
+                peakDemand = Math.Max(peakDemand, t.Demand);
+                transfers += d.Internal.Sum(x => Math.Max(0, x));
+                if (n <= 28) firstMonth += paid;
+                if (n > nights - 28) lastMonth += paid;
+                if (n % 100 == 0 || n == nights)
+                {
+                    string record = State();
+                    save();
+                    restore();
+                    sleep();
+                    if (State() != record || Cash() != cash + paid) throw new Exception("City duplicate sleep or ES3 error");
+                }
+            }
+            var end = Read().Land;
+            var result = end.Snapshot();
+            Check(Cash() == before + payments && end.Region.Week.Count == 7 && end.Region.Towns.Any(c => c.Buildings > 0),
+                label + " bounded population, capacity, land, income, construction and ES3");
+            Console.WriteLine($"City {label}: residents={initialPeople}->{result.Sum(a => a.Population)}, jobs={result.Sum(a => a.Jobs)}, " +
+                $"internal moves={transfers}, private buildings={end.Region.Towns.Sum(c => c.Buildings)}, peak demand={peakDemand}, peak payout={peak}, " +
+                $"first/last 28 payouts={firstMonth}/{lastMonth}, record length={State().Length}");
+            Console.WriteLine("City populations: " + string.Join(", ", result.Select(a => a.Population)));
+            Check(result.Sum(a => a.Jobs) < 1.35 * result.Sum(a => a.Population), label + " jobs remain within workforce budget");
+            if (nights >= 365) Check(transfers > 0, label + " actual migration between cities balances every day");
+        }
+
+        // Continue the fully developed day-83 company from the baseline tests.
+        Simulate(1000, "1000 nights, 15 routes and 40 holdings");
+        var developed = Read();
+        var unchanged = State();
+        var initial = developed.Land.Region.Towns[0].Residents;
+        var preview = Investment.RouteOptions(developed, StoreStation.GetDayCounter(), 0).First();
+        Check(preview.Result.Demand > 0 && unchanged == State() && developed.Land.Region.Towns[0].Residents == initial,
+            "investment copy has no effect on city or treasury");
+        Check(developed.Land.Region.Towns.Any(t => t.Offices > 0) && developed.Land.Region.Towns.Any(t => t.Homes > 0) &&
+              developed.Land.Region.Towns.Any(t => t.Shops > 0) && developed.Land.Region.Towns.Any(t => t.Hotels > 0),
+              "commercial demand supports all four types of private development");
+
+        Reset(1, 2000);
+        Ledger.Build(2);
+        Ledger.Upgrade(3, 1);
+        Ledger.Build(3);
+        Ledger.Upgrade(2, 1);
+        Ledger.Upgrade(9, 1);
+        Ledger.Settle();
+        int frontier = Pop(9);
+        Simulate(365, "365 nights, Central to Frontier via Port");
+        var region = Read().Land.Region;
+        Check(Pop(9) > frontier && region.Towns[9].Buildings > 0 && Read().Land.Rent == 0 &&
+            Read().Land.Plots.All(p => !p.Owned && p.Use == Use.Land), "frontier grows without private rent or taking player lots");
+        Check(Pop(0) == Network.Stations[0].Population && region.Towns[0].ServiceDays == 0,
+            "never connected district remains intact");
+        int high = Pop(9);
+        int beforeJobs = region.Towns[9].Jobs;
+        Ledger.SetRunning(3, false);
+        void Next(int nights)
+        {
+            for (int n = 0; n < nights; n++)
+            {
+                StoreStation.Instance.dayCounter++;
+                Ledger.Settle();
+            }
+        }
+        Next(3);
+        Check(Pop(9) == high && Read().Land.Region.Towns[9].Jobs == beforeJobs, "three-night interruption grace period");
+        Next(45);
+        int low = Pop(9);
+        Check(low < high && Read().Land.Region.Towns[9].Jobs < beforeJobs && Read().Land.Region.Trend(9).population < 0,
+            "long suspension reduces jobs and residents");
+        Ledger.SetRunning(3, true);
+        Next(60);
+        Console.WriteLine($"City frontier: {frontier} -> {high} -> {low} -> {Pop(9)}");
+        Check(Pop(9) > low && Read().Land.Region.Towns[9].Disconnected == 0, "regular service revives declining city");
+        StoreStation.Instance.dayCounter += 10;
+        Ledger.Settle();
+        Check(Read().Land.Region.Week.Count == 1, "calendar gaps are not filled with imagined development");
+        string good = State();
+        var city = good.Split('|').Single(s => s.StartsWith("C"));
+        var rows = city.Split(';');
+        var head = rows[1].Split(',');
+        var daily = rows.Last().Split(',');
+        foreach (var (field, value) in new[] { (0, "120001"), (1, "-1"), (2, "500"), (3, "101"),
+                     (6, "31"), (10, "5"), (11, "7") })
+        {
+            var fields = (string[])head.Clone();
+            fields[field] = value;
+            Corrupt(city.Replace(rows[1], string.Join(",", fields)));
+        }
+        daily[2] = "1000";
+        Corrupt(city.Replace(rows.Last(), string.Join(",", daily)));
+        Corrupt(city.Replace("C1;", "C2;"));
+        void Corrupt(string bad)
+        {
+            string raw = good.Replace(city, bad);
+            Put(raw);
+            int before = Cash();
+            try { Ledger.Settle(); }
+            catch (InvalidOperationException)
+            {
+                Check(raw == State() && before == Cash(), "corrupt city rejected without rewriting save");
+                return;
+            }
+            throw new Exception("accepted invalid city record");
+        }
+
+        Reset(1, 9000);
+        Ledger.Build(0);
+        Ledger.Upgrade(0, 1);
+        Ledger.Build(1);
+        Ledger.Invest(Investment.Configure(Read(), 1, new Itinerary
+            { Name = "跨站", Path = new[] { 1, 0, 2 }, Replace = true }));
+        Ledger.Invest(Investment.Purchase(Read(), 1, 0, 1, 0));
+        Next(15);
+        var served = Read().Land.Region.Towns[0];
+        int oldDays = served.ServiceDays;
+        Ledger.Invest(Investment.Assign(Read(), StoreStation.GetDayCounter(), 1, 1, 2));
+        var skipped = new Traffic(Read(), StoreStation.GetDayCounter());
+        Check(skipped.Dispatch && skipped.Through > 0 && skipped.Stops[0].Requests == 0 &&
+            skipped.Stops[0].Commuters == 0, "limited express bypass produces no local arrivals");
+        Next(10);
+        var isolated = Read().Land.Region.Towns[0];
+        Check(isolated.Disconnected == 10 && isolated.ServiceDays == oldDays && isolated.Residents < served.Residents,
+            "bypassed city loses residents even while through ships continue");
+        Ledger.Invest(Investment.Assign(Read(), StoreStation.GetDayCounter(), 1, 1, 0));
+        Next(14);
+        Check(Read().Land.Region.Towns[0].Disconnected == 0, "restoring local calls ends skipped station decline");
+
+        Reset(3, 173);
+        const string old = "7|2110000000|0,1,1,2,2,24,1,112,12,1,2,0|1,1,1,2,2,34,1,112,17,1,2,0|2,5,5|112,112,112,100,100,100,100,100,100,100|P0,1,1,0,100|FAAAAAAAAAA|V2,2;L1,1,2,0,0,0,干线,102;S1,0,0,0,0,0,0|H2|D1,0,197,78,0,0,0,0,0,0:1:112:1:2:0:0:0,1:1:112:1:2:0:0:0|D2,5,200,106,0,0,0,0,0,0:1:112:1:2:0:0:0,1:1:112:1:2:0:0:0";
+        Put(old);
+        var legacy = Read();
+        Check(Pop(0) == 21700 && legacy.Land.Region.Week.Count == 0 && legacy.Fleet.Ships.Count == 1 &&
+              legacy.History.Days.Sum(d => d.Paid) == 63 && State() == old && Cash() == 173,
+              "v0.7 occupied residences, fleet and historical reports load read-only");
+        Ledger.Invest(Investment.Assign(legacy, 3, 1, 1, 0));
+        Check(Pop(0) == 21700 && State().Contains("|C0|"), "upgrade transaction before settlement preserves legacy residents");
+        sleep();
+        var first = Read();
+        Check(first.Land.Region.Week.Count == 1 && first.Land.Region.Trend(0).population == Pop(0) - 21700 &&
+              first.History.Days.Count == 3 && first.Fleet.Ship(1).Days == 1,
+              "first v0.8 night counts legacy tenants once and retains fleet records");
+        string migrated = State();
+        save();
+        Reset(1, 500);
+        sleep();
+        Check(State() == null && Read().Land.Region.Week.Count == 0, "fresh slot has no synthetic city history");
+        restore();
+        sleep();
+        Check(State() == migrated, "migration survives slot round trip and duplicate night");
+        for (int level = 1; level <= 6; level++)
+            Check(Cities.Level(Cities.People[level], Cities.Employment[level], Cities.Wealth[level]) == level,
+                "city level threshold " + level);
+        Check(Cities.Level(100000, 500, 140) == 1 && Cities.Level(100000, 60000, 20) == 1,
+              "population alone cannot grant metropolis status");
+    }
+}

@@ -1,0 +1,209 @@
+using System;
+using TMPro;
+using UnityEngine;
+
+namespace DeepSpaceTransit;
+
+public sealed partial class TransitPanel
+{
+    private enum CitySort { People, Jobs, Trend, Prosperity }
+    private CitySort citySort;
+    private enum CityDetail { Analysis, Construction, Migration }
+    private CityDetail cityDetail;
+
+    private string Speciality(int id) => traffic.Areas[id].Focus switch
+    {
+        Use.Housing => "通勤新城", Use.Office => "就业中心", Use.Mall => "商业中心",
+        Use.Hotel => "旅游胜地", _ => Network.Stations[id].Industry
+    };
+
+    private void DrawCities()
+    {
+        var region = ledger.Land.Region;
+        var areas = traffic.Areas;
+        int people = 0, jobs = 0, growth = 0, vitality = 0;
+        int[] order = new int[areas.Length];
+        for (int i = 0; i < areas.Length; i++)
+        {
+            order[i] = i;
+            people += areas[i].Population;
+            jobs += areas[i].Jobs;
+            growth += region.Trend(i).population;
+            vitality += areas[i].Prosperity;
+        }
+        bool history = region.Week.Count > 0;
+        void Metric(int x, string name, string value, int color)
+        {
+            Box(x, 52, 148, 58, Panel);
+            Box(x, 52, 3, 58, color);
+            Label(x + 12, 54, 134, 22, name, Dim, 14);
+            Label(x + 12, 75, 134, 31, value, color, 21);
+        }
+        Metric(12, "星系人口", $"{people:N0}", Teal);
+        Metric(167, "就业岗位", $"{jobs:N0}", Blue);
+        Metric(322, "近七日净增", history ? Signed(growth) : "—", growth < 0 ? Coral : Teal);
+        Metric(477, "平均繁荣", $"{(double)vitality / areas.Length:F1}", Gold);
+        int Value(int id) => citySort switch
+        {
+            CitySort.People => areas[id].Population, CitySort.Jobs => areas[id].Jobs,
+            CitySort.Trend => region.Trend(id).population, _ => areas[id].Prosperity
+        };
+        Array.Sort(order, (a, b) => Value(a) == Value(b) ? a.CompareTo(b) : Value(b).CompareTo(Value(a)));
+        void Sort(int x, int w, string name, CitySort mode) =>
+            Button(x, 118, w, 26, name, () => { citySort = mode; Draw(); }, citySort == mode ? Teal : Tile,
+                citySort == mode ? Ink : White, 14);
+        Label(20, 118, 96, 26, "城市 / 等级", Dim, 14);
+        Sort(128, 92, "人口", CitySort.People);
+        Sort(225, 92, "岗位", CitySort.Jobs);
+        Sort(322, 88, "七日净增", CitySort.Trend);
+        Sort(415, 67, "繁荣", CitySort.Prosperity);
+        Label(500, 118, 115, 26, "主导产业", Dim, 14);
+        for (int rank = 0; rank < order.Length; rank++)
+        {
+            int id = order[rank], y = 149 + rank * 29;
+            var area = areas[id];
+            int delta = region.Trend(id).population;
+            bool selected = id == station;
+            Button(12, y, 613, 27, "", () => { station = id; route = -1; Draw(); },
+                selected ? Blue : rank % 2 == 0 ? Panel : Grid);
+            int ink = selected ? Ink : White;
+            Label(22, y, 98, 27, Network.Stations[id].Short + "  L" + area.Level, ink, 15);
+            void Number(int x, int w, string value, int color) =>
+                Label(x, y, w, 27, value, selected ? Ink : color, 15, TextAlignmentOptions.MidlineRight);
+            Number(128, 80, $"{area.Population:N0}", White);
+            Number(225, 80, $"{area.Jobs:N0}", White);
+            Number(322, 76, history ? Signed(delta) : "—", delta < 0 ? Coral : delta > 0 ? Teal : Dim);
+            Number(415, 53, area.Prosperity.ToString(), Gold);
+            Label(500, y, 118, 27, Speciality(id), selected ? Ink : Dim, 15);
+        }
+        DrawCityDetails(station);
+        Box(12, 447, 938, 1, Tile);
+        Label(16, 450, 930, 30, history ?
+            $"近七日包含 {region.Week.Count} 次结算，内部迁移全网相抵。点击表头排序，选择城市查看发展与民间建设。" :
+            "首次结算后开始记录迁移与发展趋势。点击表头排序，选择城市查看发展条件。", Dim, 15);
+    }
+
+    private void DrawCityDetails(int id)
+    {
+        var region = ledger.Land.Region;
+        var town = region.Towns[id];
+        var area = traffic.Areas[id];
+        var stationInfo = Network.Stations[id];
+        var change = region.Trend(id);
+        var score = new Outlook(traffic, id, ledger.Land.LandPrice(id), area);
+        var stop = traffic.Stops[id];
+        string state = change.population < 0 ? "人口流失" : change.population > 0 ? "人口增长" :
+            region.Week.Count == 0 ? "待结算" : "平稳";
+        Label(652, 55, 286, 30, $"{stationInfo.Short}   Lv.{area.Level}   {Cities.Titles[area.Level]}", White, 19);
+        string industry = area.Focus == Use.Land ? stationInfo.Industry : stationInfo.Industry + " / " + Speciality(id);
+        Label(652, 85, 286, 25, $"{industry}    {state}", change.population < 0 ? Coral : Gold, 14);
+        void Detail(int x, string name, CityDetail mode) =>
+            Button(x, 116, 90, 30, name, () => { cityDetail = mode; Draw(); }, cityDetail == mode ? Teal : Tile,
+                cityDetail == mode ? Ink : White, 15);
+        Detail(652, "发展分析", CityDetail.Analysis);
+        Detail(748, "民间建设", CityDetail.Construction);
+        Detail(844, "人口趋势", CityDetail.Migration);
+        void Row(int y, string text, int color = White) => Label(652, y, 286, 24, text, color, 15);
+        if (cityDetail == CityDetail.Migration) DrawMigration(id);
+        else if (cityDetail == CityDetail.Construction)
+        {
+            Row(155, $"民间楼宇  {town.Buildings} / {Cities.MaxBuildings}    公司地块另计", Blue);
+            Row(182, $"住宅 {town.Homes}    办公 {town.Offices}    商场 {town.Shops}    酒店 {town.Hotels}");
+            Row(209, town.Buildings == Cities.MaxBuildings ? "民间建设已达到上限" : town.Remaining > 0 ? $"{Estate.Catalog[(int)town.Construction].Name}施工中    还需 {town.Remaining} 晚" :
+                $"评估新项目还需 {7 - town.ServiceDays % 7} 个通航日", Gold);
+            Row(240, $"住房使用   {area.Population:N0} / {area.Housing:N0}");
+            Row(267, $"今日地价 {ledger.Land.LandPrice(id)}   城市系数 {town.Premium(id)}%", Dim);
+            Row(294, $"旅游吸引力 {area.Visitors}    商业繁荣 {area.Prosperity}", Dim);
+            Label(652, 326, 282, 62, "民间项目不占用公司地块，也不付租金。\n同类建筑会分流租户。", Dim, 14);
+        }
+        else
+        {
+            bool history = region.Week.Count > 0;
+            Row(154, history ? $"内部净迁 {Signed(change.moves)}    外部净增 {Signed(change.population - change.moves)}" : "近七日暂无迁移记录", Teal);
+            Row(179, history ? $"岗位 {Signed(change.jobs)}    繁荣 {Signed(change.prosperity)}    近七日" : "过夜后显示岗位和繁荣变化", Dim);
+            Box(652, 207, 282, 1, Planned);
+            Row(213, score.Active ? $"今日出行满足率 {score.Completion}%   吸引力 {score.Score}" : "今日无有效到发客流", Blue);
+            Row(239, score.Active ? $"通勤到站 {stop.Commuters}   购物 {stop.Shoppers}   游客 {stop.Tourists}" : $"已连续 {town.Disconnected} 晚无到发客流");
+            string reason = !score.Active ? (town.ServiceDays == 0 ? "开通停靠服务后可吸引人口" :
+                town.Disconnected < 3 ? "停航缓冲期内，优先恢复停靠" : "长期无服务，恢复停靠有助复兴") :
+                score.Completion < 55 ? "客流流失较多，检查沿线运力" :
+                score.Target <= area.Population && score.Target == area.Housing ? "住房已满，考虑开发住宅" :
+                score.Target <= area.Population && score.Target == score.JobsLimit ? "岗位不足，改善通勤或建设办公楼" :
+                score.Target <= area.Population ? "到发量限制增长，改善接驳" :
+                score.Price >= 8 ? "高地价降低了居住吸引力" :
+                score.Access >= 20 ? "沿线就业可达性有利于迁入" : "扩大可达就业范围有助吸引居民";
+            Row(266, reason, Gold);
+            Row(292, $"住房余量 {area.Housing - area.Population:N0}   地价 {ledger.Land.LandPrice(id)}", Dim);
+            int next = area.Level + 1;
+            Row(324, next <= 6 ? $"下一级   {Cities.Titles[next]}" : "已达到最高城市等级", Teal);
+            if (next <= 6) Row(350, $"人口 {Cities.People[next]}   岗位 {Cities.Employment[next]}   繁荣 {Cities.Wealth[next]}", Dim);
+        }
+        Button(652, 394, 137, 34, "查看星图", () => { layer = Layer.Cities; SelectStation(id); });
+        Button(798, 394, 137, 34, "开发地产", () => SelectDistrict(id), Tile, Teal);
+    }
+
+    private void DrawMigration(int id)
+    {
+        var week = ledger.Land.Region.Week;
+        Label(652, 154, 282, 24, "每日人口净增    /    最近七天", Dim, 15);
+        Box(652, 182, 282, 118, Grid);
+        if (week.Count == 0)
+            Label(652, 211, 282, 56, "暂无记录\n首次过夜后开始绘制", Dim, 15, TextAlignmentOptions.Midline);
+        else
+        {
+            int maximum = 1;
+            foreach (var sample in week) maximum = Math.Max(maximum, Math.Abs(sample.Population[id]));
+            int last = week[week.Count - 1].Day;
+            Box(658, 240, 270, 1, Planned);
+            foreach (var sample in week)
+            {
+                int x = 662 + 38 * (6 - (last - sample.Day));
+                int value = sample.Population[id];
+                int height = Math.Max(1, Math.Abs(value) * 34 / maximum);
+                int color = value < 0 ? Coral : value > 0 ? Teal : Dim;
+                Box(x + 7, value >= 0 ? 240 - height : 241, 20, height, color);
+                Label(x - 1, value >= 0 ? 218 - height : 241 + height, 36, 22, Signed(value), color, 12, TextAlignmentOptions.Midline);
+            }
+        }
+        if (ledger.Settled(day)) Label(652, 316, 282, 28, "本日已结算", Dim);
+        else
+        {
+            var forecast = ledger.Land.Copy();
+            forecast.Advance(traffic, day);
+            var next = forecast.Region.Week;
+            var change = next[next.Count - 1];
+            Label(652, 310, 282, 28, $"今晚试算    人口 {Signed(change.Population[id])}", Blue);
+            Label(652, 342, 282, 25, $"内部净迁 {Signed(change.Internal[id])}    外部净增 {Signed(change.Population[id] - change.Internal[id])}", White, 15);
+        }
+    }
+
+    // Low towers on both sides leave the four parcel silhouettes in the middle.
+    private void CitySkyline(int id)
+    {
+        var town = ledger.Land.Region.Towns[id];
+        var area = traffic.Areas[id];
+        var s = Network.Stations[id];
+        bool dim = ledger.Land.Region.Trend(id).population < 0 || town.Disconnected > 3;
+        bool industry = area.Focus == Use.Land && (id == 1 || id == 7 || id == 8);
+        bool resort = area.Focus == Use.Hotel || (id == 6 && area.Focus == Use.Land);
+        int accent = dim ? Planned : resort ? Gold : industry ? Coral : area.Focus == Use.Mall || id == 3 ? Teal : Blue;
+        int count = Math.Min(6, area.Level + town.Buildings / 6);
+        for (int k = 0; k < count; k++)
+        {
+            int height = Math.Min(19, 3 + area.Level + (id * 3 + k * 5) % 6 + area.Prosperity / 30);
+            int x = s.X + (k % 2 == 0 ? -29 - k / 2 * 8 : 22 + k / 2 * 8);
+            int y = MapTop + s.Y - 18 - height;
+            var tower = Box(x, y, 7, height, dim ? Grid : Planned).rectTransform;
+            void Trim(int left, int top, int w, int h, int color) =>
+                Box(left, top, w, h, color).rectTransform.SetParent(tower, false);
+            Trim(0, 0, 7, 2, accent);
+            if (industry) Trim(1, -4, 2, 4, accent);
+            if (resort) Trim(2, -3, 3, 3, White);
+            for (int floor = 4; floor < height - 1; floor += 4)
+                Trim(2, floor, 3, 1, dim ? Planned : floor % 8 == 0 ? White : accent);
+            tower.pivot = new Vector2(0.5f, 0);
+            tower.anchoredPosition -= new Vector2(0, height / 2f);
+            towers.Add((tower, k * 0.065f));
+        }
+    }
+}

@@ -108,7 +108,7 @@ internal static partial class Program
 
         var single = Today();
         Report("01 weekday", single);
-        Check(Cash() == 0 && State().StartsWith("7|1100000000|0,4,1,0,0,0,1,-1,0,1,2,0|"), "exact funds and duplicate construction");
+        Check(Cash() == 0 && State().StartsWith("8|1100000000|0,4,1,0,0,0,1,-1,0,1,2,0|"), "exact funds and duplicate construction");
         Check(Balanced(single) && single.Net > 0 && single.Transfers == 0 && single.Trips == single.Lines[0].Riders &&
               single.Revenue == (single.Trips * 16 + 50) / 100 && single.Expenses == 6, "direct passengers and actual receipts");
         var weekend = new Traffic(Read(), 6);
@@ -181,7 +181,7 @@ internal static partial class Program
         ExpectBlocked(() => Ledger.Build(1), "full terminal blocks construction before charging");
         Ledger.Upgrade(0, 1);
         Ledger.Upgrade(0, 1);
-        Check(Cash() == 395 && State().StartsWith("7|2100000000|0,1,1,1,1,10,1,-1,0,1,2,0|"), "migration and stale upgrade confirmation");
+        Check(Cash() == 395 && State().StartsWith("8|2100000000|0,1,1,1,1,10,1,-1,0,1,2,0|"), "migration and stale upgrade confirmation");
         var quote = new Traffic(Read(), 2, 1);
         Check(!Read().Lines[1].Built && Read().Levels[2] == 0 && Cash() == 395, "preview cannot change ledger");
         Ledger.Build(1);
@@ -235,7 +235,7 @@ internal static partial class Program
         Check(State() == "1|1|0|7|3" && Cash() == 100, "paused legacy slot remains untouched");
         Ledger.SetRunning(0, true);
         Sleep();
-        Check(State().StartsWith("7|1100000000|0,1,1,7,3,30,1,-1,0,1,2,0|") && Cash() == 100, "legacy resume preserves paid day and earnings");
+        Check(State().StartsWith("8|1100000000|0,1,1,7,3,30,1,-1,0,1,2,0|") && Cash() == 100, "legacy resume preserves paid day and earnings");
 
         Reset(4, 259);
         const string old = "2|2110000000|0,1,1,3,3,30|1,3,1,3,1,14";
@@ -349,7 +349,7 @@ internal static partial class Program
               month.Latest.Day == 48 && month.Latest.Lines.All(l => l != null), "15 routes, 40 plots and 28 reports round trip without replay");
         Check(month.Rank(Read(), Today(), Ranking.Week).Sum(r => r.net) == month.Days.TakeLast(7).Sum(d => d.Net),
               "weekly profit reconciles with full-network daily reports");
-        Check(Read().Land.Plots.Skip(8).Take(4).All(p => p.Occupancy == 58),
+        Check(Read().Land.Plots.Skip(8).Take(4).All(p => p.Occupancy == 58 - Math.Min(20, 2 * Read().Land.Region.Towns[2].Shops)),
               "four malls at a saturated hub compete for tenants");
         Console.WriteLine($"Full company: record length={metropolis.Length}, last 28 payouts={month.Days.Sum(d => d.Paid)}");
         Console.WriteLine($"Diverted journeys across samples: {diverted}");
@@ -360,13 +360,15 @@ internal static partial class Program
         ModHelper.SetModData(id, "company", previous);
         Check(Today().Payout == 38 && Read().Land.Rent == 0 && State() == previous, "v0.3 read-only preview and no invented holdings");
         Ledger.Buy(0, 62);
-        Check(State().StartsWith("7|") && Cash() == 170 && Read().Levels[2] == 2 &&
+        Check(State().StartsWith("8|") && Cash() == 170 && Read().Levels[2] == 2 &&
               Read().Lines[1].Frequency == 2 && Read().Lines.Sum(l => l.Earnings) == 82, "v0.3 migration preserves assets and earnings");
         Ledger.Buy(0, 62);
         Check(Cash() == 170 && Read().Land.Plots.Count(p => p.Owned) == 1, "duplicate buy cannot double charge");
         ExpectBlocked(() => Ledger.Buy(1, 1), "stale buy price");
         ExpectBlocked(() => Ledger.Sell(0, 999), "stale sale price");
         ExpectBlocked(() => Ledger.Develop(1, Use.Office), "cannot develop unowned lot");
+        var baseline = Read();
+        baseline.Land.Advance(new Traffic(baseline, 5), 5);
         Ledger.Develop(0, Use.Housing);
         ExpectBlocked(() => Ledger.Develop(0, Use.Office), "no duplicate construction");
         ExpectBlocked(() => Ledger.Sell(0, Read().Land.Sale(0)), "no sale during construction");
@@ -380,8 +382,7 @@ internal static partial class Program
         Check(State() == firstNight && Cash() == 160, "duplicate sleep cannot move the market");
         StoreStation.Instance.dayCounter = 6;
         var withHousing = Today();
-        var baseline = Read();
-        baseline.Land.Plots[0] = new Plot();
+        Check(withHousing.Areas[0].Population > new Traffic(baseline, 6).Areas[0].Population, "new housing attracts residents from a common baseline");
         Check(withHousing.Areas[0].Population > 18500 && Network.Stations[0].Population == 18500 &&
               withHousing.Demand > new Traffic(baseline, 6).Demand && Balanced(withHousing), "occupied homes grow local demand without mutating the map");
         Save();
@@ -450,6 +451,7 @@ internal static partial class Program
         StoreStation.Instance.dayCounter++;
         Sleep();
         var hotel = Today();
+        int mixedOccupancy = Read().Land.Plots[0].Occupancy;
         Check(hotel.Areas[0].Developed == 4 && hotel.Areas[0].Visitors > 0 && hotel.Requested[2] > retail.Requested[2] &&
               hotel.Rent > retail.Rent && Balanced(hotel), "hotel increases tourism and mixed rental income");
         Ledger.SetRunning(0, false);
@@ -480,7 +482,7 @@ internal static partial class Program
         Sleep();
         var crowded = Read().Land;
         Check(crowded.Plots.Take(4).Select(p => p.Occupancy).Distinct().Count() == 1 &&
-              crowded.Plots[0].Occupancy < (hotel.Areas[0].Population - 18500) / 32, "same-use competition and simultaneous completion");
+              crowded.Plots[0].Occupancy < mixedOccupancy, "same-use competition and simultaneous completion");
         for (int i = 2; i <= 60; i++)
         {
             StoreStation.Instance.dayCounter = i;
@@ -518,7 +520,7 @@ internal static partial class Program
         Check(Read().History.Latest == null && Read().Land.TotalRent == 2 && Read().Lines[0].LastNet == 4 &&
               State() == legacy4, "v0.4 reduced timetable and property load without synthetic history");
         Ledger.SetFrequency(0, 1);
-        Check(Read().Lines[0].LastNet == 4 && Read().History.Latest == null && State().StartsWith("7|"),
+        Check(Read().Lines[0].LastNet == 4 && Read().History.Latest == null && State().StartsWith("8|"),
               "v0.6 still accepts prior reduced cost on an unsettled migrated line");
         var migrated = Today();
         Sleep();
@@ -553,7 +555,7 @@ internal static partial class Program
               "three passenger price sensitivities and independent demand");
         Ledger.Invest(premium);
         ExpectBlocked(() => Ledger.Invest(cheap), "stale fare order");
-        Check(State().StartsWith("7|") && Today().Payout == premium.Result.Payout &&
+        Check(State().StartsWith("8|") && Today().Payout == premium.Result.Payout &&
               Read().History.Latest.Lines[0].Rate == 16 && Cash() == 10000, "v0.5 fare history survives repricing");
         Sleep();
         Ledger.Invest(RouteOrder(0, "标准"));
@@ -735,6 +737,7 @@ internal static partial class Program
             if (!Balanced(flow)) throw new Exception("mixed price sample " + i);
         }
         Check(State() != null && Read().Lines.All(l => l.Grade == 4), "1000 variable fare and track samples conserve flow without changing saved grades");
+        CheckCities(Sleep, Save, Restore);
         CheckFleet(Sleep, Save, Restore);
         entry.OnDisable();
         StoreStation.Instance.dayCounter++;

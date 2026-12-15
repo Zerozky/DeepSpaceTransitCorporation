@@ -54,7 +54,7 @@ public sealed partial class TransitPanel
             Label(x + 100, y + 61, 180, 24, info, Dim, 14);
         }
         Label(14, 386, 610, 26, $"全公司   持有 {owned} 块    上次净租 +{land.LastRent}    累计净租 +{land.TotalRent:N0}", Teal);
-        Label(14, 414, 610, 24, "通航与客流带动地价和出租率。同类项目过多会分流租户。", Dim, 15);
+        Label(14, 414, 610, 24, "地价含城市发展溢价。民间同类项目会分流租户，可在星系发展页查看。", Dim, 15);
 
         int selected = station * Estate.PerStation + parcel;
         var p = land.Plots[selected];
@@ -99,7 +99,7 @@ public sealed partial class TransitPanel
         else
         {
             Label(654, 146, 280, 28, "购地后可建设    工期 1 至 3 晚", Blue);
-            Label(654, 184, 280, 26, "住宅增加人口，办公楼增加岗位。", Dim, 15);
+            Label(654, 184, 280, 26, "住宅吸引迁入，办公楼增加岗位。", Dim, 15);
             Label(654, 212, 280, 26, "商场吸引购物，酒店吸引游客。", Dim, 15);
         }
         if (!p.Owned)
@@ -115,7 +115,7 @@ public sealed partial class TransitPanel
 
     private static string Effect(Use use, int occ) => use switch
     {
-        Use.Housing => $"人口 +{32 * occ:N0}",
+        Use.Housing => $"住房容量 +3,200   出租 {occ}%",
         Use.Office => $"岗位 +{42 * occ:N0}",
         Use.Mall => $"岗位 +{12 * occ:N0}    繁荣 +{occ / 3}",
         _ => $"岗位 +{8 * occ:N0}    旅游吸引力 +{occ}"
