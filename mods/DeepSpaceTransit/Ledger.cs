@@ -45,7 +45,7 @@ internal sealed class Ledger
 
     private const string FacilityCodes = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
-    private string Encode()
+    internal string Encode()
     {
         var data = new StringBuilder("8|");
         foreach (int level in Levels) data.Append((char)('0' + level));
@@ -70,89 +70,22 @@ internal sealed class Ledger
     internal static int Number(string s) =>
         int.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? n : throw Invalid();
 
-    private void ReadLine(int id, string[] fields, int day, int version)
-    {
-        if ((uint)id >= Lines.Length || Lines[id].Built) throw Invalid();
-        Service line = Lines[id];
-        line.Opened = Number(fields[1]);
-        line.Running = fields[2] switch { "1" => true, "0" => false, _ => throw Invalid() };
-        line.Last = Number(fields[3]);
-        line.Count = Number(fields[4]);
-        if (line.Opened < 1 || line.Opened > day || line.Last > day ||
-            (line.Count == 0 ? line.Last != 0 : line.Last < line.Opened || line.Count > line.Last - line.Opened + 1))
-            throw Invalid();
-        if (version == 1)
-        {
-            line.Earnings = 10L * line.Count;
-            return;
-        }
-        var route = Network.Routes[id];
-        if (!long.TryParse(fields[5], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out line.Earnings))
-            throw Invalid();
-        if (version == 2)
-        {
-            if (line.Earnings != (long)route.LegacyNet * line.Count) throw Invalid();
-            return;
-        }
-        if (version >= 6)
-        {
-            line.Grade = Number(fields[9]);
-            line.Fare = Number(fields[10]);
-            line.Remaining = Number(fields[11]);
-            if (line.Grade < 1 || line.Grade > 4 || line.Fare >= Infrastructure.Fares.Length ||
-                line.Remaining > Infrastructure.Nights(line.Grade)) throw Invalid();
-        }
-        line.Frequency = Number(fields[6]);
-        line.LastRiders = fields[7] == "-1" ? -1 : Number(fields[7]);
-        if (line.Frequency > 2 || line.LastRiders > Traffic.Seats(2, line.Grade) ||
-            !int.TryParse(fields[8], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out line.LastNet))
-            throw Invalid();
-        // A migrated line has no passenger count until the first v0.3 settlement.
-        if (line.LastRiders < 0)
-        {
-            if (line.LastNet != 0 || line.Earnings != (long)route.LegacyNet * line.Count) throw Invalid();
-            return;
-        }
-        int revenue = (line.LastRiders * route.Rate + 50) / 100;
-        // The last trip may still be a v0.3/v0.4 reduced service after migration.
-        bool possible = line.LastRiders <= Traffic.Seats(0) &&
-                        line.LastNet == revenue - (route.Expenses * 70 + 50) / 100;
-        for (int g = 1; g <= line.Grade && !possible; g++)
-            for (int fare = version >= 6 ? 0 : 2; fare <= (version >= 6 ? 4 : 2); fare++)
-                for (int f = 0; f <= 2; f++)
-                {
-                    if (line.LastRiders > Traffic.Seats(f, g)) continue;
-                    int receipts = (line.LastRiders * Infrastructure.Rate(route, fare) + 50) / 100;
-                    if (line.LastNet == receipts - Traffic.OperatingCost(route, f, g)) possible = true;
-                }
-        if (version >= 7)
-        {
-            // The daily snapshots validate the exact service mix. For older
-            // runs outside the window, bound the possible weighted receipt.
-            int maxRate = Traffic.ServiceRate(Infrastructure.Rate(route, 4), 2);
-            int minRate = Infrastructure.Rate(route, 0);
-            possible |= line.LastNet >= (minRate * line.LastRiders + 50) / 100 - Traffic.OperatingCost(route, 2, line.Grade) &&
-                line.LastNet <= (maxRate * line.LastRiders + 50) / 100 - Traffic.ManualCost(route, 1);
-        }
-        long earlier = line.Count - 1L;
-        int maxRevenue = version >= 6 ? (Traffic.Seats(2, line.Grade) * Infrastructure.Rate(route, 4) + 50) / 100 : 2 * route.Rate;
-        if (version >= 7) maxRevenue = (Traffic.Seats(2, line.Grade) * Traffic.ServiceRate(Infrastructure.Rate(route, 4), 2) + 50) / 100;
-        if (!possible || earlier < 0 || line.Earnings < line.LastNet - earlier * Traffic.OperatingCost(route, 2, line.Grade) ||
-            line.Earnings > line.LastNet + earlier * maxRevenue) throw Invalid();
-    }
+    private void ReadLine(int id, string[] fields, int day, int version) =>
+        HistoricalRules.ReadLine(Lines, id, fields, day, version);
 
     internal static Ledger Load(int day) => Decode(day, ReadRecord(day));
 
     internal static string ReadRecord(int day)
     {
-        if (day < 1 || !PlayerStore.HasInstance)
+        if (day < 1 || !GameAccount.Ready)
             throw new InvalidOperationException("请等待读档完成。");
 
-        return ModHelper.GetModData(ModId, Key, null);
+        return GameAccount.Current.Read();
     }
 
     internal static Ledger Decode(int day, string raw)
     {
+        if (day < 1) throw Invalid();
         var ledger = new Ledger();
         if (raw == null) return ledger;
         string[] parts = raw.Split('|');
@@ -234,42 +167,14 @@ internal sealed class Ledger
 
     internal bool CanUpgrade(int id) => Levels[id] > 0 && Levels[id] < 5;
 
-    // Called synchronously on the game thread. Both values belong to the same save slot.
-    private void Commit(int delta)
-    {
-        PlayerStore store = PlayerStore.Instance;
-        int before = store.GetCash();
-        if (delta < 0 && !store.CanPay(-delta))
-            throw new InvalidOperationException("信用点不足，尚未扣款。");
-        int expected = checked(before + delta);
-        string old = ModHelper.GetModData(ModId, Key, null);
-        string record = Encode();
-        try
-        {
-            ModHelper.SetModData(ModId, Key, record);
-            if (ModHelper.GetModData(ModId, Key, null) != record)
-                throw new InvalidOperationException("公司数据写入失败。");
-            if (delta < 0) store.PayMoney(-delta, false);
-            if (delta > 0) ModHelper.AddCredit(delta, false);
-            if (store.GetCash() != expected)
-                throw new InvalidOperationException("信用点变动异常。");
-        }
-        catch
-        {
-            if (old == null) ModHelper.RemoveModData(ModId, Key);
-            else ModHelper.SetModData(ModId, Key, old);
-            if (store.GetCash() == expected && delta != 0) store.ModCash(-delta, false);
-            throw;
-        }
-    }
+    private void Commit(int delta) => GameAccount.Current.Commit(Encode(), delta);
 
     internal static void Build(int id)
     {
-        int day = StoreStation.GetDayCounter();
+        int day = GameAccount.Day;
         Ledger current = Load(day);
         if (current.Lines[id].Built) return;
-        current.OpenLine(id, day);
-        current.Commit(-Network.Routes[id].Cost);
+        Invest(Investment.Construct(current, day, id));
     }
 
     internal void OpenLine(int id, int day)
@@ -289,15 +194,15 @@ internal sealed class Ledger
 
     internal static void Upgrade(int id, int expectedLevel)
     {
-        Ledger current = Load(StoreStation.GetDayCounter());
+        int day = GameAccount.Day;
+        Ledger current = Load(day);
         if (!current.CanUpgrade(id) || current.Levels[id] != expectedLevel) return;
-        current.Levels[id]++;
-        current.Commit(-Network.UpgradeCost(expectedLevel));
+        Invest(Investment.Expand(current, day, id));
     }
 
     internal static void Invest(Investment order)
     {
-        int day = StoreStation.GetDayCounter();
+        int day = GameAccount.Day;
         var current = Load(day);
         if (day != order.Day || current.Encode() != order.Source.Encode())
             throw new InvalidOperationException("经营状况已变化，请重新试算。");
@@ -307,7 +212,7 @@ internal sealed class Ledger
 
     internal static void SetRunning(int id, bool running)
     {
-        Ledger current = Load(StoreStation.GetDayCounter());
+        Ledger current = Load(GameAccount.Day);
         Service line = current.Lines[id];
         if (!line.Built || line.Running == running) return;
         if (running) current.RequireSlot(Network.Routes[id]);
@@ -317,7 +222,7 @@ internal sealed class Ledger
 
     internal static void SetFrequency(int id, int frequency)
     {
-        Ledger current = Load(StoreStation.GetDayCounter());
+        Ledger current = Load(GameAccount.Day);
         Service line = current.Lines[id];
         if (!line.Built || line.Frequency == frequency) return;
         if ((uint)frequency > 2) throw new InvalidOperationException("班次无效。");
@@ -327,7 +232,7 @@ internal sealed class Ledger
 
     internal static void Buy(int id, int quote)
     {
-        Ledger current = Load(StoreStation.GetDayCounter());
+        Ledger current = Load(GameAccount.Day);
         var plot = current.Land.Plots[id];
         if (plot.Owned) return;
         if (current.Land.Value(id) != quote) throw new InvalidOperationException("报价已变化，请重新确认。");
@@ -337,7 +242,7 @@ internal sealed class Ledger
 
     internal static void Develop(int id, Use use)
     {
-        Ledger current = Load(StoreStation.GetDayCounter());
+        Ledger current = Load(GameAccount.Day);
         var plot = current.Land.Plots[id];
         if (!plot.Owned || plot.Use != Use.Land || use == Use.Land || (uint)use >= Estate.Catalog.Length)
             throw new InvalidOperationException("只能在自有空地上建设。");
@@ -348,7 +253,7 @@ internal sealed class Ledger
 
     internal static void Sell(int id, int quote)
     {
-        Ledger current = Load(StoreStation.GetDayCounter());
+        Ledger current = Load(GameAccount.Day);
         var plot = current.Land.Plots[id];
         if (!plot.Owned) return;
         if (plot.Remaining > 0) throw new InvalidOperationException("竣工后才可转售。");
@@ -369,28 +274,12 @@ internal sealed class Ledger
 
     internal static int Settle()
     {
-        if (!PlayerStore.HasInstance) return 0;
-        int day = StoreStation.GetDayCounter();
+        if (!GameAccount.Ready) return 0;
+        int day = GameAccount.Day;
         Ledger current = Load(day);
-        if (current.Settled(day)) return 0;
-        var traffic = new Traffic(current, day);
-        if (!current.Land.HasActivity && !Array.Exists(current.Lines, line => line.Built)) return 0;
-        current.History.Append(DailyReport.Capture(day, traffic));
-        for (int i = 0; i < current.Lines.Length; i++)
-        {
-            Service line = current.Lines[i];
-            if (line.Remaining > 0 && --line.Remaining == 0) line.Grade++;
-            if (!traffic.Dispatch || !line.Running) continue;
-            var flow = traffic.Lines[i];
-            line.Last = day;
-            line.Count++;
-            line.LastRiders = flow.Riders;
-            line.LastNet = flow.Net;
-            line.Earnings = checked(line.Earnings + flow.Net);
-        }
-        current.Fleet.Settle(traffic);
-        current.Land.Advance(traffic, day);
-        current.Commit(traffic.Payout);
-        return traffic.Payout;
+        var report = DailySimulation.Advance(current, day);
+        if (report == null) return 0;
+        current.Commit(report.Paid);
+        return report.Paid;
     }
 }

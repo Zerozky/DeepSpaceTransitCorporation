@@ -1,0 +1,33 @@
+namespace DeepSpaceTransit;
+
+internal sealed class GameAccount : CompanyTransaction
+{
+    internal static GameAccount Current { get; private set; } = new();
+    internal static void OnLoaded() => Current = new GameAccount();
+
+    internal static int Day => StoreStation.GetDayCounter();
+    internal static bool Ready => PlayerStore.HasInstance;
+    internal string Read()
+    {
+        if (Blocked) throw new System.InvalidOperationException("交易恢复未确认，已暂停写入。请勿保存，退出后重新读档。");
+        return Record;
+    }
+    protected override int Cash => PlayerStore.Instance.GetCash();
+    protected override bool CanPay(int amount) => PlayerStore.Instance.CanPay(amount);
+    protected override string Record
+    {
+        get => ModHelper.GetModData(Ledger.ModId, Ledger.Key, null);
+        set
+        {
+            if (value == null) ModHelper.RemoveModData(Ledger.ModId, Ledger.Key);
+            else ModHelper.SetModData(Ledger.ModId, Ledger.Key, value);
+        }
+    }
+
+    protected override void Transfer(int delta)
+    {
+        if (delta < 0) PlayerStore.Instance.PayMoney(-delta, false);
+        else ModHelper.AddCredit(delta, false);
+    }
+    protected override void Reverse(int delta) => PlayerStore.Instance.ModCash(delta, false);
+}

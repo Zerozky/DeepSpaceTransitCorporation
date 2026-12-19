@@ -30,17 +30,6 @@ $version = ([xml](Get-Content -LiteralPath "$out\manifest.xml" -Encoding UTF8 -R
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid mod version.' }
 Compress-Archive -LiteralPath $out -DestinationPath "$PSScriptRoot\dist\DeepSpaceTransit-$version.zip" -Force
 if ($Deploy) {
-    if (Get-Process -Name 'Probably Stolen' -ErrorAction SilentlyContinue) { throw 'Close Probably Stolen before deployment.' }
-    $target = Join-Path $GameDir 'Mods\DeepSpaceTransit'
-    if (Test-Path -LiteralPath $target) {
-        $old = [xml](Get-Content -LiteralPath "$target\manifest.xml" -Encoding UTF8 -Raw)
-        if ($old.Manifest.ID -ne 'zeroz_deep_space_transit') { throw 'Different mod at target path.' }
-        if (Get-ChildItem -LiteralPath $target -Force | Where-Object { $_.Name -notin $files }) { throw 'Unexpected file in installed mod folder.' }
-    }
-    New-Item -Path $target -ItemType Directory -Force | Out-Null
-    foreach ($file in $files) {
-        Copy-Item -LiteralPath "$out\$file" -Destination $target
-        if ((Get-FileHash -LiteralPath "$target\$file").Hash -ne (Get-FileHash -LiteralPath "$out\$file").Hash) { throw "Copy mismatch: $file" }
-    }
-    Write-Output "Deployed and verified: $target"
+    . "$PSScriptRoot\scripts\Deploy.ps1"
+    Install-TransitPackage -GameDir $GameDir -Package $out
 }

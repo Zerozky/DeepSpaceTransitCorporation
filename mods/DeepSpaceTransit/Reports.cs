@@ -9,7 +9,7 @@ namespace DeepSpaceTransit;
 internal sealed class DailyReport
 {
     internal readonly int Day, Rent, Trips, Missed, Shortfall;
-    internal readonly LineFlow[] Lines = new LineFlow[Network.Routes.Length];
+    internal readonly HistoricalRules.ReportLine[] Lines = new HistoricalRules.ReportLine[Network.Routes.Length];
     internal int Revenue, Expenses, Transfers, Retail, Maintenance;
     internal int Through, FleetCost;
     internal int Net => Revenue + Retail - Expenses - Maintenance - FleetCost;
@@ -28,17 +28,10 @@ internal sealed class DailyReport
     private void Add(int id, int frequency, int riders, int grade, int fare, int express, int limited, bool manual)
     {
         if ((uint)id >= Lines.Length || Lines[id] != null || (uint)frequency > 2 ||
-            grade < 1 || grade > 4 || (uint)fare >= Infrastructure.Fares.Length ||
-            (uint)riders > Traffic.Seats(FleetCost > 0 ? 2 : frequency, grade) || express > riders || limited > riders - express ||
+            grade < 1 || grade > 4 || (uint)fare >= HistoricalRules.FareCount ||
+            (uint)riders > HistoricalRules.Seats(FleetCost > 0 ? 2 : frequency, grade) || express > riders || limited > riders - express ||
             (FleetCost == 0 && (manual || express + limited != 0))) throw Ledger.Invalid();
-        Route route = Network.Routes[id];
-        var flow = Lines[id] = Traffic.ServiceFlow(route, frequency, grade, fare);
-        flow.Riders = riders;
-        flow.Express = express;
-        flow.Limited = limited;
-        flow.Manual = manual;
-        if (manual) flow.Cost = Traffic.ManualCost(route, grade);
-        flow.Capacity = Math.Max(flow.Capacity, riders);
+        var flow = Lines[id] = new HistoricalRules.ReportLine(id, frequency, riders, grade, fare, express, limited, manual);
         Revenue += flow.Revenue;
         Expenses += flow.Cost;
         Transfers += riders;
@@ -60,6 +53,9 @@ internal sealed class DailyReport
                 {
                     var flow = plan.Lines[i];
                     report.Add(i, flow.Frequency, flow.Riders, flow.Grade, flow.Fare, flow.Express, flow.Limited, flow.Manual);
+                    var stored = report.Lines[i];
+                    if (stored.Rate != flow.Rate || stored.Cost != flow.Cost || stored.Revenue != flow.Revenue)
+                        throw Ledger.Invalid();
                 }
         }
         if (report.Paid != plan.Payout || report.Transfers != (plan.Dispatch ? plan.Transfers : 0)) throw Ledger.Invalid();
@@ -99,12 +95,12 @@ internal sealed class DailyReport
             report.Through = Field(7);
             report.FleetCost = Field(8);
             maxCost += Fleet.MaxShips * 22;
-            if (report.Through > ledger.Lines.Length * Traffic.Seats(2, grade) || report.FleetCost > Fleet.MaxShips * 22 ||
+            if (report.Through > ledger.Lines.Length * HistoricalRules.Seats(2, grade) || report.FleetCost > Fleet.MaxShips * 22 ||
                 report.FleetCost == 1 || (report.Through > 0 && report.FleetCost == 0)) throw Ledger.Invalid();
         }
-        foreach (var route in Network.Routes) maxCost += Traffic.OperatingCost(route, 2, grade);
+        maxCost += HistoricalRules.MaxOperatingCost(grade);
         if (report.Day <= previous || report.Day > ledger.Land.LastDay ||
-            report.Rent > ledger.Land.Plots.Length * 14 || report.Trips > ledger.Lines.Length * Traffic.Seats(2, grade) ||
+            report.Rent > ledger.Land.Plots.Length * 14 || report.Trips > ledger.Lines.Length * HistoricalRules.Seats(2, grade) ||
             report.Missed > 100000 || report.Shortfall > maxCost) throw Ledger.Invalid();
         report.Transfers -= report.Through;
         for (int i = start; i < fields.Length; i++)
@@ -155,6 +151,15 @@ internal sealed class Reports
         if (count < 0 || count > Limit || parts[start] != $"H{count}") throw Ledger.Invalid();
         for (int i = start + 1; i < parts.Length; i++)
             Append(DailyReport.Read(parts[i], ledger, Latest?.Day ?? 0, version));
+        // C0 can accompany imported reports. Once city updates exist, they
+        // must match a suffix of actual settlement dates, including date jumps.
+        var week = ledger.Land.Region.Week;
+        if (week.Count > Days.Count) throw Ledger.Invalid();
+        for (int i = 0; i < week.Count; i++)
+            if (week[i].Day != Days[Days.Count - week.Count + i].Day) throw Ledger.Invalid();
+        if (week.Count > 0)
+            foreach (var area in ledger.Land.Snapshot())
+                if (area.Population > area.Housing) throw Ledger.Invalid();
         if (Latest == null) return;
         if (Latest.Day != ledger.Land.LastDay || Latest.Rent != ledger.Land.LastRent) throw Ledger.Invalid();
         int rent = 0;

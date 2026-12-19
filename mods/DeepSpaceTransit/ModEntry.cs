@@ -33,6 +33,7 @@ public sealed class ModEntry : IMod
 
     private void Attach()
     {
+        GameAccount.OnLoaded();
         if (panel == null)
             panel = new GameObject(Ledger.ModId).AddComponent<TransitPanel>();
         panel.Bind(log);

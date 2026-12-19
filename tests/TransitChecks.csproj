@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="Assembly-CSharp-firstpass" HintPath="$(Managed)\Assembly-CSharp-firstpass.dll" Private="false" />
+    <Compile Remove="Core/**/*.cs" />
     <ProjectReference Include="../mods/DeepSpaceTransit/DeepSpaceTransit.csproj" />
   </ItemGroup>
 </Project>

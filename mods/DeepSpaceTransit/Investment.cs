@@ -67,6 +67,23 @@ internal sealed partial class Investment
         return best;
     }
 
+    internal static Investment Construct(Ledger source, int day, int id)
+    {
+        if (source.Lines[id].Built) throw Ledger.Invalid();
+        return new Investment(source, day, "建设航线", "含缺少的简易站，常规班次", Network.Routes[id].Cost,
+            l => l.OpenLine(id, day));
+    }
+
+    internal static Investment Expand(Ledger source, int day, int id)
+    {
+        if (!source.CanUpgrade(id)) throw Ledger.Invalid();
+        int level = source.Levels[id];
+        var mask = source.Equipment[id];
+        string detail = $"{Network.Capacity(level + 1)} 席 · 吞吐 {Infrastructure.Capacity(level + 1, mask)} · 设施 {Infrastructure.Slots(level + 1)} 槽";
+        return new Investment(source, day, Infrastructure.Terminals[level + 1], detail,
+            Network.UpgradeCost(level), l => l.Levels[id]++);
+    }
+
     internal static List<Investment> RouteOptions(Ledger source, int day, int id)
     {
         var options = new List<Investment>();
@@ -75,8 +92,7 @@ internal sealed partial class Investment
         if (!line.Built)
         {
             if (source.FullStation(edge) < 0)
-                options.Add(new Investment(source, day, "建设航线", "含缺少的简易站，常规班次", edge.Cost,
-                    l => l.OpenLine(id, day)));
+                options.Add(Construct(source, day, id));
             return options;
         }
         if (line.Remaining == 0 && line.Grade < 4)
@@ -104,15 +120,14 @@ internal sealed partial class Investment
         var mask = source.Equipment[id];
         if (source.CanUpgrade(id))
         {
-            int price = Network.UpgradeCost(level);
-            string detail = $"{Network.Capacity(level + 1)} 席 · 吞吐 {Infrastructure.Capacity(level + 1, mask)} · 设施 {Infrastructure.Slots(level + 1)} 槽";
-            options.Add(new Investment(source, day, Infrastructure.Terminals[level + 1], detail, price, l => l.Levels[id]++));
+            var expansion = Expand(source, day, id);
+            options.Add(expansion);
             for (int i = 0; i < source.Lines.Length; i++)
             {
                 int route = i;
                 var line = source.Lines[i];
                 if (!line.Running || line.Frequency == 2 || Network.Routes[i].Other(id) < 0) continue;
-                options.Add(new Investment(source, day, $"扩站 + {i + 1:00} 加班", detail, price,
+                options.Add(new Investment(source, day, $"扩站 + {i + 1:00} 加班", expansion.Detail, expansion.Cost,
                     l => { l.Levels[id]++; l.Lines[route].Frequency = 2; }));
             }
         }

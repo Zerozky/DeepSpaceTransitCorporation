@@ -1,0 +1,6 @@
+<Project>
+  <!-- This executable intentionally has no game references or CheckGame target. -->
+  <PropertyGroup>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>

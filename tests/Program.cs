@@ -740,6 +740,9 @@ internal static partial class Program
         CheckCities(Sleep, Save, Restore);
         CheckFleet(Sleep, Save, Restore);
         Benchmark();
+        CheckScenarios();
+        CheckHistory();
+        CheckTransactions();
         entry.OnDisable();
         StoreStation.Instance.dayCounter++;
         before = Cash();

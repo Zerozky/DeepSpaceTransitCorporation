@@ -1,4 +1,8 @@
-# 深空运输公司 v0.9.2
+# 深空运输公司 v0.9.5
+
+v0.9.5 合并交付结算重构、历史计价保护、异常交易保护及部署回退。继续使用 v8 存档，保留原有经济参数。若面板提示交易恢复未确认，请停止操作，不要覆盖原档，退出后从已知正常的存档重新加载。
+
+[验收清单和兼容性](docs/VERIFICATION.md) · [六种经营策略与票价实验](docs/SCENARIOS.md)
 
 v0.9.1 修正自动选船、船队接管扩建报价、主动迁移和亏损停班显示。v0.9.2 复用经营预测和投资方案，局部刷新星图、城市、日报及投资页面。两个版本沿用 v8 公司记录，不需要手动迁移。
 
@@ -91,7 +95,9 @@ v0.9.1 修正自动选船、船队接管扩建报价、主动迁移和亏损停�
 .\build.ps1 -Deploy
 ```
 
-第一条构建、扫描、运行隔离测试并生成 `dist/DeepSpaceTransit-0.9.2.zip`。第二条在测试通过且游戏关闭后，再复制成品并核对哈希。可用 `-GameDir '路径'` 指定含有 Probably Stolen.exe 的目录。默认路径是 `S:\Games\steam\steamapps\common\Probably Stolen`。
+第一条构建、扫描、运行隔离测试并生成 `dist/DeepSpaceTransit-0.9.5.zip`。第二条在测试通过且游戏关闭后，暂存完整包、切换安装目录并核对哈希。可用 `-GameDir '路径'` 指定含有 Probably Stolen.exe 的目录。默认路径是 `S:\Games\steam\steamapps\common\Probably Stolen`。
+
+若部署中断且游戏根目录仍有 `.DeepSpaceTransit-deploy`，脚本会停止。先备份该目录和当前安装目录，核对 `previous` 与 `Mods\DeepSpaceTransit` 的 DLL 和清单。游戏关闭时按整套恢复已知正常的版本，避免混用两个版本的文件。确认安装完整后才移走残留目录。
 
 本机已在 `.tools/dotnet` 安装经 SHA-512 校验的 .NET SDK 10.0.405。脚本优先使用项目 SDK，其他电脑可安装 [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 到系统路径。首次还原需要 NuGet 联网。模组目标为 netstandard2.1，测试程序使用 net10.0。本机游戏版本 1.0.1.5。升级游戏后重新验证版本和接口。
 
