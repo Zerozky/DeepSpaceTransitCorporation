@@ -12,6 +12,38 @@ internal static partial class Program
         int Cash() => PlayerStore.Instance.GetCash();
         int Pop(int station) => Read().Land.Snapshot()[station].Population;
 
+        var market = new Cities();
+        for (int i = 0; i < 3; i++)
+        {
+            market.Towns[i].Residents = Network.Stations[i].Population;
+            market.Towns[i].Strength = i == 2 ? 65 : 50;
+            market.Towns[i].ServiceDays = 7;
+        }
+        int[] vacancies = { 40, 40, 1, 0, 0, 0, 0, 0, 0, 0 };
+        var moved = new int[vacancies.Length];
+        int left = market.MatchVoluntary(vacancies, moved);
+        Check(moved.Sum() == 0 && moved[2] == 1 && moved[0] <= 0 && moved[1] <= 0 && left == 40,
+            "one qualified vacancy cannot redirect voluntary migration to a peer");
+
+        var rng = new Random(915);
+        for (int sample = 0; sample < 1000; sample++)
+        {
+            int gap = rng.Next(10, 21), available = rng.Next(40);
+            var receiver = market.Towns[2];
+            receiver.Strength = 50 + gap;
+            receiver.ServiceDays = rng.Next(6, 9);
+            receiver.Disconnected = rng.Next(2);
+            vacancies = new int[market.Towns.Length];
+            vacancies[2] = available;
+            moved = new int[vacancies.Length];
+            left = market.MatchVoluntary(vacancies, moved);
+            int expected = gap >= 15 && receiver.ServiceDays >= 7 && receiver.Disconnected == 0
+                ? Math.Min(available, market.Towns[0].Residents / 800 + market.Towns[1].Residents / 800) : 0;
+            if (moved.Sum() != 0 || moved[2] != expected || left != available - expected)
+                throw new Exception("voluntary migration seed 915 sample " + sample);
+        }
+        Check(true, "1000 voluntary migration cases respect maturity, service, strength and vacancies");
+
         void Simulate(int nights, string label)
         {
             long payments = 0;

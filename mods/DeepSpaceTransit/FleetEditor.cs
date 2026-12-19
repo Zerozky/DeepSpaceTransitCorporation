@@ -130,9 +130,7 @@ public sealed partial class TransitPanel
         Compare(300, "船队维护", traffic.Dispatch ? traffic.FleetCost : 0, next.Dispatch ? next.FleetCost : 0);
         Compare(334, "运输净额", traffic.Dispatch ? traffic.Net : 0, next.Dispatch ? next.Net : 0, Blue);
         Compare(368, "含租入账", traffic.Payout, next.Payout, Teal);
-        var land = ledger.Land.Copy();
-        land.Advance(traffic, day);
-        Compare(402, "次日净租", land.Rent, plan.TomorrowRent, Gold);
+        Compare(402, "次日净租", view.TomorrowRent, plan.TomorrowRent, Gold);
         Label(654, 63, 278, 32, plan.Cost < 0 ? $"出售回收   +{-plan.Cost}" : $"本次投资   {plan.Cost}", Gold, 20);
         Label(654, 108, 278, 28, $"交易后余额  {(long)balance - plan.Cost:N0}");
         Label(654, 151, 278, 28, $"排班 {next.Runs.Count} 艘    日入账 {Signed(next.Payout)}", Teal);

@@ -43,6 +43,19 @@ public sealed partial class TransitPanel
         Metric(167, "就业岗位", $"{jobs:N0}", Blue);
         Metric(322, "近七日净增", history ? Signed(growth) : "—", growth < 0 ? Coral : Teal);
         Metric(477, "平均繁荣", $"{(double)vitality / areas.Length:F1}", Gold);
+        Action refreshDetails = null, refreshList = null;
+        refreshDetails = CaptureRegion(() => DrawCityDetails(station, () => refreshDetails()));
+        refreshList = CaptureRegion(() => DrawCityList(order, history, () => refreshList(), refreshDetails));
+        Box(12, 447, 938, 1, Tile);
+        Label(16, 450, 930, 30, history ?
+            $"近七日包含 {region.Week.Count} 次结算，内部迁移全网相抵。点击表头排序，选择城市查看发展与民间建设。" :
+            "首次结算后开始记录迁移与发展趋势。点击表头排序，选择城市查看发展条件。", Dim, 15);
+    }
+
+    private void DrawCityList(int[] order, bool history, Action refreshList, Action refreshDetails)
+    {
+        var region = ledger.Land.Region;
+        var areas = traffic.Areas;
         int Value(int id) => citySort switch
         {
             CitySort.People => areas[id].Population, CitySort.Jobs => areas[id].Jobs,
@@ -50,7 +63,7 @@ public sealed partial class TransitPanel
         };
         Array.Sort(order, (a, b) => Value(a) == Value(b) ? a.CompareTo(b) : Value(b).CompareTo(Value(a)));
         void Sort(int x, int w, string name, CitySort mode) =>
-            Button(x, 118, w, 26, name, () => { citySort = mode; Draw(); }, citySort == mode ? Teal : Tile,
+            Button(x, 118, w, 26, name, () => { if (citySort != mode) { citySort = mode; refreshList(); } }, citySort == mode ? Teal : Tile,
                 citySort == mode ? Ink : White, 14);
         Label(20, 118, 96, 26, "城市 / 等级", Dim, 14);
         Sort(128, 92, "人口", CitySort.People);
@@ -64,7 +77,7 @@ public sealed partial class TransitPanel
             var area = areas[id];
             int delta = region.Trend(id).population;
             bool selected = id == station;
-            Button(12, y, 613, 27, "", () => { station = id; route = -1; Draw(); },
+            Button(12, y, 613, 27, "", () => { station = id; route = -1; refreshList(); refreshDetails(); },
                 selected ? Blue : rank % 2 == 0 ? Panel : Grid);
             int ink = selected ? Ink : White;
             Label(22, y, 98, 27, Network.Stations[id].Short + "  L" + area.Level, ink, 15);
@@ -76,14 +89,9 @@ public sealed partial class TransitPanel
             Number(415, 53, area.Prosperity.ToString(), Gold);
             Label(500, y, 118, 27, Speciality(id), selected ? Ink : Dim, 15);
         }
-        DrawCityDetails(station);
-        Box(12, 447, 938, 1, Tile);
-        Label(16, 450, 930, 30, history ?
-            $"近七日包含 {region.Week.Count} 次结算，内部迁移全网相抵。点击表头排序，选择城市查看发展与民间建设。" :
-            "首次结算后开始记录迁移与发展趋势。点击表头排序，选择城市查看发展条件。", Dim, 15);
     }
 
-    private void DrawCityDetails(int id)
+    private void DrawCityDetails(int id, Action refreshDetails)
     {
         var region = ledger.Land.Region;
         var town = region.Towns[id];
@@ -98,7 +106,7 @@ public sealed partial class TransitPanel
         string industry = area.Focus == Use.Land ? stationInfo.Industry : stationInfo.Industry + " / " + Speciality(id);
         Label(652, 85, 286, 25, $"{industry}    {state}", change.population < 0 ? Coral : Gold, 14);
         void Detail(int x, string name, CityDetail mode) =>
-            Button(x, 116, 90, 30, name, () => { cityDetail = mode; Draw(); }, cityDetail == mode ? Teal : Tile,
+            Button(x, 116, 90, 30, name, () => { if (cityDetail != mode) { cityDetail = mode; refreshDetails(); } }, cityDetail == mode ? Teal : Tile,
                 cityDetail == mode ? Ink : White, 15);
         Detail(652, "发展分析", CityDetail.Analysis);
         Detail(748, "民间建设", CityDetail.Construction);
@@ -168,9 +176,7 @@ public sealed partial class TransitPanel
         if (ledger.Settled(day)) Label(652, 316, 282, 28, "本日已结算", Dim);
         else
         {
-            var forecast = ledger.Land.Copy();
-            forecast.Advance(traffic, day);
-            var next = forecast.Region.Week;
+            var next = TomorrowLand().Region.Week;
             var change = next[next.Count - 1];
             Label(652, 310, 282, 28, $"今晚试算    人口 {Signed(change.Population[id])}", Blue);
             Label(652, 342, 282, 25, $"内部净迁 {Signed(change.Internal[id])}    外部净增 {Signed(change.Population[id] - change.Internal[id])}", White, 15);

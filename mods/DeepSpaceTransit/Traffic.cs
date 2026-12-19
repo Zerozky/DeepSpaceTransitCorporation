@@ -89,6 +89,7 @@ internal sealed partial class Traffic
             cost[p] = p == 0 || variableFares ? new int[n, n] : cost[0];
             first[p] = p == 0 || variableFares ? new int[n, n] : first[0];
         }
+        if (rides.Count > n * n) pairs = new DirectIndex(rides, n);
         FindPaths();
         Allocate();
         foreach (var stop in Stops)
@@ -118,12 +119,74 @@ internal sealed partial class Traffic
         return route.Rate / 4 + Math.Sign(delta) * ((Math.Abs(delta) * weight + 50) / 100);
     }
 
+    // Direct rides have fixed costs and only lose seats during allocation.
+    // A still-available winner cannot be displaced. Each pair's chain keeps
+    // the original tie order. -1 means unexamined and -2 means exhausted.
+    private sealed class DirectIndex
+    {
+        private readonly int[] heads, next, winners;
+        private readonly int count;
+
+        internal DirectIndex(List<Ride> rides, int n)
+        {
+            heads = new int[n * (n - 1) / 2];
+            next = new int[rides.Count];
+            var pairs = new int[n * n];
+            for (int i = rides.Count - 1; i >= 0; i--)
+            {
+                var r = rides[i];
+                int key = r.A * n + r.B;
+                if (pairs[key] == 0)
+                {
+                    heads[count] = -1;
+                    pairs[key] = pairs[r.B * n + r.A] = ++count;
+                }
+                int pair = pairs[key] - 1;
+                next[i] = heads[pair];
+                heads[pair] = i;
+            }
+            winners = new int[count * 3];
+            Array.Fill(winners, -1);
+        }
+
+        internal void Fill(Traffic traffic, int purpose, int[,] cost, int[,] first)
+        {
+            var rides = traffic.rides;
+            for (int p = 0; p < count; p++)
+            {
+                int head = heads[p], key = purpose * count + p;
+                int a = rides[head].A, b = rides[head].B;
+                int best = winners[key];
+                if (best == -2 || traffic.Full(a) || traffic.Full(b)) continue;
+                if (best < 0 || rides[best].Bottleneck(a) >= 0)
+                {
+                    int price = Infinity;
+                    best = -2;
+                    for (int id = head; id >= 0; id = next[id])
+                    {
+                        var ride = rides[id];
+                        if (ride.Cost[purpose] >= price || ride.Bottleneck(a) >= 0) continue;
+                        best = id;
+                        price = ride.Cost[purpose];
+                    }
+                    winners[key] = best;
+                    if (best < 0) continue;
+                }
+                cost[a, b] = cost[b, a] = rides[best].Cost[purpose];
+                first[a, b] = first[b, a] = best;
+            }
+        }
+    }
+
+    private readonly DirectIndex pairs;
+
     private void FindPaths(int purpose, int[,] cost, int[,] first)
     {
         for (int a = 0; a < n; a++)
             for (int b = 0; b < n; b++)
                 cost[a, b] = a == b ? 0 : Infinity;
-        for (int i = 0; i < rides.Count; i++)
+        if (pairs != null) pairs.Fill(this, purpose, cost, first);
+        else for (int i = 0; i < rides.Count; i++)
         {
             var ride = rides[i];
             int a = ride.A, b = ride.B;

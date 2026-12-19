@@ -8,8 +8,7 @@ public sealed partial class TransitPanel
     private void DrawInvestment(int choice)
     {
         bool stop = route < 0;
-        var options = stop ? Investment.StationOptions(ledger, day, station) :
-            Investment.RouteOptions(ledger, day, route);
+        var options = view.Options(stop, stop ? station : route);
         Button(530, 54, 96, 30, "返回", () => Draw());
         if (options.Count == 0)
         {
@@ -18,7 +17,7 @@ public sealed partial class TransitPanel
         }
         var best = Investment.Recommend(options, traffic, balance);
         int index = choice < 0 ? Math.Max(0, options.IndexOf(best)) : Math.Min(choice, options.Count - 1);
-        var pick = options[index];
+        refreshBudget = () => Draw(index);
         string title = stop ? Network.Stations[station].Name : $"{route + 1:00}   {Network.Routes[route].Name}";
         Label(16, 52, 505, 32, title + "    /    投资试算", White, 20);
         string subtitle;
@@ -44,14 +43,30 @@ public sealed partial class TransitPanel
         Cell(355, 109, 80, "日入账", Dim);
         Cell(440, 109, 80, "增收", Dim);
         Cell(525, 109, 88, "回本", Dim);
+        var rows = new Action[options.Count];
+        Action details = null;
+        void Select(int row)
+        {
+            if (index == row) return;
+            int old = index;
+            index = row;
+            rows[old]();
+            rows[index]();
+            details();
+        }
         for (int i = 0; i < options.Count; i++)
         {
-            int row = i, y = 137 + i * 30;
+            int row = i;
+            rows[i] = CaptureRegion(() => DrawRow(row));
+        }
+        void DrawRow(int i)
+        {
+            int y = 137 + i * 30;
             var item = options[i];
             int gain = item.Result.Payout - traffic.Payout;
             int days = item.Payback(traffic);
             int color = i == index ? Ink : White;
-            Button(12, y, 614, 27, "", () => Draw(row), i == index ? Blue : Tile);
+            Button(12, y, 614, 27, "", () => Select(i), i == index ? Blue : Tile);
             if (item == best) Box(12, y, 5, 27, Gold);
             Label(24, y, 173, 27, item.Name, color, 15);
             Cell(197, y, 68, item.Cost.ToString(), i != index && item.Cost > balance ? Coral : color);
@@ -61,9 +76,20 @@ public sealed partial class TransitPanel
             Cell(525, y, 88, days < 0 ? "—" : days == 0 ? "即时" : days + " 天", color);
         }
 
+        details = CaptureRegion(() => DrawInvestmentDetails(options[index]));
+        Box(10, 448, 940, 1, Tile);
+        string advice = best == null ? "预算内暂未找到提高当日入账的方案" :
+            $"建议  {best.Name}    每日多收 {best.Result.Payout - traffic.Payout} 点";
+        Label(16, 450, 928, 30, advice + "     |     航段成本不含船队维护，回本不含后续租金变化。", Gold, 15);
+    }
+
+    private void DrawInvestmentDetails(Investment pick)
+    {
+        void Cell(int x, int y, int width, string value, int color) =>
+            Label(x, y, width, 27, value, color, 15, TextAlignmentOptions.MidlineRight);
         var plan = pick.Result;
         Label(654, 55, 278, 30, pick.Name, White, 19);
-        Label(654, 86, 280, 26, pick.Detail, Gold, 15);
+        Label(654, 86, 280, 26, pick.Detail, Gold, 14);
         Box(654, 118, 278, 1, Planned);
         void Compare(int y, string name, string before, string after, int color = White)
         {
@@ -75,9 +101,7 @@ public sealed partial class TransitPanel
         Compare(151, "每日送达", traffic.Dispatch ? $"{traffic.Trips}" : "0", plan.Dispatch ? $"{plan.Trips}" : "0");
         Compare(180, "运输净额", Signed(traffic.Dispatch ? traffic.Net : 0), Signed(plan.Dispatch ? plan.Net : 0), Blue);
         Compare(209, "含租入账", Signed(traffic.Payout), Signed(plan.Payout), Teal);
-        var land = ledger.Land.Copy();
-        land.Advance(traffic, day);
-        Compare(238, pick.Nights > 0 ? "投用后次日租" : "次日净租", Signed(land.Rent), Signed(pick.TomorrowRent), Gold);
+        Compare(238, pick.Nights > 0 ? "投用后次日租" : "次日净租", Signed(view.TomorrowRent), Signed(pick.TomorrowRent), Gold);
         Box(654, 270, 278, 1, Planned);
         string status = !plan.Dispatch && plan.Expenses > 0 ? "亏损停班，仅收租金" :
             pick.Nights > 0 ? $"工期 {pick.Nights} 晚，期间按原航道运营" : "即时生效";
@@ -89,9 +113,5 @@ public sealed partial class TransitPanel
         if (pick.Cost > balance) Label(654, 375, 280, 40, $"还差 {pick.Cost - balance} 信用点", Coral);
         else Button(654, 374, 278, 42, pick.Cost > 0 ? $"确认投资   {pick.Cost} 信用点" : "确认" + pick.Name,
             () => Act(() => Ledger.Invest(pick)), pick.Cost > 0 ? Gold : Teal, Ink);
-        Box(10, 448, 940, 1, Tile);
-        string advice = best == null ? "预算内暂未找到提高当日入账的方案" :
-            $"建议  {best.Name}    每日多收 {best.Result.Payout - traffic.Payout} 点";
-        Label(16, 450, 928, 30, advice + "     |     按今日条件单独试算各项，回本不含后续租金变化。", Gold, 15);
     }
 }

@@ -739,6 +739,7 @@ internal static partial class Program
         Check(State() != null && Read().Lines.All(l => l.Grade == 4), "1000 variable fare and track samples conserve flow without changing saved grades");
         CheckCities(Sleep, Save, Restore);
         CheckFleet(Sleep, Save, Restore);
+        Benchmark();
         entry.OnDisable();
         StoreStation.Instance.dayCounter++;
         before = Cash();

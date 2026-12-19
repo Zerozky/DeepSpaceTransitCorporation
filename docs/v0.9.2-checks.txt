@@ -1,0 +1,328 @@
+  正在确定要还原的项目…
+  所有项目均是最新的，无法还原。
+  DeepSpaceTransit -> mods\DeepSpaceTransit\bin\Release\netstandard2.1\DeepSpaceTransit.dll
+  TransitChecks -> tests\bin\Release\net10.0\TransitChecks.dll
+
+已成功生成。
+    0 个警告
+    0 个错误
+
+已用时间 00:00:02.37
+PASS manifest, version and packaged assembly
+PASS native manifest parser
+Game scan: methods=474, flags=0, capabilities=, error=
+PASS native mod scan
+PASS ten stations, fifteen unique valid routes
+PASS opt-in only
+PASS insufficient funds
+01 weekday: demand=87, served=87, transfers=0, rerouted=0, missed=0, revenue=14, cost=6, net=8
+PASS exact funds and duplicate construction
+PASS direct passengers and actual receipts
+PASS weekend travel mix and variable revenue
+PASS day 4 settles forecast once
+PASS game saves playerCash
+PASS game saves modData
+PASS game saves dayCounter
+PASS one actual report after duplicate sleep
+PASS fresh slot B isolated
+PASS slot A ES3 round trip, no replay
+PASS next operating day
+PASS ES3 paused, no costs or demand
+PASS resume without fee or backfill
+PASS idle day recorded without inventing missing days
+PASS seven calendar days exclude day four across a gap
+PASS v0.1 test slot read and duplicate build do not rewrite or charge
+PASS full terminal blocks construction before charging
+PASS migration and stale upgrade confirmation
+PASS preview cannot change ledger
+01+02 weekday: demand=275, served=197, transfers=27, rerouted=0, missed=78, revenue=45, cost=16, net=29
+PASS shared interchange and build quote
+PASS crowding attributed to saturated leg
+PASS three frequency quotes show company payout without changing service
+Frequency comparison: 19, 29, 26
+PASS two routes settle once, history preserved
+PASS occupied slot blocks resume
+PASS network cannot resell the same passengers after changes
+PASS weekly ranking keeps paused earnings and separates unserved new line
+PASS lifetime includes legacy earnings, forecast puts suspended lines last
+PASS invalid frequency blocked
+PASS ES3 preserves frequency, levels, mixed operations and settlement
+PASS insufficient funds for hub
+PASS four slots and cost
+PASS insufficient upgrade funds
+PASS aggregate overflow has no partial payment
+PASS paused legacy slot remains untouched
+PASS legacy resume preserves paid day and earnings
+PASS v0.2 test slot previews without rewrite
+01+02 extra departures: demand=308, served=209, transfers=28, rerouted=0, missed=99, revenue=48, cost=22, net=26
+PASS headway affects demand, seats and cost
+PASS terminal throughput limits shared passenger flow
+01+02 expanded terminal: demand=308, served=245, transfers=40, rerouted=0, missed=63, revenue=60, cost=22, net=38
+PASS terminal expansion releases passenger capacity
+PASS v0.2 migration, variable settlement, reload and replay
+PASS no phantom transfers after suspension
+15 alone: demand=11, served=11, transfers=0, rerouted=0, missed=0, revenue=2, cost=7, net=-5
+PASS loss-making network cancels without debiting shop
+PASS cancelled report excludes phantom trips and prevents same-day replay
+PASS other lines can subsidize a loss and persist negative earnings
+PASS negative line profit survives ranking and persistence
+05 weekday: demand=43, served=43, transfers=0, rerouted=0, missed=0, revenue=5, cost=5, net=0
+PASS break-even line still records passengers and paid day
+Full network: demand=1308, served=980, transfers=340, rerouted=26, missed=328, revenue=313, cost=151, net=162
+PASS all fifteen routes settle together once
+PASS 1000 network samples conserve trips, transfers and bottlenecks with rerouting
+PASS 15 routes, 40 plots and 28 reports round trip without replay
+PASS weekly profit reconciles with full-network daily reports
+PASS four malls at a saturated hub compete for tenants
+Full company: record length=10537, last 28 payouts=16605
+Diverted journeys across samples: 6290
+PASS v0.3 read-only preview and no invented holdings
+PASS v0.3 migration preserves assets and earnings
+PASS duplicate buy cannot double charge
+PASS stale buy price
+PASS stale sale price
+PASS cannot develop unowned lot
+PASS no duplicate construction
+PASS no sale during construction
+PASS construction costs once and has no early effect
+PASS one-night completion, capped appreciation and no early rent
+PASS duplicate sleep cannot move the market
+PASS new housing attracts residents from a common baseline
+PASS occupied homes grow local demand without mutating the map
+PASS property and prices isolated by save slot
+PASS ES3 property and rent forecast round trip
+PASS combined fares and net rent credited exactly once
+Housing: population=18750, demand=241, rent=5, payout=41
+PASS sale credits once, removes landlord income and keeps local development
+PASS repurchase intact property with spread
+PASS sale overflow preserves title
+PASS combined payout overflow preserves cash, property and market
+PASS insufficient cash for land
+PASS insufficient construction funds
+PASS buy before opening a line
+PASS isolated construction, vacancy and land depreciation
+PASS no intraday price manipulation
+PASS service attracts tenants and raises land price
+PASS different construction times survive save and duplicate sleep
+PASS office and mall add jobs and shopping before hotel opens
+PASS hotel increases tourism and mixed rental income
+PASS rent can subsidize a loss-making line
+PASS rent pays when routes are paused
+PASS subsidy and rent-only reports reflect actual payments
+PASS same-use competition and simultaneous completion
+PASS 60-day simulation with interruptions, bounded prices and deterministic settlement
+PASS 40 developed plots round trip without routes
+40 lots without routes: record length=1351, daily rent=16
+PASS v0.4 reduced timetable and property load without synthetic history
+PASS v0.6 still accepts prior reduced cost on an unsettled migrated line
+PASS v0.4 migration adds only the new payment to history
+PASS malformed report cannot overwrite cash or history
+PASS malformed report cannot overwrite cash or history
+PASS malformed report cannot overwrite cash or history
+PASS malformed report cannot overwrite cash or history
+PASS malformed report cannot overwrite cash or history
+PASS malformed report cannot overwrite cash or history
+PASS malformed report cannot overwrite cash or history
+PASS malformed report cannot overwrite cash or history
+PASS v0.5 history and default service load without rewrite
+PASS three passenger price sensitivities and independent demand
+PASS stale fare order
+PASS v0.5 fare history survives repricing
+PASS historical ticket receipts survive price reset and ES3
+PASS fare quote matches applied tariff 14
+PASS fare quote matches applied tariff 19
+PASS fare quote matches applied tariff 11
+PASS fare quote matches applied tariff 24
+PASS fare quote matches applied tariff 16
+PASS affordable central expansion plus extra service pays back in seven days
+PASS insufficient funds cannot partially apply combined order
+PASS no duplicate investment
+PASS combined order and simulation agree
+PASS transfer and destination facilities induce different trips
+PASS gates and single occupied facility slot
+PASS demolition frees slot without refund
+PASS shop income tapers and caps at high throughput
+PASS retail and upkeep reconcile once with real station use
+PASS low-degree terminal can grow to level five
+PASS three distinct slots at central terminal
+PASS idle terminals cannot earn or incur operating costs
+PASS prepaid construction without stacking grade 1
+PASS commissioned after exactly 1 nights including ES3 replay
+PASS prepaid construction without stacking grade 2
+PASS commissioned after exactly 2 nights including ES3 replay
+PASS prepaid construction without stacking grade 3
+PASS commissioned after exactly 4 nights including ES3 replay
+PASS jump corridor still constrained by terminals
+PASS malformed v0.6 facility, project, fare or report
+PASS malformed v0.6 facility, project, fare or report
+PASS malformed v0.6 facility, project, fare or report
+PASS malformed v0.6 facility, project, fare or report
+PASS malformed v0.6 facility, project, fare or report
+PASS feeder improves office occupancy and matches next-day rent quote
+PASS overbuilding a weak route raises losses without debiting the shop
+PASS 15 jump corridors, 30 facilities, 40 properties and rolling tariff history
+Expanded company: track capex=23835, value=57693, 28 payouts=46777, record length=10771
+Expanded weekday: demand=7490, served=4812, transfers=1904, rerouted=159, missed=2678, revenue=1531, cost=427, net=1224
+PASS 1000 variable fare and track samples conserve flow without changing saved grades
+PASS one qualified vacancy cannot redirect voluntary migration to a peer
+PASS 1000 voluntary migration cases respect maturity, service, strength and vacancies
+PASS 1000 nights, 15 routes and 40 holdings bounded population, capacity, land, income, construction and ES3
+City 1000 nights, 15 routes and 40 holdings: residents=128583->440000, jobs=429132, internal moves=8219, private buildings=255, peak demand=32095, peak payout=1845, first/last 28 payouts=46422/51460, record length=10922
+City populations: 53451, 34070, 59096, 49928, 48097, 38628, 31839, 43685, 41730, 39476
+PASS 1000 nights, 15 routes and 40 holdings jobs remain within workforce budget
+PASS 1000 nights, 15 routes and 40 holdings actual migration between cities balances every day
+PASS investment copy has no effect on city or treasury
+PASS commercial demand supports all four types of private development
+PASS 365 nights, Central to Frontier via Port bounded population, capacity, land, income, construction and ES3
+City 365 nights, Central to Frontier via Port: residents=103700->117182, jobs=115573, internal moves=5948, private buildings=25, peak demand=536, peak payout=39, first/last 28 payouts=636/1092, record length=2793
+City populations: 18500, 8100, 27899, 27111, 6200, 5400, 3600, 4700, 7300, 8372
+PASS 365 nights, Central to Frontier via Port jobs remain within workforce budget
+PASS 365 nights, Central to Frontier via Port actual migration between cities balances every day
+PASS frontier grows without private rent or taking player lots
+PASS never connected district remains intact
+PASS three-night interruption grace period
+PASS long suspension reduces jobs and residents
+City frontier: 2100 -> 8372 -> 7385 -> 8372
+PASS regular service revives declining city
+PASS calendar gaps are not filled with imagined development
+PASS corrupt city rejected without rewriting save
+PASS corrupt city rejected without rewriting save
+PASS corrupt city rejected without rewriting save
+PASS corrupt city rejected without rewriting save
+PASS corrupt city rejected without rewriting save
+PASS corrupt city rejected without rewriting save
+PASS corrupt city rejected without rewriting save
+PASS corrupt city rejected without rewriting save
+PASS corrupt city rejected without rewriting save
+PASS limited express bypass produces no local arrivals
+PASS bypassed city loses residents even while through ships continue
+PASS restoring local calls ends skipped station decline
+PASS v0.7 occupied residences, fleet and historical reports load read-only
+PASS upgrade transaction before settlement preserves legacy residents
+PASS first v0.8 night counts legacy tenants once and retains fleet records
+PASS fresh slot has no synthetic city history
+PASS migration survives slot round trip and duplicate night
+PASS city level threshold 1
+PASS city level threshold 2
+PASS city level threshold 3
+PASS city level threshold 4
+PASS city level threshold 5
+PASS city level threshold 6
+PASS population alone cannot grant metropolis status
+PASS upgrade quote uses scheduled seats and corridor cost excluding vessel upkeep
+PASS paused upgrade does not promise active service
+PASS ordered seat rounding makes the later idle ship more profitable
+PASS 90 fare, frequency, class and replacement combinations maximize payout with stable ties
+PASS v0.6 automatic service, history and cash unchanged on view
+PASS creating a route snapshots its path and keeps the bundled service
+PASS stale route order rejected
+PASS disconnected segments rejected
+PASS route loop rejected
+PASS true through boarding removes transfer and charges ship upkeep once
+Three stations: automatic 197/27/29, direct 207/0/30, through 43
+PASS v0.7 ES3 replay, per-vessel statistics and settlement
+PASS limited skips intermediate terminal without skipping physical fares or capacity
+PASS express calls at selected stop with 120 percent tariff
+PASS break in route restores automatic local on remaining corridor
+PASS broken route automatically resumes
+PASS paused service restores base timetable
+PASS berthing the last ship restores bundled shuttle
+PASS invalid class rejected
+PASS unknown service rejected
+PASS insufficient ship purchase atomic
+PASS automatic choice maximizes payout from idle ships without mutation
+PASS discounted resale removes ship, no arbitrage
+PASS no duplicate sale
+PASS withdrawing a line returns vessels and keeps physical network
+PASS corrupt through history cannot overwrite company
+PASS impossible fleet charges cannot overwrite history
+PASS malformed v0.7 fleet leaves cash and save intact
+PASS malformed v0.7 fleet leaves cash and save intact
+PASS malformed v0.7 fleet leaves cash and save intact
+PASS malformed v0.7 fleet leaves cash and save intact
+PASS malformed v0.7 fleet leaves cash and save intact
+PASS malformed v0.7 fleet leaves cash and save intact
+PASS malformed v0.7 fleet leaves cash and save intact
+PASS two lines and six hulls share one physical ceiling
+PASS hull speed changes travel time
+PASS too many ships on limited capacity trigger loss protection
+Fleet before reload: 4, 28 reports, served days=27, net=32, through=58, trips=425
+Fleet restored: True, 东西干线
+PASS 28 reports survive repricing, upgrades, sale, reassignment and ES3 restore
+Fleet history: length=4535, 28 payouts=767
+PASS berthing overcapacity restores regular departures
+PASS 1000 mixed fleet schedules conserve seats, through journeys, transfers and bottlenecks
+PASS multiple ships on a stopping pattern pool departures and reduce waiting
+PASS fleet roster capacity enforced
+PASS route roster capacity enforced
+PASS full roster with overlapping routes saves, reloads and stays capacity bounded
+PASS cancelled service separates planned passengers from actual outcomes
+PASS loss protection cancels fleet charges, history and vessel days together
+PASS build invalidates empty forecast
+PASS cash changes reuse traffic but recalculate affordability
+PASS cash rechecked before accepting cached quote
+PASS frequency change invalidates forecast
+PASS cached stale quote rejected
+PASS day change invalidates forecast
+PASS multiple city previews advance once on a copy
+PASS forecast agrees with sleep and expires
+PASS fresh slot cannot reuse prior traffic
+PASS corrupt save not masked by cache
+PASS 180 mixed schedules match v0.8 routing, fares, passengers and blocked resources (seed 902)
+BENCH busy=False demand=1308 trips=980 payout=162 options=162,169,170,172,175,161,151,171,161,162
+PASS repeat browsing reuses forecasts and preserves results
+BENCH traffic p50=0.119500ms p95=0.129500ms bytes=24856 sum=8100
+BENCH open p50=1.470300ms p95=1.512600ms bytes=365688 sum=170
+BENCH browse p50=0.000023ms p95=0.000023ms bytes=0 sum=170
+BENCH busy=True demand=40424 trips=6948 payout=948 options=1032,959,965,947,941
+PASS repeat browsing reuses forecasts and preserves results
+BENCH traffic p50=4.596100ms p95=5.173300ms bytes=236256 sum=47400
+BENCH open p50=27.931300ms p95=29.410500ms bytes=1479226 sum=1040
+BENCH browse p50=0.000023ms p95=0.000024ms bytes=0 sum=1040
+PASS unsubscribed sleep hook
+PASS reject build on invalid record garbage
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 5|0000000000|0,0,0
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 4|0000000000|0,0,0|100,100,100,100,100,100,100,100,100,100|P40,1,0,0,0
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 4|0000000000|0,0,0|100,100,100,100,100,100,100,100,100,100|P0,1,0,0,0|P0,1,0,0,0
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 4|0000000000|0,0,0|100,100,100,100,100,100,100,100,100,100|P0,1,9,0,0
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 4|0000000000|0,0,0|100,100,100,100,100,100,100,100,100,100|P0,1,1,2,0
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 4|0000000000|0,0,0|100,100,100,100,100,100,100,100,100,100|P0,1,1,0,101
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 4|0000000000|0,0,0|100,100,100,100,100,100,100,100,100,100|P0,0,1,1,0
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 4|0000000000|0,0,0|100,100,100,100,100,100,100,100,100,100|P0,1,1,1,50
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 4|0000000000|0,0,0|191,100,191,100,191,100,191,100,191,100
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 4|0000000000|14,0,0|100,100,100,100,100,100,100,100,100,100
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 4|1|1|4|4
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 3|1100000000|0,1,1,1,1,10,3,-1,0
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 3|1100000000|0,1,1,1,1,10,1,177,10
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 3|1100000000|0,1,1,1,1,10,1,0,10
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 3|1100000000|0,1,1,1,1,-99,1,0,-6
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 1|1|1|9|10
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 1|1|1|14|1
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 2|1100000000|0,1,1,1,1,10|0,1,1,1,1,10
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 2|1100000000|15,1,1,0,0,0
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 2|1000000000|0,1,1,0,0,0
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 2|1100000000|0,1,1,1,1,11
+PASS preserve invalid record on sleep
+PASS reject build on invalid record 2|1110000000|0,1,1,0,0,0|1,1,1,0,0,0
+PASS preserve invalid record on sleep

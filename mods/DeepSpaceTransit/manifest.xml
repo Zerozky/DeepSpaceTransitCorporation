@@ -3,7 +3,7 @@
   <ID>zeroz_deep_space_transit</ID>
   <Name>深空运输公司</Name>
   <Author>zeroz</Author>
-  <ModVersion>0.8.0</ModVersion>
+  <ModVersion>0.9.2</ModVersion>
   <Description>进入店铺按 Home 经营星际私铁。10 站 15 线、40 块土地。规划直通船队，观察城市兴衰、人口迁移、民间建设与产业变化。兼容旧版公司存档。</Description>
   <GameVersions><Version>1.0.1.5</Version></GameVersions>
   <Prerequisites />

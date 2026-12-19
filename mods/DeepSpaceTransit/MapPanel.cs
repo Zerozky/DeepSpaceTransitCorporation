@@ -136,7 +136,7 @@ public sealed partial class TransitPanel
         return stop ? blocked > 0 ? Coral : active ? Teal : Planned : ColorOf(id);
     }
 
-    private void DrawMap()
+    private void DrawMap(System.Action redraw)
     {
         Box(10, MapTop, 620, 390, 0x0B202F);
         for (int x = 32; x < 630; x += 40) Box(x, MapTop, 1, 340, Grid);
@@ -228,9 +228,9 @@ public sealed partial class TransitPanel
             Layer.Congestion => "预计各处流失人数    /    绿 无流失    黄 1–29    红 30 起",
             _ => "绿 运营    黄 停运    红 拥堵    蓝 选中    灰 待建    /    金色细线施工，白芯跃迁"
         };
-        Label(22, 52, 598, 28, legend, Dim, 14);
+        Label(22, 52, 598, 28, !traffic.Dispatch && traffic.Expenses > 0 ? "停班前计划 · " + legend : legend, Dim, 14);
         void Toggle(int x, string title, Layer target) =>
-            Button(x, 398, 94, 34, title, () => { layer = target; Draw(); },
+            Button(x, 398, 94, 34, title, () => { if (layer != target) { layer = target; redraw(); } },
                 layer == target ? Teal : Tile, layer == target ? Ink : White);
         Toggle(20, "航线编号", Layer.Network);
         Toggle(121, "地价", Layer.Price);

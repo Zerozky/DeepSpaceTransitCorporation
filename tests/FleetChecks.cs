@@ -6,6 +6,7 @@ internal static partial class Program
 {
     private static void CheckFleet(Action sleep, Action save, Action restore)
     {
+        CheckFleetDecisions();
         Reset(2, 20000);
         Ledger Read() => Ledger.Load(StoreStation.GetDayCounter());
         string State() => ModHelper.GetModData(Ledger.ModId, Ledger.Key, null);
@@ -225,7 +226,60 @@ internal static partial class Program
         Ledger.Invest(Investment.Purchase(Read(), 1, 5, 1, 1));
         cash = Cash();
         sleep();
+        var cancelled = DailyReport.Capture(1, Today());
+        Check(Today().Trips == 13 && cancelled.Trips == 0 && cancelled.Missed == 13 &&
+            cancelled.Revenue == 0 && cancelled.FleetCost == 0 && cancelled.Shortfall > 0,
+            "cancelled service separates planned passengers from actual outcomes");
         Check(!Today().Dispatch && Read().Fleet.Ship(1).Days == 0 && Read().History.Latest.FleetCost == 0 &&
               Cash() == cash, "loss protection cancels fleet charges, history and vessel days together");
+    }
+
+    private static void CheckFleetDecisions()
+    {
+        Ledger Read() => Ledger.Load(1);
+        Reset(1, 10000);
+        Ledger.Build(0);
+        Ledger.Invest(Investment.Configure(Read(), 1, new Itinerary { Name = "接管", Path = new[] { 0, 1 }, Replace = true }));
+        Ledger.Invest(Investment.Purchase(Read(), 1, 0, 1, 0));
+        Investment Upgrade() => Investment.RouteOptions(Read(), 1, 0).Single(o => o.Nights > 0);
+        var quote = Upgrade();
+        var leg = quote.Result.Lines[0];
+        Check(leg.Capacity == 160 && leg.Cost == 4 && quote.Result.FleetCost == 2 &&
+              quote.Detail.Contains("排班 160 座") && quote.Detail.Contains("航段 4/日"),
+              "upgrade quote uses scheduled seats and corridor cost excluding vessel upkeep");
+        Ledger.SetRunning(0, false);
+        Check(Upgrade().Detail.Contains("停运"), "paused upgrade does not promise active service");
+
+        Reset(1, 10000);
+        Ledger.Build(2);
+        Ledger.Upgrade(2, 1);
+        Ledger.Upgrade(3, 1);
+        Ledger.SetFrequency(2, 0);
+        Ledger.Invest(Investment.RouteOptions(Read(), 1, 2).Single(o => o.Name.StartsWith("优惠")));
+        Ledger.Invest(Investment.Configure(Read(), 1, new Itinerary { Name = "分配", Path = new[] { 2, 3 } }));
+        Ledger.Invest(Investment.Purchase(Read(), 1, 1, 0, 0));
+        Ledger.Invest(Investment.Purchase(Read(), 1, 1, 1, 2));
+        Ledger.Invest(Investment.Purchase(Read(), 1, 1, 0, 0));
+        var sample = Read();
+        Check(Investment.Assign(sample, 1, 1, 1, 1).Result.Payout == 58 &&
+              Investment.Assign(sample, 1, 3, 1, 1).Result.Payout == 59 &&
+              Investment.AutoAssign(sample, 1, 1, 1).Result.Payout == 59,
+              "ordered seat rounding makes the later idle ship more profitable");
+
+        for (int i = 0; i < 90; i++)
+        {
+            sample.Lines[2].Fare = i % 5;
+            sample.Lines[2].Frequency = i / 5 % 3;
+            sample.Fleet.Route(1).Replace = i >= 45;
+            int kind = i / 15 % 3;
+            var expected = sample.Fleet.Ships.Where(v => v.Line == 0)
+                .Select(v => (v.Id, Value: Investment.Assign(sample, 1, v.Id, 1, kind).Result.Payout))
+                .OrderByDescending(v => v.Value).ThenBy(v => v.Id).First();
+            var best = Investment.AutoAssign(sample, 1, 1, kind);
+            if (best.Result.Payout != expected.Value || !best.Result.Runs.Any(r => r.Ship.Id == expected.Id) ||
+                sample.Fleet.Ship(1).Line != 0 || sample.Fleet.Ship(3).Line != 0)
+                throw new Exception("auto-assign mismatch in case " + i);
+        }
+        Check(true, "90 fare, frequency, class and replacement combinations maximize payout with stable ties");
     }
 }

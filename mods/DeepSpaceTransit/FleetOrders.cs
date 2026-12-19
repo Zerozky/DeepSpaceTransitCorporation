@@ -74,11 +74,10 @@ internal sealed partial class Investment
     internal static Investment AutoAssign(Ledger source, int day, int line, int kind)
     {
         Investment best = null;
-        int seen = 0;
+        // Ordered quota rounding can give identical hulls different receipts.
         foreach (var v in source.Fleet.Ships)
         {
-            if (v.Line != 0 || (seen & (1 << v.Model)) != 0) continue;
-            seen |= 1 << v.Model;
+            if (v.Line != 0) continue;
             var option = Assign(source, day, v.Id, line, kind);
             if (best == null || option.Result.Payout > best.Result.Payout) best = option;
         }

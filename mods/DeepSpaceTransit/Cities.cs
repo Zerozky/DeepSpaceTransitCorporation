@@ -185,7 +185,6 @@ internal sealed partial class Cities
         var change = new CityChange(day);
         var bids = new int[Towns.Length];
         int arrivals = 0, departures = 0, total = 0, openings = 0;
-        int best = 0;
         for (int i = 0; i < Towns.Length; i++)
         {
             var town = Towns[i];
@@ -240,49 +239,32 @@ internal sealed partial class Cities
                 int growth = (pace + score / 3 + opening) * (MaxResidents - population) / MaxResidents;
                 bids[i] = Math.Min(Math.Max(0, goal - population), Math.Max(1, growth));
             }
-            if (bids[i] > 0)
-            {
-                arrivals += bids[i];
-                if (town.ServiceDays >= 7) best = Math.Max(best, score);
-            }
+            if (bids[i] > 0) arrivals += bids[i];
             else departures -= bids[i];
         }
 
-        // A less accessible town can lose residents to a stronger alternative
-        // even before it declines. These discretionary moves require vacancies.
-        for (int i = 0; i < Towns.Length && departures < arrivals; i++)
-        {
-            var c = Towns[i];
-            if (bids[i] < 0 || c.ServiceDays < 7 || c.Disconnected > 0 || best - c.Strength < 15) continue;
-            int room = arrivals - departures - bids[i];
-            int count = Math.Min(room, Math.Min(c.Residents / 800, c.Residents - Network.Stations[i].Population * 3 / 4));
-            if (count <= 0) continue;
-            arrivals -= bids[i];
-            departures += count;
-            bids[i] = -count;
-        }
-
-        // Each matched resident leaves one city and enters another. Allocate
-        // the residual external inflow proportionally within a system budget.
+        // Match forced departures first. Only unfilled vacancies can attract
+        // voluntary movers, and a town cannot both receive and donate residents.
         int matches = Math.Min(arrivals, departures);
         int from = matches, to = matches;
-        int outside = Math.Min(arrivals - matches, Math.Min(Math.Max(0, SystemLimit - total), plan.Dispatch ? 35 + plan.Trips / 7 + openings : 0));
-        int unmet = arrivals - matches;
         for (int i = 0; i < Towns.Length; i++)
         {
             int bid = bids[i];
-            int moved = 0, external = 0;
             if (bid < 0)
-            {
-                moved = -Share(-bid, ref departures, ref from);
-                external = -((-bid + moved + 1) / 2);
-            }
+                change.Internal[i] = -Share(-bid, ref departures, ref from);
             if (bid > 0)
             {
-                moved = Share(bid, ref arrivals, ref to);
-                external = Share(bid - moved, ref unmet, ref outside);
+                change.Internal[i] = Share(bid, ref arrivals, ref to);
+                bids[i] -= change.Internal[i];
             }
-            change.Internal[i] = moved;
+        }
+        int unmet = MatchVoluntary(bids, change.Internal);
+        int outside = Math.Min(unmet, Math.Min(Math.Max(0, SystemLimit - total), plan.Dispatch ? 35 + plan.Trips / 7 + openings : 0));
+        for (int i = 0; i < Towns.Length; i++)
+        {
+            int moved = change.Internal[i];
+            int external = bids[i] < 0 ? -((-bids[i] + moved + 1) / 2) :
+                Share(bids[i], ref unmet, ref outside);
             change.Population[i] = moved + external;
             Towns[i].Residents += change.Population[i];
         }
@@ -294,6 +276,41 @@ internal sealed partial class Cities
         }
         Week.RemoveAll(d => d.Day <= day - 7);
         Week.Add(change);
+    }
+
+    // Positive bids are still vacant. Negative bids are forced departures.
+    // Rank both ends by strength, using station ID only to break ties.
+    internal int MatchVoluntary(int[] bids, int[] moves)
+    {
+        var order = new int[Towns.Length];
+        int count = 0;
+        for (int i = 0; i < Towns.Length; i++)
+            if (Towns[i].ServiceDays >= 7 && Towns[i].Disconnected == 0 && bids[i] >= 0)
+                order[count++] = i;
+        Array.Sort(order, 0, count, Comparer<int>.Create((a, b) =>
+            Towns[a].Strength == Towns[b].Strength ? a.CompareTo(b) : Towns[a].Strength.CompareTo(Towns[b].Strength)));
+        for (int k = 0; k < count; k++)
+        {
+            int i = order[k];
+            if (moves[i] != 0) continue;
+            var c = Towns[i];
+            int budget = Math.Min(c.Residents / 800, c.Residents - Network.Stations[i].Population * 3 / 4);
+            for (int j = count - 1; j > k && budget > 0; j--)
+            {
+                int dest = order[j];
+                if (Towns[dest].Strength - c.Strength < 15) break;
+                int n = Math.Min(budget, bids[dest]);
+                if (n == 0) continue;
+                bids[i] = 0;
+                bids[dest] -= n;
+                moves[i] -= n;
+                moves[dest] += n;
+                budget -= n;
+            }
+        }
+        int remaining = 0;
+        foreach (int bid in bids) remaining += Math.Max(0, bid);
+        return remaining;
     }
 
     private static int Share(int weight, ref int total, ref int budget)

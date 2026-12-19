@@ -143,6 +143,12 @@ internal sealed class Estate
     // passenger flows to tomorrow's occupancy and valuation.
     internal void Advance(Traffic traffic, int day)
     {
+        AdvanceProperties(traffic, day);
+        Region.Advance(this, traffic, day);
+    }
+
+    internal void AdvanceProperties(Traffic traffic, int day)
+    {
         LastDay = day;
         LastRent = Rent;
         TotalRent = checked(TotalRent + LastRent);
@@ -187,7 +193,6 @@ internal sealed class Estate
             int market = 100 + access + riders / 6 + occupied / 10 - vacant / 8;
             Index[i] = Approach(Index[i], Math.Clamp(market, 75, 190), 6);
         }
-        Region.Advance(this, traffic, day);
     }
 
     private static int Approach(int value, int target, int step) =>

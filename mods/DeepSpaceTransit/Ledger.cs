@@ -141,13 +141,19 @@ internal sealed class Ledger
             line.Earnings > line.LastNet + earlier * maxRevenue) throw Invalid();
     }
 
-    internal static Ledger Load(int day)
+    internal static Ledger Load(int day) => Decode(day, ReadRecord(day));
+
+    internal static string ReadRecord(int day)
     {
         if (day < 1 || !PlayerStore.HasInstance)
             throw new InvalidOperationException("请等待读档完成。");
 
+        return ModHelper.GetModData(ModId, Key, null);
+    }
+
+    internal static Ledger Decode(int day, string raw)
+    {
         var ledger = new Ledger();
-        string raw = ModHelper.GetModData(ModId, Key, null);
         if (raw == null) return ledger;
         string[] parts = raw.Split('|');
         if (parts[0] == "1" && parts.Length == 5)

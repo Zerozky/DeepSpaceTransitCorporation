@@ -28,7 +28,13 @@ internal sealed partial class Investment
         var copy = source.CopyForPlan();
         Apply(copy, true);
         Result = new Traffic(copy, day);
-        copy.Land.Advance(Result, day);
+        if (track >= 0)
+        {
+            var flow = Result.Lines[track];
+            Detail = flow.Capacity == 0 ? detail + " · 停运" :
+                $"{detail} · 排班 {flow.Capacity} 座 · 航段 {flow.Cost}/日";
+        }
+        copy.Land.AdvanceProperties(Result, day);
         TomorrowRent = copy.Land.Rent;
     }
 
@@ -77,7 +83,7 @@ internal sealed partial class Investment
         {
             int target = line.Grade + 1;
             options.Add(new Investment(source, day, Infrastructure.Tracks[target],
-                $"{Traffic.Seats(line.Frequency, target)} 座 · 航程 {Infrastructure.Minutes(edge, target)} 分 · 成本 {Traffic.OperatingCost(edge, line.Frequency, target)}/日",
+                $"航程 {Infrastructure.Minutes(edge, target)} 分",
                 Infrastructure.Price(edge, line.Grade), l => l.Lines[id].Remaining = Infrastructure.Nights(line.Grade), id));
         }
         for (int i = 0; i < Infrastructure.Fares.Length; i++)
