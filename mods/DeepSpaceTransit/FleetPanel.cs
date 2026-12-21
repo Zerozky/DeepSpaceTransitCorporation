@@ -19,6 +19,7 @@ public sealed partial class TransitPanel
     private void DrawFleet(Investment proposal, string notice)
     {
         var fleet = ledger.Fleet;
+        bool cancelled = !traffic.Dispatch && traffic.Runs.Count > 0;
         if (fleetLine != 0 && !fleet.Routes.Exists(l => l.Id == fleetLine)) fleetLine = 0;
         if (fleetLine == 0) fleetKind = 0;
         if (fleetShip != 0 && !fleet.Ships.Exists(s => s.Id == fleetShip)) fleetShip = 0;
@@ -33,15 +34,17 @@ public sealed partial class TransitPanel
             Mode(134, "我的船队", FleetPage.Ships);
             Mode(256, "采购中心", FleetPage.Shop);
             int idle = fleet.Ships.FindAll(s => s.Line == 0).Count;
-            Label(380, 54, 254, 32, $"自有 {fleet.Ships.Count}  闲置 {idle}  排班 {traffic.Runs.Count}  维护 {traffic.FleetCost}", Gold, 14);
+            string status = cancelled ? "停班" : "排班";
+            Label(380, 54, 254, 32, $"自有 {fleet.Ships.Count}  闲置 {idle}  {status} {traffic.Runs.Count}  维护 {traffic.ChargedFleetCost}", Gold, 14);
             if (fleetPage == FleetPage.Routes) DrawRoutes();
             else DrawShips(fleetPage == FleetPage.Shop);
         }
         Box(10, 447, 940, 1, Tile);
         Label(16, 450, 928, 30, notice.Length > 0 ? notice : draft != null ?
             "按顺序点站名铺设线路，点击中间站切换停靠。首末站必停，直通客只在换船时占用换乘吞吐。" :
+            cancelled ? $"亏损停班保护，今日不发船。计划船队维护 {traffic.FleetCost} 点，实际扣费 0 点。" :
             "每条运营航道自带自动接驳。先新建线路，再采购或调配飞船。航段停运时整条直通线暂停，恢复后自动开行。",
-            notice.Length > 0 ? Gold : Dim, 15);
+            notice.Length > 0 || (draft == null && cancelled) ? Gold : Dim, 15);
     }
 
     private static string PathText(Itinerary l)
@@ -165,7 +168,9 @@ public sealed partial class TransitPanel
             Label(654, 87, 276, 25, ship.Line == 0 ? "在港闲置" : fleet.Route(ship.Line).Name + " · " +
                 Fleet.Classes[ship.Class] + (run == null || !traffic.Dispatch ? " 停航" : ""), Blue, 15);
             Label(654, 114, 276, 26, $"运营 {ship.Days} 天   载客 {ship.Riders}   净额 {Signed(ship.Earnings)}", Dim, 14);
-            Label(654, 140, 276, 25, run == null ? "今日无排班" : $"计划登船 {run.Boardings}    票款减维护 {Signed(run.Net)}", Teal, 15);
+            Label(654, 140, 276, 25, run == null ? "今日无排班" :
+                !traffic.Dispatch ? $"停班保护，免收维护费 {run.Maintenance} 点" :
+                $"计划登船 {run.Boardings}    票款减维护 {Signed(run.Net)}", Teal, 15);
         }
         else
         {

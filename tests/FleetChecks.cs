@@ -227,6 +227,8 @@ internal static partial class Program
         cash = Cash();
         sleep();
         var cancelled = DailyReport.Capture(1, Today());
+        Check(Today().FleetCost == 22 && Today().ChargedFleetCost == 0,
+            "loss protection retains planned upkeep but charges nothing");
         Check(Today().Trips == 13 && cancelled.Trips == 0 && cancelled.Missed == 13 &&
             cancelled.Revenue == 0 && cancelled.FleetCost == 0 && cancelled.Shortfall > 0,
             "cancelled service separates planned passengers from actual outcomes");
@@ -276,7 +278,8 @@ internal static partial class Program
                 .Select(v => (v.Id, Value: Investment.Assign(sample, 1, v.Id, 1, kind).Result.Payout))
                 .OrderByDescending(v => v.Value).ThenBy(v => v.Id).First();
             var best = Investment.AutoAssign(sample, 1, 1, kind);
-            if (best.Result.Payout != expected.Value || !best.Result.Runs.Any(r => r.Ship.Id == expected.Id) ||
+            if (best.AssignedShipId != expected.Id || best.Result.Payout != expected.Value ||
+                !best.Result.Runs.Any(r => r.Ship.Id == expected.Id) ||
                 sample.Fleet.Ship(1).Line != 0 || sample.Fleet.Ship(3).Line != 0)
                 throw new Exception("auto-assign mismatch in case " + i);
         }

@@ -38,6 +38,7 @@ internal sealed partial class Traffic
     internal readonly District[] Areas;
     internal readonly int Rent;
     internal bool Dispatch => Expenses > 0 && Net + Rent >= 0;
+    internal int ChargedFleetCost => Dispatch ? FleetCost : 0;
     internal int Payout => Rent + (Dispatch ? Net : 0);
 
     private const int TransferPenalty = 9, DetourLimit = 16, Infinity = 100000;

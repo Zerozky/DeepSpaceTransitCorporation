@@ -1,4 +1,6 @@
-# 深空运输公司 v0.9.5
+# 深空运输公司 v0.9.6
+
+v0.9.6 确认自动调配后会选中实际派出的船，取消试算则保留原选择。亏损停班时，船队摘要显示维护费为零，底部列出计划费用，单船详情显示免收金额。
 
 v0.9.5 合并交付结算重构、历史计价保护、异常交易保护及部署回退。继续使用 v8 存档，保留原有经济参数。若面板提示交易恢复未确认，请停止操作，不要覆盖原档，退出后从已知正常的存档重新加载。
 
@@ -95,7 +97,7 @@ v0.9.1 修正自动选船、船队接管扩建报价、主动迁移和亏损停�
 .\build.ps1 -Deploy
 ```
 
-第一条构建、扫描、运行隔离测试并生成 `dist/DeepSpaceTransit-0.9.5.zip`。第二条在测试通过且游戏关闭后，暂存完整包、切换安装目录并核对哈希。可用 `-GameDir '路径'` 指定含有 Probably Stolen.exe 的目录。默认路径是 `S:\Games\steam\steamapps\common\Probably Stolen`。
+第一条构建、扫描、运行隔离测试并生成 `dist/DeepSpaceTransit-0.9.6.zip`。第二条在测试通过且游戏关闭后，暂存完整包、切换安装目录并核对哈希。可用 `-GameDir '路径'` 指定含有 Probably Stolen.exe 的目录。默认路径是 `S:\Games\steam\steamapps\common\Probably Stolen`。
 
 若部署中断且游戏根目录仍有 `.DeepSpaceTransit-deploy`，脚本会停止。先备份该目录和当前安装目录，核对 `previous` 与 `Mods\DeepSpaceTransit` 的 DLL 和清单。游戏关闭时按整套恢复已知正常的版本，避免混用两个版本的文件。确认安装完整后才移走残留目录。
 

@@ -55,6 +55,8 @@ internal sealed partial class Investment
             l => l.Fleet.Ships.Remove(l.Fleet.Ship(id)));
     }
 
+    internal int AssignedShipId { get; private set; }
+
     internal static Investment Assign(Ledger source, int day, int id, int line, int kind) =>
         new(source, day, line == 0 ? "归港闲置" : "调配飞船", $"#{id:00}  {source.Fleet.Ship(id).Spec.Name}   /   " + Target(source, line, kind), 0, ledger =>
         {
@@ -62,7 +64,7 @@ internal sealed partial class Investment
             v.Line = line;
             v.Class = kind;
             ledger.Fleet.Validate(ledger, day);
-        });
+        }) { AssignedShipId = id };
 
     private static string Target(Ledger source, int line, int kind)
     {

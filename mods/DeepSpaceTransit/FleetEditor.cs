@@ -127,7 +127,7 @@ public sealed partial class TransitPanel
         Compare(198, "换乘次数", traffic.Dispatch ? traffic.Transfers : 0, next.Dispatch ? next.Transfers : 0);
         Compare(232, "同船直通段数", traffic.Dispatch ? traffic.Through : 0, next.Dispatch ? next.Through : 0);
         Compare(266, "票款", traffic.Dispatch ? traffic.Revenue : 0, next.Dispatch ? next.Revenue : 0);
-        Compare(300, "船队维护", traffic.Dispatch ? traffic.FleetCost : 0, next.Dispatch ? next.FleetCost : 0);
+        Compare(300, "船队维护", traffic.ChargedFleetCost, next.ChargedFleetCost);
         Compare(334, "运输净额", traffic.Dispatch ? traffic.Net : 0, next.Dispatch ? next.Net : 0, Blue);
         Compare(368, "含租入账", traffic.Payout, next.Payout, Teal);
         Compare(402, "次日净租", view.TomorrowRent, plan.TomorrowRent, Gold);
@@ -144,6 +144,7 @@ public sealed partial class TransitPanel
             Button(654, 316, 278, 42, "确认" + plan.Name, () => Act(() =>
             {
                 Ledger.Invest(plan);
+                if (plan.AssignedShipId != 0) fleetShip = plan.AssignedShipId;
                 if (draft != null) fleetLine = draft.Id == 0 ? ledger.Fleet.NextLine : draft.Id;
                 draft = null;
                 if (fleetPage == FleetPage.Shop)

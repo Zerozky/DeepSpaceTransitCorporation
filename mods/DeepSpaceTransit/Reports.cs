@@ -41,10 +41,10 @@ internal sealed class DailyReport
     {
         var report = new DailyReport(day, plan.Rent, plan.Dispatch ? plan.Trips : 0,
             plan.Dispatch ? plan.Missed : plan.Demand, Math.Max(0, -plan.Net - plan.Rent));
+        report.FleetCost = plan.ChargedFleetCost;
         if (plan.Dispatch)
         {
             report.Retail = plan.Retail;
-            report.FleetCost = plan.FleetCost;
             report.Through = plan.Through;
             report.Transfers -= plan.Through;
             report.Maintenance = plan.Maintenance;
