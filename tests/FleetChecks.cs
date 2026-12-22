@@ -27,7 +27,7 @@ internal static partial class Program
 
         const string legacy = "6|1100000000|0,1,1,1,1,8,1,87,8,1,2,0|1,0,0|106,106,100,100,100,100,100,100,100,100|FAAAAAAAAAA|H1|D1,0,87,0,0,0,0,0:1:87:1:2";
         ModHelper.SetModData(Ledger.ModId, Ledger.Key, legacy);
-        Check(Today().Trips == 87 && Today().Payout == 8 && Read().History.Latest.Paid == 8 &&
+        Check(Today().Trips == 112 && Today().Payout == 12 && Read().History.Latest.Paid == 8 &&
             Read().Fleet.Ships.Count == 0 && State() == legacy, "v0.6 automatic service, history and cash unchanged on view");
         Ledger.Upgrade(0, 1);
         Ledger.Build(1);
@@ -36,7 +36,7 @@ internal static partial class Program
         var plan = Investment.Configure(Read(), 2, draft);
         draft.Path[2] = 9;
         Ledger.Invest(plan);
-        Check(Read().Fleet.Route(1).Path[2] == 2 && Today().Trips == auto.Trips && State().StartsWith("9|"),
+        Check(Read().Fleet.Route(1).Path[2] == 2 && Today().Trips == auto.Trips && State().StartsWith("10|"),
             "creating a route snapshots its path and keeps the bundled service");
         Rejected(() => Ledger.Invest(plan), "stale route order rejected");
         Rejected(() => Investment.Configure(Read(), 2, draft), "disconnected segments rejected");
@@ -80,7 +80,7 @@ internal static partial class Program
         Ledger.Invest(Investment.Assign(Read(), 2, 1, 1, 1));
         Check(Today().Stops[0].Used > 0 && Today().Runs[0].Fares[0] == 19, "express calls at selected stop with 120 percent tariff");
         Ledger.SetRunning(1, false);
-        Check(Today().Runs.Count == 0 && Today().FleetCost == 0 && !Today().Lines[0].Manual && Today().Trips == 87,
+        Check(Today().Runs.Count == 0 && Today().FleetCost == 0 && !Today().Lines[0].Manual && Today().Trips == 112,
               "break in route restores automatic local on remaining corridor");
         Ledger.SetRunning(1, true);
         Check(Today().Runs.Count == 1, "broken route automatically resumes");
@@ -124,7 +124,7 @@ internal static partial class Program
         ModHelper.SetModData(Ledger.ModId, "company", pristine.Replace(reportTail, string.Join(",", fields)));
         Rejected(() => Ledger.Settle(), "impossible fleet charges cannot overwrite history");
         ModHelper.SetModData(Ledger.ModId, "company", pristine);
-        foreach (string bad in new[] { pristine.Replace("东西干线", "坏|名"), pristine.Replace("东西干线,102", "东西干线,112"),
+        foreach (string bad in new[] { pristine.Replace("东西干线", "坏|名"), pristine.Replace("东西干线,1.0.2", "东西干线,1.1.2"),
             pristine.Replace(";S1,1,2,0", ";S1,6,2,0"), pristine.Replace(";S1,1,2,0", ";S1,1,9,0"),
             pristine.Replace(";L2,4", ";L2,8"), pristine.Replace("|V3,3", "|V1,3"), pristine.Replace(";S1,", ";S0,") })
         {

@@ -82,13 +82,14 @@ internal sealed class DailyReport
         int Field(int i) => Ledger.Number(fields[i]);
         var report = new DailyReport(Field(0), Field(1), Field(2), Field(3), Field(4));
         int maxCost = 0, grade = version >= 6 ? 4 : 1;
-        int maxLegs = ledger.Lines.Length * HistoricalRules.Capacity(version, grade);
+        int stations = version < 10 ? 10 : ledger.Levels.Length;
+        int maxLegs = (version < 10 ? 15 : ledger.Lines.Length) * HistoricalRules.Capacity(version, grade);
         if (version >= 6)
         {
             report.Retail = Field(5);
             report.Maintenance = Field(6);
-            maxCost = Network.Stations.Length * 7;
-            if (report.Maintenance > maxCost || report.Retail > Network.Stations.Length * 20 ||
+            maxCost = stations * 7;
+            if (report.Maintenance > maxCost || report.Retail > stations * 20 ||
                 (report.Retail > 0 && report.Maintenance < 3)) throw Ledger.Invalid();
         }
         if (version >= 7)
@@ -101,8 +102,8 @@ internal sealed class DailyReport
         }
         maxCost += HistoricalRules.MaxOperatingCost(grade);
         if (report.Day <= previous || report.Day > ledger.Land.LastDay ||
-            report.Rent > ledger.Land.Plots.Length * 14 || report.Trips > maxLegs ||
-            report.Missed > 100000 || report.Shortfall > maxCost) throw Ledger.Invalid();
+            report.Rent > (version < 10 ? 40 : ledger.Land.Plots.Length) * 14 || report.Trips > maxLegs ||
+            report.Missed > (version < 10 ? 100000 : 50000000) || report.Shortfall > maxCost) throw Ledger.Invalid();
         report.Transfers -= report.Through;
         for (int i = start; i < fields.Length; i++)
         {
@@ -119,7 +120,7 @@ internal sealed class DailyReport
                 (report.FleetCost == 0 && flow.Riders > report.Trips) || (line.Last == report.Day &&
                 (line.LastRiders != flow.Riders || line.LastNet != flow.Net))) throw Ledger.Invalid();
         }
-        if (report.Through > 8 * (report.Trips + report.Transfers) || report.Retail > (2 * report.Trips + report.Transfers) / 25 ||
+        if (report.Through > (version < 10 ? 8L : Itinerary.MaxStops - 2L) * (report.Trips + (long)report.Transfers) || report.Retail > (2 * report.Trips + report.Transfers) / 25 ||
             (report.Expenses == 0 && (report.Maintenance != 0 || report.FleetCost != 0)) || report.Transfers < 0 || report.Paid < 0 || (report.Shortfall > 0 && report.Expenses > 0) ||
             (report.Shortfall == 0 && report.Expenses == 0 && report.Missed > 0)) throw Ledger.Invalid();
         return report;

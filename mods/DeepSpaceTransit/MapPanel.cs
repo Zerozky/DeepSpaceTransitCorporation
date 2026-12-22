@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace DeepSpaceTransit;
 
@@ -109,7 +110,7 @@ public sealed partial class TransitPanel
             var p = ledger.Land.Plots[id * Estate.PerStation + k];
             if (p.Use == Use.Land) continue;
             int h = p.Complete ? 6 + p.Occupancy / 10 : 4;
-            var tower = Box(s.X - 18 + k * 10, MapTop + s.Y - 18 - h, 8, h,
+            var tower = Box(s.X - 20 + k * 5, MapTop + s.Y - 18 - h, 4, h,
                 !p.Complete ? Gold : p.Owned ? Teal : Planned).rectTransform;
             tower.pivot = new Vector2(0.5f, 0);
             tower.anchoredPosition -= new Vector2(0, h / 2f);
@@ -141,15 +142,45 @@ public sealed partial class TransitPanel
         return stop ? blocked > 0 ? Coral : active ? Teal : Planned : ColorOf(id);
     }
 
+    private Vector2 mapOffset;
+    private static Vector2 FocusMap(int id)
+    {
+        var s = Network.Stations[id];
+        return new Vector2(310 - s.X, MapTop + s.Y - 154);
+    }
+
     private void DrawMap(System.Action redraw)
     {
         Box(10, MapTop, 620, 390, 0x0B202F);
-        for (int x = 32; x < 630; x += 40) Box(x, MapTop, 1, 340, Grid);
-        for (int y = 28; y < 340; y += 40) Box(10, MapTop + y, 620, 1, Grid);
-        for (int j = 0; j < 42; j++)
-            Box(20 + j * 89 % 600, MapTop + 12 + j * j * 11 % 328, 2, 2, j % 5 == 0 ? Dim : Planned);
+        var parent = board;
+        var viewport = Box(10, 82, 620, 308, 0x0B202F);
+        viewport.raycastTarget = true;
+        viewport.gameObject.AddComponent<RectMask2D>();
+        var scroll = viewport.gameObject.AddComponent<ScrollRect>();
+        scroll.viewport = viewport.rectTransform;
+        scroll.movementType = ScrollRect.MovementType.Clamped;
+        scroll.scrollSensitivity = 45;
+        board = viewport.rectTransform;
+        var content = Place("Railway", 0, 0, 3820, 2800);
+        content.pivot = new Vector2(0, 1);
+        content.anchoredPosition = mapOffset;
+        scroll.content = content;
+        scroll.onValueChanged.AddListener(_ => mapOffset = content.anchoredPosition);
+        board = content;
+        try { DrawRailway(); }
+        finally { board = parent; }
+        Button(526, 52, 96, 26, "回到中央", () => { mapOffset = FocusMap(2); redraw(); }, Tile, Blue, 14);
+        DrawLegend(redraw);
+    }
 
+    private void DrawRailway()
+    {
         drawTime = Time.unscaledTime;
+        for (int i = 0; i < Network.Stations.Length; i++)
+        {
+            CitySkyline(i);
+            SkylineAtStation(i);
+        }
         for (int i = 0; i < Network.Routes.Length; i++)
         {
             var edge = Network.Routes[i];
@@ -170,7 +201,7 @@ public sealed partial class TransitPanel
             if (!line.Built)
             {
                 tint = Planned;
-                if (route == i) Rail(0, 2, Blue);
+                Rail(0, route == i ? 4 : 2, route == i ? Blue : i is 0 or 4 or 5 or 6 or 8 or 10 or 11 or 13 ? Teal : Planned);
             }
             else if (layer == Layer.Services)
             {
@@ -212,8 +243,7 @@ public sealed partial class TransitPanel
             var s = Network.Stations[i];
             bool selected = route < 0 ? station == i : Network.Routes[route].Other(i) >= 0;
             int color = LayerColor(i, true);
-            CitySkyline(i);
-            SkylineAtStation(i);
+            if (layer == Layer.Network && s.Zone == "副中心" && ledger.Levels[i] == 0) color = Gold;
             Box(s.X - 47, MapTop + s.Y - 18, 94, 36, color);
             string metric = layer switch
             {
@@ -221,24 +251,39 @@ public sealed partial class TransitPanel
                 Layer.Price => " " + ledger.Land.LandPrice(i),
                 Layer.Riders => " " + traffic.Stops[i].Used,
                 Layer.Congestion => " " + traffic.Stops[i].Blocked,
-                _ => ""
+                _ => traffic.Dispatch && traffic.Stops[i].Fast ? " 快" : ""
             };
-            Button(s.X - 45, MapTop + s.Y - 16, 90, 32, s.Short + metric, () => SelectStation(id),
+            Button(s.X - 45, MapTop + s.Y - 16, 90, 32, (s.Zone == "副中心" ? "◆" : "") + s.Short + metric, () => SelectStation(id),
                    selected ? Blue : Panel, selected ? Ink : White, layer == Layer.Network ? 16 : metric.Length > 4 ? 12 : 14);
             for (int k = 0; k < ledger.Levels[i]; k++)
                 Box(s.X - 39 + k * 10, MapTop + s.Y + 14, 7, 4, Teal);
         }
         AnimateMap();
+    }
+
+    private void DrawLegend(System.Action redraw)
+    {
         string legend = layer switch
         {
             Layer.Cities => "L 城市等级   /   近七日人口   绿 增长    红 流失    蓝 持平或暂无记录",
-            Layer.Services => "彩线表示已排班的运营线路    /    船窗 1 普通    2 急行    3 特急    ·    仅显示自购船",
+            Layer.Services => "运营线路按颜色区分    /    船窗 1 普通    2 急行    3 特急",
             Layer.Price => "每块地价    /    绿 80 以下    黄 80–149    红 150 起    ·    线中为编号",
             Layer.Riders => "预计站点吞吐与航线载客    /    按使用率着色    黄 ≥70%    红 ≥95%",
             Layer.Congestion => "预计各处流失人数    /    绿 无流失    黄 1–29    红 30 起",
-            _ => "绿 运营    黄 停运    红 拥堵    蓝 选中    + 规划航道    /    金色细线施工，白芯跃迁"
+            _ => ""
         };
-        Label(22, 52, 598, 28, !traffic.Dispatch && traffic.Expenses > 0 ? "停班前计划 · " + legend : legend, Dim, 14);
+        if (layer == Layer.Network)
+        {
+            Label(18, 52, 96, 26, "拖动或跳转", Dim, 14);
+            void Jump(int x, string name, int id) =>
+                Button(x, 52, 76, 26, name, () => { mapOffset = FocusMap(id); redraw(); }, Tile, Teal, 14);
+            Jump(116, "西北", 14);
+            Jump(198, "正北", 24);
+            Jump(280, "东部", 35);
+            Jump(362, "东南", 44);
+            Jump(444, "西南", 54);
+        }
+        else Label(18, 52, 504, 28, !traffic.Dispatch && traffic.Expenses > 0 ? "停班前计划 · " + legend : legend, Dim, 14);
         void Toggle(int x, string title, Layer target) =>
             Button(x, 398, 94, 34, title, () => { if (layer != target) { layer = target; redraw(); } },
                 layer == target ? Teal : Tile, layer == target ? Ink : White);

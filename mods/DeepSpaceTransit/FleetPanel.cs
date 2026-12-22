@@ -50,6 +50,8 @@ public sealed partial class TransitPanel
 
     private static string PathText(Itinerary l)
     {
+        if (l.Path.Length > 10)
+            return $"{Network.Stations[l.Path[0]].Short} — {Network.Stations[l.Path[l.Path.Length - 1]].Short}    共 {l.Path.Length} 站次   /   编辑查看全部停靠";
         string text = "";
         foreach (var id in l.Path) text += (text.Length == 0 ? "" : " — ") + Network.Stations[id].Short;
         return text;

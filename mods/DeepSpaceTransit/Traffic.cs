@@ -17,7 +17,7 @@ internal sealed class LineFlow
 internal sealed class StationFlow
 {
     internal Facility Facilities;
-    internal bool Active;
+    internal bool Active, Fast;
     internal int Requests, Commuters, Shoppers, Tourists;
     internal int Access, ReachableJobs, ReachableResidents;
     internal int Capacity, Entries, Exits, Transfers, Blocked;
@@ -95,7 +95,7 @@ internal sealed partial class Traffic
             cost[p] = p == 0 || variableFares ? new int[n, n] : cost[0];
             first[p] = p == 0 || variableFares ? new int[n, n] : first[0];
         }
-        if (rides.Count > n * n) pairs = new DirectIndex(rides, n);
+        if (rides.Count > 128) pairs = new DirectIndex(rides, n);
         FindPaths();
         Allocate();
         foreach (var stop in Stops)
@@ -186,6 +186,7 @@ internal sealed partial class Traffic
 
     private readonly DirectIndex pairs;
 
+    private readonly int[] neighbors = new int[Network.Stations.Length];
     private void FindPaths(int purpose, int[,] cost, int[,] first)
     {
         for (int a = 0; a < n; a++)
@@ -200,15 +201,30 @@ internal sealed partial class Traffic
             cost[a, b] = cost[b, a] = ride.Cost[purpose];
             first[a, b] = first[b, a] = i;
         }
+        // A ride has the same cost in both directions. Only pairs reachable
+        // from k can improve. Paths leaving k on the same ride would backtrack.
         for (int k = 0; k < n; k++)
+        {
+            int size = 0;
+            int penalty = (Stops[k].Facilities & Facility.Transfer) != 0 ? 3 : TransferPenalty;
             for (int a = 0; a < n; a++)
-                for (int b = 0; b < n; b++)
+            {
+                if (a == k || cost[k, a] == Infinity) continue;
+                int prefix = cost[k, a] + penalty;
+                int next = first[k, a];
+                for (int j = 0; j < size; j++)
                 {
-                    int via = cost[a, k] + ((Stops[k].Facilities & Facility.Transfer) != 0 ? 3 : TransferPenalty) + cost[k, b];
+                    int b = neighbors[j];
+                    if (first[k, b] == next) continue;
+                    int via = prefix + cost[k, b];
                     if (via >= cost[a, b]) continue;
-                    cost[a, b] = via;
+                    cost[a, b] = cost[b, a] = via;
                     first[a, b] = first[a, k];
+                    first[b, a] = first[b, k];
                 }
+                neighbors[size++] = a;
+            }
+        }
     }
 
     private bool Full(int station) => Stops[station].Used == Stops[station].Capacity;

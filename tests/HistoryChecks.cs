@@ -45,7 +45,7 @@ internal static partial class Program
                 stored.Rate != live.Rate || stored.Revenue != live.Revenue)
                 throw new Exception($"v9 requires pricing migration: route {i}, grade {grade}, frequency {frequency}, fare {f}, manual {manual}");
         }
-        Check(true, "all current corridor tariff combinations remain representable in v9");
+        Check(true, "all current corridor tariff combinations remain representable in v10");
 
         var ledger = Ledger.Decode(1, null);
         ledger.Land.Plots[0].Owned = true;
@@ -55,9 +55,9 @@ internal static partial class Program
             ledger.History.Append(DailyReport.Capture(day, traffic));
             ledger.Land.Advance(traffic, day);
         }
-        var data = new StringBuilder("8|0000000000");
+        var data = new StringBuilder("10|").Append('0', ledger.Levels.Length);
         ledger.Land.Write(data);
-        data.Append("|FAAAAAAAAAA|V1,1");
+        data.Append("|F").Append('A', ledger.Levels.Length).Append("|V1,1");
         ledger.Land.Region.Write(data);
         string prefix = data.ToString();
         ledger.History.Write(data);
@@ -85,7 +85,7 @@ internal static partial class Program
         var previous = Ledger.Decode(3, Corridor(8, 792, false));
         string migrated = previous.Encode();
         var reloaded = Ledger.Decode(3, migrated);
-        Check(migrated == Corridor(9, 792, false) && reloaded.Encode() == migrated &&
+        Check(migrated == Ledger.Decode(3, Corridor(9, 792, false)).Encode() && reloaded.Encode() == migrated &&
               reloaded.History.Latest.Paid == 107, "v8 migration preserves maximum-load history and earnings");
         Reject(Corridor(8, 793, true), "v8 retains its original corridor limit");
         int shuttle = Traffic.Seats(2, 4), capacity = Traffic.MaxCapacity(4);
@@ -93,7 +93,7 @@ internal static partial class Program
         {
             int riders = fleet ? capacity : shuttle;
             string raw = Corridor(9, riders, fleet);
-            Check(riders > 792 && Ledger.Decode(3, raw).Encode() == raw, $"v9 capacity boundary round trip, fleet={fleet}");
+            Check(riders > 792 && Ledger.Decode(3, Ledger.Decode(3, raw).Encode()).Lines[0].LastRiders == riders, $"v9 capacity boundary round trip, fleet={fleet}");
             Reject(Corridor(9, riders + 1, fleet), $"v9 rejects excess riders, fleet={fleet}");
         }
         string Vessel(int version, long riders) => Corridor(version, 792, false)

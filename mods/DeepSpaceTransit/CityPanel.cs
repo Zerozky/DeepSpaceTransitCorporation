@@ -71,9 +71,10 @@ public sealed partial class TransitPanel
         Sort(322, 88, "七日净增", CitySort.Trend);
         Sort(415, 67, "繁荣", CitySort.Prosperity);
         Label(500, 118, 115, 26, "主导产业", Dim, 14);
-        for (int rank = 0; rank < order.Length; rank++)
+        Pager(500, 412, cityPage, (order.Length + 8) / 9, p => { cityPage = p; refreshList(); });
+        for (int rank = cityPage * 9; rank < order.Length && rank < cityPage * 9 + 9; rank++)
         {
-            int id = order[rank], y = 149 + rank * 29;
+            int id = order[rank], y = 149 + rank % 9 * 29;
             var area = areas[id];
             int delta = region.Trend(id).population;
             bool selected = id == station;
@@ -104,7 +105,7 @@ public sealed partial class TransitPanel
             region.Week.Count == 0 ? "待结算" : "平稳";
         Label(652, 55, 286, 30, $"{stationInfo.Short}   Lv.{area.Level}   {Cities.Titles[area.Level]}", White, 19);
         string industry = area.Focus == Use.Land ? stationInfo.Industry : stationInfo.Industry + " / " + Speciality(id);
-        Label(652, 85, 286, 25, $"{industry}    {state}", change.population < 0 ? Coral : Gold, 14);
+        Label(652, 85, 286, 25, $"{stationInfo.Zone} · {industry}   {state}", change.population < 0 ? Coral : Gold, 14);
         void Detail(int x, string name, CityDetail mode) =>
             Button(x, 116, 90, 30, name, () => { if (cityDetail != mode) { cityDetail = mode; refreshDetails(); } }, cityDetail == mode ? Teal : Tile,
                 cityDetail == mode ? Ink : White, 15);
@@ -145,8 +146,9 @@ public sealed partial class TransitPanel
             Row(266, reason, Gold);
             Row(292, $"住房余量 {area.Housing - area.Population:N0}   地价 {ledger.Land.LandPrice(id)}", Dim);
             int next = area.Level + 1;
-            Row(324, next <= 6 ? $"下一级   {Cities.Titles[next]}" : "已达到最高城市等级", Teal);
-            if (next <= 6) Row(350, $"人口 {Cities.People[next]}   岗位 {Cities.Employment[next]}   繁荣 {Cities.Wealth[next]}", Dim);
+            Row(316, score.Active ? $"区位与快车潜力 +{score.Potential}   {(stop.Fast ? "快车停靠" : "普通服务")}" : "通航后可发挥区位潜力", Blue);
+            Row(340, next <= 6 ? $"下一级   {Cities.Titles[next]}" : "已达到最高城市等级", Teal);
+            if (next <= 6) Row(364, $"人口 {Cities.People[next]}   岗位 {Cities.Employment[next]}   繁荣 {Cities.Wealth[next]}", Dim);
         }
         Button(652, 394, 137, 34, "查看星图", () => { layer = Layer.Cities; SelectStation(id); });
         Button(798, 394, 137, 34, "开发地产", () => SelectDistrict(id), Tile, Teal);
@@ -185,7 +187,7 @@ public sealed partial class TransitPanel
         }
     }
 
-    // Low towers on both sides leave the four parcel silhouettes in the middle.
+    // Low towers on both sides leave the eight parcel silhouettes in the middle.
     private void CitySkyline(int id)
     {
         var town = ledger.Land.Region.Towns[id];

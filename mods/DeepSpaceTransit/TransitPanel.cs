@@ -60,7 +60,8 @@ public sealed partial class TransitPanel : MonoBehaviour
         fleetLine = fleetShip = fleetKind = 0;
         fleetPage = FleetPage.Routes;
         draft = null;
-        station = parcel = reportOffset = 0;
+        station = parcel = reportOffset = cityPage = assetPage = landPage = pathPage = startPage = 0;
+        mapOffset = FocusMap(2);
         citySort = CitySort.People;
         cityDetail = CityDetail.Analysis;
         layer = Layer.Network;
@@ -176,6 +177,7 @@ public sealed partial class TransitPanel : MonoBehaviour
     private void SelectStation(int id)
     {
         station = id;
+        mapOffset = FocusMap(id);
         route = -1;
         page = Page.Map;
         Draw();
@@ -184,6 +186,7 @@ public sealed partial class TransitPanel : MonoBehaviour
     private void SelectRoute(int id)
     {
         route = id;
+        mapOffset = FocusMap(Network.Routes[id].A);
         Draw();
     }
 
@@ -343,6 +346,16 @@ public sealed partial class TransitPanel : MonoBehaviour
         Label(16, 416, 610, 24, "仅统计已连通站点。每次出行计一人，换乘分段购票。", Dim, 14);
     }
 
+    private int assetPage, cityPage, landPage;
+
+    private void Pager(int x, int y, int current, int pages, Action<int> select)
+    {
+        if (pages <= 1) return;
+        Button(x, y, 32, 26, "<", () => select((current + pages - 1) % pages));
+        Label(x + 34, y, 56, 26, $"{current + 1}/{pages}", Dim, 14, TextAlignmentOptions.Midline);
+        Button(x + 92, y, 32, 26, ">", () => select((current + 1) % pages));
+    }
+
     private void DrawAssets(int count, int active, long earnings)
     {
         Label(16, 50, 150, 34, $"盈利榜   {active}/{count} 运营", Teal);
@@ -357,12 +370,14 @@ public sealed partial class TransitPanel : MonoBehaviour
         string hint = ranking == Ranking.Forecast ? (traffic.Dispatch || active == 0 ? "按计划净额排序，点击航线调整班次" : "计划亏损，今日停班。以下为试算净额") :
             ranking == Ranking.Week ? (ledger.History.Latest == null ? "首次结算后显示" : $"截至第 {ledger.History.Latest.Day} 天的七日实收净额") :
             $"全线累计净额 {Signed(earnings)}，含旧档";
-        Label(16, 86, 600, 24, hint + (value > 0 ? $"    /    预计日回报率 {100.0 * traffic.Payout / value:F2}%" : ""), Dim, 14);
+        Pager(500, 85, assetPage, (count + 15) / 16, p => { assetPage = p; Draw(); });
+        Label(16, 86, 480, 24, hint + (value > 0 ? $"    /    预计日回报率 {100.0 * traffic.Payout / value:F2}%" : ""), Dim, 14);
         if (count == 0) Label(20, 170, 600, 60, "尚未持有航线。返回星图，点编号查看建设报价。", Dim);
         int index = 0;
         foreach (var item in ledger.History.Rank(ledger, traffic, ranking))
         {
-            int id = item.id, x = 14 + index / 8 * 309, y = 114 + index % 8 * 40;
+            if (index / 16 != assetPage) { index++; continue; }
+            int id = item.id, x = 14 + index % 16 / 8 * 309, y = 114 + index % 8 * 40;
             string amount = item.included ? Signed(item.net) : ranking == Ranking.Forecast ? "停运" : "暂无";
             int color = !item.included || item.net == 0 ? Dim : item.net < 0 ? Coral : Teal;
             Button(x, y, 302, 35, "", () => SelectRoute(id), id == route ? Blue : Tile);
@@ -381,7 +396,7 @@ public sealed partial class TransitPanel : MonoBehaviour
         Label(654, 60, 145, 32, s.Name, White, 18);
         Button(794, 60, 52, 30, "城市", () => { page = Page.Cities; Draw(); }, Tile, Blue, 15);
         Button(851, 60, 83, 30, "地产", () => SelectDistrict(id), Tile, Teal);
-        Label(654, 94, 280, 26, $"{s.Industry}     繁荣 {area.Prosperity}     地价 {ledger.Land.LandPrice(id)}", Gold);
+        Label(654, 94, 280, 26, $"{s.Zone} · {s.Industry}   繁荣 {area.Prosperity}   地价 {ledger.Land.LandPrice(id)}", Gold, 14);
         Label(654, 122, 280, 26, $"人口 {area.Population:N0}     岗位 {area.Jobs:N0}", Dim);
         Box(654, 158, 280, 1, Planned);
         Label(654, 166, 280, 26, level == 0 ? "首条航线含简易站 · 125 人/日" :

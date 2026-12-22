@@ -36,6 +36,9 @@ internal sealed class Itinerary
     internal string Name;
     internal int[] Path = Array.Empty<int>();
 
+    internal const int MaxStops = 31;
+    internal bool Closed => Path.Length >= 4 && Path[0] == Path[Path.Length - 1];
+
     internal Itinerary Copy()
     {
         var copy = (Itinerary)MemberwiseClone();
@@ -55,18 +58,20 @@ internal sealed class Itinerary
 
     internal void Validate(Ledger ledger)
     {
-        if (Id < 1 || (uint)Color >= Fleet.Colors.Length || Path.Length < 2 || Path.Length > Network.Stations.Length ||
+        if (Id < 1 || (uint)Color >= Fleet.Colors.Length || Path.Length < 2 || Path.Length > MaxStops ||
             string.IsNullOrWhiteSpace(Name) || Name.Length > 10) throw Ledger.Invalid();
         foreach (char c in Name)
             if (!char.IsLetterOrDigit(c) && c != ' ' && c != '-' && c != '·') throw Ledger.Invalid();
+        if (Closed && (Express == 0 || Limited == 0))
+            throw new InvalidOperationException("环线急行、特急各需至少一个中途停靠站。");
         int interior = (1 << (Path.Length - 1)) - 2;
         if (((Express | Limited) & ~interior) != 0) throw Ledger.Invalid();
-        int seen = 0;
+        var seen = new bool[Network.Stations.Length];
         for (int i = 0; i < Path.Length; i++)
         {
             int station = Path[i];
-            if ((uint)station >= Network.Stations.Length || (seen & (1 << station)) != 0) throw Ledger.Invalid();
-            seen |= 1 << station;
+            if ((uint)station >= Network.Stations.Length || (seen[station] && !(Closed && i == Path.Length - 1))) throw Ledger.Invalid();
+            seen[station] = true;
             if (i > 0 && !ledger.Lines[Edge(i - 1)].Built) throw Ledger.Invalid();
         }
     }
@@ -106,11 +111,12 @@ internal sealed class Fleet
         foreach (var route in Routes)
         {
             route.Validate(ledger);
+            if (version < 10 && route.Closed) throw Ledger.Invalid();
             if (route.Id <= last || route.Id >= NextLine) throw Ledger.Invalid();
             last = route.Id;
         }
         last = 0;
-        long dailyLimit = 9L * HistoricalRules.Capacity(version, 4);
+        long dailyLimit = (version < 10 ? 9L : Itinerary.MaxStops - 1L) * HistoricalRules.Capacity(version, 4);
         foreach (var v in Ships)
         {
             if (v.Id <= last || v.Id >= NextShip || (uint)v.Model >= Models.Length || (uint)v.Class > 2 ||
@@ -128,7 +134,7 @@ internal sealed class Fleet
         foreach (var l in Routes)
         {
             buffer.Append(FormattableString.Invariant($";L{l.Id},{l.Color},{l.Express},{l.Limited},{(l.Replace ? 1 : 0)},{(l.Paused ? 1 : 0)},{l.Name},"));
-            foreach (var station in l.Path) buffer.Append((char)('0' + station));
+            buffer.Append(string.Join(".", l.Path));
         }
         foreach (var v in Ships)
             buffer.Append(FormattableString.Invariant($";S{v.Id},{v.Model},{v.Line},{v.Class},{v.Days},{v.Riders},{v.Earnings}"));
@@ -148,8 +154,9 @@ internal sealed class Fleet
             if (i == 0 && type == 'V' && f.Length == 2) { NextShip = Num(0); NextLine = Num(1); }
             else if (i > 0 && type == 'L' && f.Length == 8)
             {
-                var path = new int[f[7].Length];
-                for (int k = 0; k < path.Length; k++) path[k] = f[7][k] - '0';
+                var path = version >= 10 ? Array.ConvertAll(f[7].Split('.'), Ledger.Number) : new int[f[7].Length];
+                if (version < 10)
+                    for (int k = 0; k < path.Length; k++) path[k] = f[7][k] - '0';
                 Routes.Add(new Itinerary { Id = Num(0), Color = Num(1), Express = Num(2), Limited = Num(3),
                     Replace = Flag(4), Paused = Flag(5), Name = f[6], Path = path });
             }

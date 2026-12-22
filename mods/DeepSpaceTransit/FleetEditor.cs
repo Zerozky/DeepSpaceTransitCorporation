@@ -7,6 +7,7 @@ namespace DeepSpaceTransit;
 
 public sealed partial class TransitPanel
 {
+    private int pathPage, startPage;
     private void DrawEditor()
     {
         var editing = draft;
@@ -15,12 +16,14 @@ public sealed partial class TransitPanel
         Button(512, 55, 112, 32, "放弃编辑", () => { draft = null; Draw(); });
         Label(16, 100, 604, 30, "沿途站点     /     点击下方相邻站延伸线路", Dim);
         if (length == 0) Label(18, 154, 604, 45, "请选择起点", Gold, 19);
-        for (int i = 0; i < length; i++)
+        pathPage = Math.Min(pathPage, Math.Max(0, length - 1) / 10);
+        Pager(500, 100, pathPage, (length + 9) / 10, p => { pathPage = p; Draw(); });
+        for (int i = pathPage * 10; i < length && i < pathPage * 10 + 10; i++)
         {
-            int index = i, x = 70 + i * 56;
+            int index = i, x = 70 + i % 10 * 56;
             bool interior = i > 0 && i < length - 1;
             int color = Fleet.Colors[editing.Color];
-            if (i > 0) Box(x - 31, 143, 56, 4, color);
+            if (i % 10 > 0) Box(x - 31, 143, 56, 4, color);
             Box(x + 19, 139, 12, 12, color);
             Label(x, 154, 54, 28, Network.Stations[editing.Path[i]].Short, White, 14, TextAlignmentOptions.Midline);
             for (int k = 0; k < 3; k++)
@@ -39,10 +42,14 @@ public sealed partial class TransitPanel
         }
         for (int i = 0; length > 0 && i < 3; i++) Label(18, 185 + 33 * i, 48, 28, Fleet.Classes[i], Blue, 15);
         int count = 0;
-        for (int i = 0; i < Network.Stations.Length; i++)
+        int pages = (Array.FindAll(ledger.Levels, l => l > 0).Length + 9) / 10;
+        startPage = Math.Min(startPage, Math.Max(0, pages - 1));
+        if (length == 0) Pager(500, 397, startPage, pages, p => { startPage = p; Draw(); });
+        for (int i = 0; !editing.Closed && length < Itinerary.MaxStops && i < Network.Stations.Length; i++)
         {
             int id = i;
-            if (ledger.Levels[i] == 0 || Array.IndexOf(editing.Path, i) >= 0) continue;
+            bool close = length >= 3 && editing.Path[0] == i;
+            if (ledger.Levels[i] == 0 || (!close && Array.IndexOf(editing.Path, i) >= 0)) continue;
             if (length > 0)
             {
                 bool adjacent = false;
@@ -50,19 +57,28 @@ public sealed partial class TransitPanel
                     if (ledger.Lines[j].Built && Network.Routes[j].Other(editing.Path[length - 1]) == id) adjacent = true;
                 if (!adjacent) continue;
             }
-            Button(14 + count % 5 * 122, 307 + count / 5 * 40, 115, 34, Network.Stations[id].Short, () =>
+            if (length == 0 && count / 10 != startPage) { count++; continue; }
+            Button(14 + count % 5 * 122, 307 + count % 10 / 5 * 40, 115, 34, (close ? "闭环 · " : "") + Network.Stations[id].Short, () =>
             {
                 Array.Resize(ref editing.Path, length + 1);
                 editing.Path[length] = id;
+                if (close)
+                {
+                    if (editing.Express == 0) editing.Express = 1 << (length / 2);
+                    if (editing.Limited == 0) editing.Limited = 1 << (length / 2);
+                }
+                pathPage = length / 10;
                 if (length > 1 && length % 2 == 0) editing.Express |= 1 << (length - 1);
                 Draw();
             });
             count++;
         }
-        if (count == 0) Label(18, 308, 602, 34, length == 0 ? "尚无航道，请先到星图建设。" : "此处暂无可继续连接的已建航道。", Dim, 15);
+        if (editing.Closed) Label(18, 308, 602, 34, "已闭环。急行、特急各需至少一处中停，未设置时默认停对侧站。", Teal, 15);
+        else if (count == 0) Label(18, 308, 602, 34, length == 0 ? "尚无航道，请先到星图建设。" : "此处暂无可继续连接的已建航道。", Dim, 15);
         if (length > 0) Button(14, 397, 138, 32, "撤回末站", () =>
         {
             Array.Resize(ref editing.Path, length - 1);
+            pathPage = Math.Max(0, length - 2) / 10;
             int keep = length < 4 ? 0 : (1 << (length - 2)) - 2;
             editing.Express &= keep;
             editing.Limited &= keep;

@@ -64,7 +64,7 @@ internal sealed class Sailing
         for (int i = 0; i < Edges.Length; i++)
             if (Route.Calls(i, Ship.Class))
                 for (int j = i + 1; j <= Edges.Length; j++)
-                    if (Route.Calls(j, Ship.Class)) rides.Add(new Ride(this, i, j, Route.Path[i], Route.Path[j]));
+                    if (Route.Path[i] != Route.Path[j] && Route.Calls(j, Ship.Class)) rides.Add(new Ride(this, i, j, Route.Path[i], Route.Path[j]));
     }
 }
 
@@ -130,7 +130,12 @@ internal sealed partial class Traffic
             if (route.Replace)
                 for (int k = 0; k < route.Path.Length - 1; k++) Lines[route.Edge(k)].Manual = true;
             for (int i = 0; i < route.Path.Length; i++)
-                if (route.Calls(i, ship.Class)) Stops[route.Path[i]].Active = true;
+                if (route.Calls(i, ship.Class))
+                {
+                    var stop = Stops[route.Path[i]];
+                    stop.Active = true;
+                    stop.Fast |= ship.Class > 0;
+                }
         }
 
         foreach (var item in active)

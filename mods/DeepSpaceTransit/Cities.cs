@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace DeepSpaceTransit;
 
-// Municipal stock excludes the four player-developable parcels. Only the
+// Municipal stock excludes the eight player-developable parcels. Only the
 // resident count includes tenants of those parcels, including migrated saves.
 internal sealed class City
 {
@@ -31,7 +31,7 @@ internal sealed class City
         area.Jobs += Jobs - station.Jobs;
         area.Prosperity += Prosperity - station.Prosperity;
         area.Visitors += Hotels * Strength / 2;
-        area.Housing = Math.Min(Cities.MaxResidents, station.Population * 11 / 10 + 500 + Homes * 6000 +
+        area.Housing = Math.Min(Cities.MaxResidents, Math.Max(station.Population, id < Network.LegacyPopulation.Length ? Network.LegacyPopulation[id] : 0) * 11 / 10 + 500 + Homes * 6000 +
             area.Supply[(int)Use.Housing] * 3200);
         // Original character remains until a new industry has a substantial presence.
         int best = 2;
@@ -116,7 +116,7 @@ internal sealed class CityChange
 internal readonly struct Outlook
 {
     internal readonly bool Active;
-    internal readonly int Completion, Access, Price, Score, JobsLimit, TransportLimit, Target;
+    internal readonly int Potential, Completion, Access, Price, Score, JobsLimit, TransportLimit, Target;
     // Congestion limits new opportunities, without evicting existing residents
     // or eliminating existing jobs solely because a service was oversubscribed.
     internal int GrowthPercent => Math.Clamp((Completion - 20) * 100 / 60, 0, 100);
@@ -129,9 +129,10 @@ internal readonly struct Outlook
         Access = Active ? Math.Min(35, stop.ReachableJobs / 8000 + stop.Access / 3) : 0;
         Price = Math.Clamp((price - 95) / 12, -6, 16);
         int appeal = area.Prosperity / 8 + Math.Min(12, area.Jobs * 12 / area.Population);
-        Score = Active ? Math.Clamp(Completion * 2 / 5 + Access + appeal - Price, 0, 100) : 0;
+        Potential = Active ? (station.Hub ? 22 : 0) + (stop.Fast ? 18 : 0) : 0;
+        Score = Active ? Math.Clamp(Completion * 2 / 5 + Access + appeal - Price + Potential / 2, 0, 100) : 0;
         JobsLimit = Math.Max(station.Population * 3 / 4, area.Jobs * 3 / 2 + (Active ? stop.ReachableJobs / 2 : 0));
-        TransportLimit = station.Population + (Active ? (stop.Entries + stop.Exits) * 56 : 0);
+        TransportLimit = station.Population + (Active ? (stop.Entries + stop.Exits) * (56 + Potential) : 0);
         Target = Math.Min(area.Housing, Math.Min(JobsLimit, TransportLimit));
     }
 }
@@ -158,7 +159,24 @@ internal sealed partial class Traffic
 
 internal sealed partial class Cities
 {
-    internal const int MaxResidents = 120000, MaxBuildings = 30, SystemLimit = 440000;
+    internal const int MaxResidents = 120000, MaxBuildings = 30, SystemLimit = 3200000;
+
+    // Already settled legacy towns can start below the new baseline.
+    internal static int PopulationFloor(int id, bool legacy = false)
+    {
+        int current = Network.Stations[id].Population;
+        if (id >= Network.LegacyPopulation.Length) return current * 3 / 4;
+        int old = Network.LegacyPopulation[id];
+        return (legacy ? old : Math.Min(old, current)) * 3 / 4;
+    }
+
+    internal static int JobsFloor(int id, bool legacy)
+    {
+        int current = Network.Stations[id].Jobs;
+        if (id >= Network.LegacyJobs.Length) return current * 3 / 4;
+        int old = Network.LegacyJobs[id];
+        return (legacy ? old : Math.Min(old, current)) * 3 / 4;
+    }
     internal static readonly string[] Titles = { "", "边境聚落", "小型空间站", "区域城镇", "星际都市", "核心都市", "超级都会" };
     internal static readonly int[] People = { 0, 0, 3000, 8000, 20000, 50000, 100000 };
     internal static readonly int[] Employment = { 0, 0, 1000, 3000, 8000, 20000, 40000 };
@@ -233,7 +251,7 @@ internal sealed partial class Cities
                 town.Strength = Math.Max(0, town.Strength - 8);
             }
 
-            int floor = station.Population * 3 / 4;
+            int floor = Math.Min(population, station.Population * 3 / 4);
             int goal = signal.Active ? signal.Target : floor;
             if (signal.Active && town.ServiceDays <= 3)
             {
@@ -242,12 +260,12 @@ internal sealed partial class Cities
             }
             else
             {
-                int potential = station.Jobs + town.Offices * 4800 + town.Shops * 1100 + town.Hotels * 800;
+                int potential = station.Jobs + signal.Potential * 250 + town.Offices * 4800 + town.Shops * 1100 + town.Hotels * 800;
                 int workers = town.Workforce(stop) - (area.Jobs - town.Jobs);
                 int jobs = signal.Active ? Math.Min(potential, Math.Max(station.Jobs, workers)) : station.Jobs * 3 / 4;
                 int commerce = signal.Active ? Math.Min(58, stop.Exits / 12 + town.Shops * 3) : -20;
-                int vitality = Math.Clamp(station.Prosperity + commerce - (signal.Active ? (100 - signal.Completion) / 5 : 0), 10, 160);
-                town.Jobs += Math.Clamp(Math.Min(120000, jobs) - town.Jobs, -100, 140 * signal.GrowthPercent / 100);
+                int vitality = Math.Clamp(station.Prosperity + signal.Potential / 2 + commerce - (signal.Active ? (100 - signal.Completion) / 5 : 0), 10, 160);
+                town.Jobs += Math.Clamp(Math.Min(120000, jobs) - town.Jobs, -100, (140 + signal.Potential * 3) * signal.GrowthPercent / 100);
                 town.Prosperity += Math.Sign(vitality - town.Prosperity);
             }
             if (signal.Active) town.Develop(area, stop, true);
@@ -259,7 +277,7 @@ internal sealed partial class Cities
             {
                 int opening = Math.Max(0, area.Supply[1] - plan.Areas[i].Supply[1]) * 180;
                 openings += opening * signal.GrowthPercent / 100;
-                int growth = (pace + score / 3 + opening) * (MaxResidents - population) / MaxResidents;
+                int growth = (pace + signal.Potential * 2 + score / 3 + opening) * (MaxResidents - population) / MaxResidents;
                 bids[i] = Math.Min(goal - population, Math.Max(1, growth * signal.GrowthPercent / 100));
             }
         }
@@ -324,7 +342,7 @@ internal sealed partial class Cities
             int i = order[k];
             if (moves[i] != 0) continue;
             var c = Towns[i];
-            int budget = Math.Min(c.Residents / 800, c.Residents - Network.Stations[i].Population * 3 / 4);
+            int budget = Math.Min(c.Residents / 800, Math.Max(0, c.Residents - Network.Stations[i].Population * 3 / 4));
             for (int j = count - 1; j > k && budget > 0; j--)
             {
                 int dest = order[j];

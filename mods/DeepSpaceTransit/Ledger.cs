@@ -18,7 +18,7 @@ internal sealed class Service
 
 internal sealed class Ledger
 {
-    internal const int CurrentVersion = 9;
+    internal const int CurrentVersion = 10;
     internal const string ModId = "zeroz_deep_space_transit";
     internal const string Key = "company";
     internal readonly Estate Land;
@@ -96,13 +96,14 @@ internal sealed class Ledger
             ledger.Levels[0] = ledger.Levels[1] = 1;
             return ledger;
         }
-        if (parts[0].Length != 1) throw Invalid();
-        int version = parts[0][0] - '0';
+        int version = Number(parts[0]);
+        if (parts[0].Length != (version == 10 ? 2 : 1)) throw Invalid();
+        int stations = version < 10 ? 10 : ledger.Levels.Length;
         if (version < 2 || version > CurrentVersion) throw Invalid();
         if (parts.Length < (version >= 4 ? 4 : 3) ||
             parts.Length > ledger.Lines.Length + (version >= 4 ? ledger.Land.Plots.Length + 4 : 2) +
                 (version >= 5 ? Reports.Limit + Math.Min(version, 8) - 4 : 0) ||
-            parts[1].Length != ledger.Levels.Length) throw Invalid();
+            parts[1].Length != stations) throw Invalid();
         int iPart = 2;
         while (iPart < parts.Length)
         {
@@ -115,17 +116,17 @@ internal sealed class Ledger
         if (version >= 4)
         {
             if (iPart + 1 >= parts.Length) throw Invalid();
-            ledger.Land.Read(parts[iPart], parts[iPart + 1], day);
+            ledger.Land.Read(parts[iPart], parts[iPart + 1], day, stations);
             for (iPart += 2; iPart < parts.Length; iPart++)
             {
                 if (!parts[iPart].StartsWith("P", StringComparison.Ordinal)) break;
-                ledger.Land.ReadPlot(parts[iPart].Split(','));
+                ledger.Land.ReadPlot(parts[iPart].Split(','), version);
             }
             if (version >= 6)
             {
-                if (iPart >= parts.Length || parts[iPart].Length != ledger.Levels.Length + 1 || parts[iPart][0] != 'F')
+                if (iPart >= parts.Length || parts[iPart].Length != stations + 1 || parts[iPart][0] != 'F')
                     throw Invalid();
-                for (int i = 0; i < ledger.Equipment.Length; i++)
+                for (int i = 0; i < stations; i++)
                     ledger.Equipment[i] = (Facility)FacilityCodes.IndexOf(parts[iPart][i + 1]);
                 iPart++;
             }
@@ -137,12 +138,12 @@ internal sealed class Ledger
             if (version >= 8)
             {
                 if (iPart >= parts.Length) throw Invalid();
-                ledger.Land.Region.Read(parts[iPart++], ledger.Land.LastDay);
+                ledger.Land.Region.Read(parts[iPart++], ledger.Land.LastDay, stations);
             }
             if (version >= 5) ledger.History.Read(parts, iPart, ledger, version);
             else if (iPart != parts.Length) throw Invalid();
         }
-        for (int i = 0; i < ledger.Levels.Length; i++)
+        for (int i = 0; i < stations; i++)
         {
             int level = parts[1][i] - '0';
             if (level < 0 || level > (version >= 6 ? 5 : 3) || (level == 0) != (ledger.At(i, false) == 0) ||

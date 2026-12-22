@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace DeepSpaceTransit;
 
-// Formats 1-9 do not store the paid rates. These parameters belong to the file
+// Formats 1-10 do not store the paid rates. These parameters belong to the file
 // format. New pricing requires a new format or explicit receipts in new reports.
 internal static class HistoricalRules
 {
@@ -12,6 +12,7 @@ internal static class HistoricalRules
         (18, 9), (26, 13), (29, 12), (32, 14), (19, 9),
         (17, 7), (22, 10), (26, 11), (30, 13), (14, 7)
     };
+    private static (int Rate, int Expenses) Tariff(int id) => id < Tariffs.Length ? Tariffs[id] : (18, 7);
     private static readonly int[] Fares = { 70, 85, 100, 120, 150 };
     internal static int FareCount => Fares.Length;
     private static int Premium(int rate, int factor) => (rate * factor + 50) / 100;
@@ -21,7 +22,7 @@ internal static class HistoricalRules
             grade switch { 2 => 180, 3 => 300, 4 => 450, _ => 100 });
 
     // Migrating a company retains previous daily reports and lifetime counters.
-    // Only the v9 envelope may include the expanded service capacities.
+    // Only v9 and later may include the expanded service capacities.
     internal static int Capacity(int version, int grade, int frequency = 2, bool fleet = true)
     {
         int legacy = Seats(fleet ? 2 : frequency, grade);
@@ -39,7 +40,7 @@ internal static class HistoricalRules
     internal static int MaxOperatingCost(int grade)
     {
         int total = 0;
-        foreach (var route in Tariffs) total += OperatingCost(route, 2, grade);
+        for (int i = 0; i < Network.Routes.Length; i++) total += OperatingCost(Tariff(i), 2, grade);
         return total;
     }
 
@@ -58,7 +59,7 @@ internal static class HistoricalRules
             Express = express;
             Limited = limited;
             Manual = manual;
-            var route = Tariffs[id];
+            var route = Tariff(id);
             Rate = HistoricalRules.Rate(route, fare);
             Cost = manual ? ManualCost(route, grade) : OperatingCost(route, frequency, grade);
             Revenue = ((riders - express - limited) * Rate + express * Premium(Rate, 120) +
@@ -68,7 +69,7 @@ internal static class HistoricalRules
 
     internal static void ReadLine(Service[] lines, int id, string[] fields, int day, int version)
     {
-        if ((uint)id >= lines.Length || lines[id].Built) throw Ledger.Invalid();
+        if ((version < 10 && id >= Tariffs.Length) || (uint)id >= lines.Length || lines[id].Built) throw Ledger.Invalid();
         Service line = lines[id];
         line.Opened = Ledger.Number(fields[1]);
         line.Running = fields[2] switch { "1" => true, "0" => false, _ => throw Ledger.Invalid() };
@@ -82,7 +83,7 @@ internal static class HistoricalRules
             line.Earnings = 10L * line.Count;
             return;
         }
-        var route = Tariffs[id];
+        var route = Tariff(id);
         if (!long.TryParse(fields[5], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out line.Earnings))
             throw Ledger.Invalid();
         if (version == 2)

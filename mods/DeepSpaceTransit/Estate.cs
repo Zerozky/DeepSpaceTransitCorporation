@@ -3,7 +3,7 @@ using System.Text;
 
 namespace DeepSpaceTransit;
 
-internal enum Use { Land, Housing, Office, Mall, Hotel }
+internal enum Use { Land, Housing, Office, Mall, Hotel, Shop }
 
 internal sealed class Project
 {
@@ -55,7 +55,8 @@ internal sealed class District
         {
             case Use.Housing: Population += 32 * occ; break;
             case Use.Office: Jobs += 42 * occ; break;
-            case Use.Mall: Jobs += 12 * occ; Prosperity += occ / 3; break;
+            case Use.Shop: Jobs += 6 * occ; Prosperity += occ / 7; break;
+            case Use.Mall: Jobs += 32 * occ; Prosperity += occ / 3; break;
             case Use.Hotel: Jobs += 8 * occ; Visitors += occ; break;
         }
     }
@@ -63,14 +64,15 @@ internal sealed class District
 
 internal sealed class Estate
 {
-    internal const int PerStation = 4;
+    internal const int PerStation = 8;
     internal static readonly Project[] Catalog =
     {
         new("空地", 0, 0, 0, 0),
         new("住宅", 48, 1, 7, 2),
         new("办公楼", 80, 2, 12, 3),
-        new("商场", 96, 2, 15, 4),
-        new("酒店", 120, 3, 19, 5)
+        new("商业综合体", 96, 2, 18, 4),
+        new("酒店", 120, 3, 19, 5),
+        new("社区商铺", 38, 1, 7, 1)
     };
     internal readonly Plot[] Plots = new Plot[Network.Stations.Length * PerStation];
     internal readonly int[] Index = new int[Network.Stations.Length];
@@ -175,6 +177,7 @@ internal sealed class Estate
                 {
                     Use.Housing => area.Jobs / 800 + (traffic.Dispatch ? stop.ReachableJobs / 700 : 0),
                     Use.Office => area.Population / 800 + (traffic.Dispatch ? stop.ReachableResidents / 700 : 0),
+                    Use.Shop => area.Population / 500 + riders / 6,
                     Use.Mall => area.Population / 1200 + riders / 5,
                     _ => area.Prosperity / 5 + (traffic.Dispatch ? stop.Exits / 3 : 0) + (i == 6 ? 18 : 0)
                 };
@@ -182,8 +185,15 @@ internal sealed class Estate
                     (plot.Use == Use.Housing || plot.Use == Use.Office)) draw += 15;
                 int competition = 14 * (supply[(int)plot.Use] - 1) +
                     Math.Min(20, 2 * Region.Towns[i].Supply(plot.Use));
-                // Saturated hubs still have a finite tenant pool to share.
-                int demand = Math.Min(100, 12 + draw + access + riders / 7);
+                bool hub = Network.Stations[i].Hub;
+                bool local = plot.Use == Use.Housing || plot.Use == Use.Shop;
+                bool suited = hub != local;
+                if (suited) competition /= 8;
+                // Location sets a ceiling even when the entire network is reachable.
+                int ceiling = suited ? 100 : local ? 69 : 42;
+                if (suited) draw += local ? 54 : 18;
+                if (traffic.Dispatch && stop.Fast) draw += 12;
+                int demand = Math.Min(ceiling, 12 + draw + access + riders / 7);
                 int target = Math.Max(5, demand - competition);
                 plot.Occupancy = plot.Occupancy == 0 ? target : Approach(plot.Occupancy, target, 12);
                 occupied += plot.Occupancy;
@@ -214,14 +224,14 @@ internal sealed class Estate
         }
     }
 
-    internal void Read(string totals, string prices, int day)
+    internal void Read(string totals, string prices, int day, int count)
     {
         var head = totals.Split(',');
         var indices = prices.Split(',');
-        if (head.Length != 3 || indices.Length != Index.Length) throw Ledger.Invalid();
+        if (head.Length != 3 || indices.Length != count) throw Ledger.Invalid();
         LastDay = Ledger.Number(head[0]);
         LastRent = Ledger.Number(head[1]);
-        int maxRent = Plots.Length * 14;
+        int maxRent = count * (count == 10 ? 4 : PerStation) * 14;
         if (LastDay > day || LastRent > maxRent ||
             !long.TryParse(head[2], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out TotalRent) ||
             TotalRent < LastRent || TotalRent > (long)LastDay * maxRent)
@@ -233,11 +243,16 @@ internal sealed class Estate
         }
     }
 
-    internal void ReadPlot(string[] fields)
+    internal void ReadPlot(string[] fields, int version)
     {
         if (fields.Length != 5) throw Ledger.Invalid();
         int id = Ledger.Number(fields[0].Substring(1));
         int use = Ledger.Number(fields[2]);
+        if (version < 10)
+        {
+            if (id >= 40 || use > 4) throw Ledger.Invalid();
+            id = id / 4 * PerStation + id % 4;
+        }
         if ((uint)id >= Plots.Length || use >= Catalog.Length || Plots[id].Owned || Plots[id].Complete)
             throw Ledger.Invalid();
         var p = Plots[id];

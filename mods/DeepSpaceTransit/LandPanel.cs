@@ -9,6 +9,8 @@ public sealed partial class TransitPanel
     private void SelectDistrict(int id)
     {
         station = id;
+        landPage = id / 8;
+        mapOffset = FocusMap(id);
         route = -1;
         parcel = 0;
         page = Page.Land;
@@ -20,14 +22,18 @@ public sealed partial class TransitPanel
         var land = ledger.Land;
         var area = traffic.Areas[station];
         int owned = 0;
+        Pager(506, 54, landPage, (Network.Stations.Length + 7) / 8, p => { landPage = p; Draw(); });
+        Button(506, 86, 124, 28, parcel < 4 ? "查看 E–H 区" : "查看 A–D 区",
+            () => { parcel = parcel < 4 ? 4 : 0; Draw(); }, Tile, Gold, 15);
         for (int i = 0; i < Network.Stations.Length; i++)
         {
             int id = i, local = 0;
             for (int j = 0; j < Estate.PerStation; j++)
                 if (land.Plots[i * Estate.PerStation + j].Owned) local++;
             owned += local;
+            if (i / 8 != landPage) continue;
             string label = Network.Stations[i].Short + (local > 0 ? $"  {local}" : "");
-            Button(12 + i % 5 * 124, 50 + i / 5 * 35, 118, 30, label, () => SelectDistrict(id),
+            Button(12 + i % 4 * 123, 50 + i % 8 / 4 * 35, 118, 30, label, () => SelectDistrict(id),
                    i == station ? Blue : Tile, i == station ? Ink : local > 0 ? Teal : White);
         }
         Label(14, 122, 610, 28, $"地价 {land.LandPrice(station)}   指数 {land.Index[station]}    人口 {area.Population:N0}    岗位 {area.Jobs:N0}    繁荣 {area.Prosperity}", White);
@@ -38,9 +44,10 @@ public sealed partial class TransitPanel
         Box(315, 265, 8, 8, Ink);
         for (int j = 0; j < Estate.PerStation; j++)
         {
+            if (j / 4 != parcel / 4) continue;
             int slot = j, id = station * Estate.PerStation + j;
             var plot = land.Plots[id];
-            int x = 18 + (j % 2) * 312, y = 162 + (j / 2) * 118;
+            int x = 18 + (j % 2) * 312, y = 162 + (j % 4 / 2) * 118;
             int tint = plot.Remaining > 0 ? Gold : plot.Owned ? Teal : Dim;
             Box(x, y, 290, 96, j == parcel ? Blue : Grid);
             Button(x + 2, y + 2, 286, 92, "", () => { parcel = slot; Draw(); }, j == parcel ? Tile : Panel);
@@ -54,7 +61,7 @@ public sealed partial class TransitPanel
             Label(x + 100, y + 61, 180, 24, info, Dim, 14);
         }
         Label(14, 386, 610, 26, $"全公司   持有 {owned} 块    上次净租 +{land.LastRent}    累计净租 +{land.TotalRent:N0}", Teal);
-        Label(14, 414, 610, 24, "地价含城市发展溢价。民间同类项目会分流租户，可在星系发展页查看。", Dim, 15);
+        Label(14, 414, 610, 24, Network.Stations[station].Hub ? "枢纽商圈  /  办公楼、商业综合体、酒店需求旺，同类竞争弱。" : "郊区社区  /  住宅、社区商铺需求旺，同类竞争弱。", Dim, 15);
 
         int selected = station * Estate.PerStation + parcel;
         var p = land.Plots[selected];
@@ -91,7 +98,7 @@ public sealed partial class TransitPanel
                 var use = (Use)i;
                 var project = Estate.Catalog[i];
                 string name = $"{project.Name}    {project.Cost} 点    {project.Nights} 晚";
-                Button(654, 142 + 40 * (i - 1), 280, 34, name,
+                Button(654, 136 + 35 * (i - 1), 280, 31, name,
                     () => Draw(order: name + "\n满租  " + Effect(use, 100) + $"\n日租 {project.Rent}    维护 {project.Upkeep}",
                                accept: () => Ledger.Develop(selected, use)));
             }
@@ -100,7 +107,7 @@ public sealed partial class TransitPanel
         {
             Label(654, 146, 280, 28, "购地后可建设    工期 1 至 3 晚", Blue);
             Label(654, 184, 280, 26, "住宅吸引迁入，办公楼增加岗位。", Dim, 15);
-            Label(654, 212, 280, 26, "商场吸引购物，酒店吸引游客。", Dim, 15);
+            Label(654, 212, 280, 26, "商铺服务社区，综合体提供大量岗位。", Dim, 15);
         }
         if (!p.Owned)
             Button(654, 316, 280, 36, $"购入  /  {price} 信用点",
@@ -117,7 +124,8 @@ public sealed partial class TransitPanel
     {
         Use.Housing => $"住房容量 +3,200   出租 {occ}%",
         Use.Office => $"岗位 +{42 * occ:N0}",
-        Use.Mall => $"岗位 +{12 * occ:N0}    繁荣 +{occ / 3}",
+        Use.Shop => $"岗位 +{6 * occ:N0}    繁荣 +{occ / 7}",
+        Use.Mall => $"岗位 +{32 * occ:N0}    繁荣 +{occ / 3}",
         _ => $"岗位 +{8 * occ:N0}    旅游吸引力 +{occ}"
     };
 
@@ -153,6 +161,7 @@ public sealed partial class TransitPanel
             }
             if (plot.Use == Use.Housing) { Tower(4, 26, 3); Tower(34, 28, 2); }
             if (plot.Use == Use.Office) { Tower(7, 30, 4); Tower(39, 22, 2); Box(x + 15, y, 4, 8, Blue); }
+            if (plot.Use == Use.Shop) Tower(7, 52, 1);
             if (plot.Use == Use.Mall) { Tower(3, 62, 2); Box(x + 9, y + 19, 50, 8, Gold); }
             if (plot.Use == Use.Hotel) { Tower(15, 38, 4); Box(x + 6, y + 44, 56, 6, Gold); }
         }

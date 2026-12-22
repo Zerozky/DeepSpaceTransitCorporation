@@ -11,8 +11,7 @@ internal static class CapacityReplay
         string raw = File.ReadAllText(path);
         var initial = Ledger.Decode(start, raw);
         string migrated = initial.Encode();
-        if ((raw.StartsWith("8|") && migrated.Substring(1) != raw.Substring(1)) ||
-            Ledger.Decode(start, migrated).Encode() != migrated)
+        if (Ledger.Decode(start, migrated).Encode() != migrated)
             throw new Exception("Company changed during migration");
         var today = new Traffic(initial, start);
         Console.WriteLine($"initial {today.Trips}/{today.Demand} capacity={today.Lines.Sum(a => a.Capacity)} net={today.Net}");

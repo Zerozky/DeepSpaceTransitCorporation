@@ -45,7 +45,7 @@ internal static partial class Program
         }
         var slow = Growth(2);
         var fast = Growth(1);
-        Check(Growth(5) == (0, 0) && slow.people > 0 && slow.people < fast.people && slow.jobs == 70 && fast.jobs == 140,
+        Check(Growth(5) == (0, 0) && slow.people > 0 && slow.people < fast.people && slow.jobs == 103 && fast.jobs == 206,
             "poor service slows new residents and jobs, recovery restores growth");
 
         var market = new Cities();
@@ -56,6 +56,7 @@ internal static partial class Program
             market.Towns[i].ServiceDays = 7;
         }
         int[] vacancies = { 40, 40, 1, 0, 0, 0, 0, 0, 0, 0 };
+        Array.Resize(ref vacancies, joined.Length);
         var moved = new int[vacancies.Length];
         int left = market.MatchMoves(vacancies, moved, joined);
         Check(moved.Sum() == 0 && moved[2] == 1 && moved[0] <= 0 && moved[1] <= 0 && left == 40,
@@ -63,6 +64,7 @@ internal static partial class Program
 
         int[] pressure = { -10, 0, 40, 0, 0, 0, 0, 0, 0, 0 };
         moved = new int[pressure.Length];
+        Array.Resize(ref pressure, joined.Length);
         Check(market.MatchMoves(pressure, moved, islands) == 40 && moved.All(x => x == 0),
             "neither forced nor voluntary migrants can cross an unbuilt connection");
         market.MatchMoves(pressure, moved, joined);
@@ -156,6 +158,10 @@ internal static partial class Program
         }
 
         // Continue the fully developed day-83 company from the baseline tests.
+        // Start with an uneven market so voluntary moves have a real destination.
+        var uneven = Read();
+        uneven.Land.Region.Towns[0].Strength = 35;
+        Put(uneven.Encode());
         Simulate(1000, "1000 nights, 15 routes and 40 holdings");
         var developed = Read();
         var unchanged = State();

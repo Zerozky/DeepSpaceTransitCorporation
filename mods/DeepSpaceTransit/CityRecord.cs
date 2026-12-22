@@ -24,14 +24,14 @@ internal sealed partial class Cities
         }
     }
 
-    internal void Read(string record, int lastDay)
+    internal void Read(string record, int lastDay, int count)
     {
         if (record == "C0") return;
         var rows = record.Split(';');
-        int days = rows.Length - 1 - Towns.Length;
+        int days = rows.Length - 1 - count;
         if (days < 1 || days > 7 || rows[0] != $"C{days}") throw Ledger.Invalid();
         int residents = 0;
-        for (int i = 0; i < Towns.Length; i++)
+        for (int i = 0; i < count; i++)
         {
             var f = rows[i + 1].Split(',');
             if (f.Length != 12) throw Ledger.Invalid();
@@ -41,9 +41,9 @@ internal sealed partial class Cities
                 int value = Ledger.Number(f[k]);
                 return value < min || value > max ? throw Ledger.Invalid() : value;
             }
-            c.Residents = Field(0, Network.Stations[i].Population * 3 / 4, MaxResidents);
+            c.Residents = Field(0, PopulationFloor(i, count == 10), MaxResidents);
             residents += c.Residents;
-            c.Jobs = Field(1, Network.Stations[i].Jobs * 3 / 4, 120000);
+            c.Jobs = Field(1, JobsFloor(i, count == 10), 120000);
             c.Prosperity = Field(2, 10, 160);
             c.Strength = Field(3, 0, 100);
             c.ServiceDays = Field(4, 0, Math.Min(lastDay, 1000000));
@@ -57,12 +57,14 @@ internal sealed partial class Cities
             c.Remaining = Field(11, duration == 0 ? 0 : 1, duration);
             if (c.Buildings + (duration > 0 ? 1 : 0) > Math.Min(MaxBuildings, c.ServiceDays / 7)) throw Ledger.Invalid();
         }
-        if (residents > SystemLimit) throw Ledger.Invalid();
+        for (int i = count; i < Towns.Length; i++)
+            Towns[i].Residents = Network.Stations[i].Population;
+        if (residents > (count == 10 ? 440000 : SystemLimit)) throw Ledger.Invalid();
         int previous = Math.Max(0, lastDay - 7);
-        for (int r = 1 + Towns.Length; r < rows.Length; r++)
+        for (int r = 1 + count; r < rows.Length; r++)
         {
             var f = rows[r].Split(',');
-            if (f.Length != 1 + Towns.Length * 4) throw Ledger.Invalid();
+            if (f.Length != 1 + count * 4) throw Ledger.Invalid();
             int date = Ledger.Number(f[0]);
             if (date <= previous || date > lastDay) throw Ledger.Invalid();
             previous = date;
@@ -74,13 +76,13 @@ internal sealed partial class Cities
                 return n;
             }
             int balance = 0;
-            for (int i = 0; i < Towns.Length; i++)
+            for (int i = 0; i < count; i++)
             {
                 int k = 1 + i * 4;
-                d.Population[i] = Signed(k, 1400);
-                d.Internal[i] = Signed(k + 1, 1400);
-                d.Jobs[i] = Signed(k + 2, 18000);
-                d.Prosperity[i] = Signed(k + 3, 150);
+                d.Population[i] = Signed(k, count == 10 ? 1400 : 2400);
+                d.Internal[i] = Signed(k + 1, count == 10 ? 1400 : 2400);
+                d.Jobs[i] = Signed(k + 2, count == 10 ? 18000 : 36000);
+                d.Prosperity[i] = Signed(k + 3, count == 10 ? 150 : 300);
                 if (d.Internal[i] < Math.Min(0, d.Population[i]) || d.Internal[i] > Math.Max(0, d.Population[i]))
                     throw Ledger.Invalid();
                 balance += d.Internal[i];
