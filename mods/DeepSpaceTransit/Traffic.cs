@@ -17,7 +17,10 @@ internal sealed class LineFlow
 internal sealed class StationFlow
 {
     internal Facility Facilities;
-    internal bool Active, Fast;
+    internal bool Active, Fast, Local;
+    internal bool Connection => Fast && Local;
+    internal int TransferCost => (Facilities & Facility.Transfer) != 0
+        ? (Connection ? 0 : 3) : (Connection ? 2 : 9);
     internal int Requests, Commuters, Shoppers, Tourists;
     internal int Access, ReachableJobs, ReachableResidents;
     internal int Capacity, Entries, Exits, Transfers, Blocked;
@@ -32,7 +35,7 @@ internal sealed partial class Traffic
     internal readonly StationFlow[] Stops = new StationFlow[Network.Stations.Length];
     internal readonly int[] Requested = new int[3], Served = new int[3];
     internal readonly bool Weekend;
-    internal int Demand, Trips, Transfers, Diverted, Revenue, Expenses;
+    internal int Demand, Trips, Transfers, LocalToFast, Diverted, Revenue, Expenses;
     internal int Missed => Demand - Trips;
     internal int Retail, Maintenance;
     internal int Net => Revenue + Retail - Expenses - Maintenance - FleetCost;
@@ -42,7 +45,7 @@ internal sealed partial class Traffic
     internal int ChargedFleetCost => Dispatch ? FleetCost : 0;
     internal int Payout => Rent + (Dispatch ? Net : 0);
 
-    private const int TransferPenalty = 9, DetourLimit = 16, Infinity = 100000;
+    private const int DetourLimit = 16, Infinity = 100000;
     private readonly int n = Network.Stations.Length;
     private readonly int[][,] cost = new int[3][,], first = new int[3][,];
     private readonly bool variableFares;
@@ -206,7 +209,7 @@ internal sealed partial class Traffic
         for (int k = 0; k < n; k++)
         {
             int size = 0;
-            int penalty = (Stops[k].Facilities & Facility.Transfer) != 0 ? 3 : TransferPenalty;
+            int penalty = Stops[k].TransferCost;
             for (int a = 0; a < n; a++)
             {
                 if (a == k || cost[k, a] == Infinity) continue;
@@ -303,12 +306,16 @@ internal sealed partial class Traffic
         Stops[a].Entries++;
         dirty |= Full(a);
         bool diverted = false;
+        bool fromLocal = false;
         while (a != b)
         {
             int id = first[group.Purpose][a, b];
             diverted |= id != preferred[a, b];
             var ride = rides[id];
             var run = ride.Run;
+            bool local = run.Ship == null || run.Ship.Class == 0;
+            if (fromLocal && !local) LocalToFast++;
+            fromLocal = local;
             run.Boardings++;
             Through += ride.End - ride.Start - 1;
             for (int i = ride.Start; i < ride.End; i++)

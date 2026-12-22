@@ -9,7 +9,7 @@ internal sealed class Sailing
 {
     internal readonly Vessel Ship;
     internal readonly Itinerary Route;
-    internal readonly int[] Edges, Quota, Used, Fares, Minutes;
+    internal readonly int[] Edges, Quota, Used, Fares, BaseRates, Minutes;
     internal readonly int Departures, Maintenance;
     internal int Wait;
     internal int Boardings, Receipts;
@@ -24,6 +24,7 @@ internal sealed class Sailing
         Quota = new int[n];
         Used = new int[n];
         Fares = new int[n];
+        BaseRates = new int[n];
         Minutes = new int[n];
         if (ship == null)
         {
@@ -31,7 +32,7 @@ internal sealed class Sailing
             Edges[0] = local;
             Quota[0] = leg.Capacity;
             Minutes[0] = leg.Minutes;
-            Fares[0] = leg.Rate;
+            BaseRates[0] = Fares[0] = leg.Rate;
             return;
         }
         int duration = 0;
@@ -45,6 +46,7 @@ internal sealed class Sailing
             int speed = Math.Min(ship.Spec.Speed, cap);
             int flight = Infrastructure.Minutes(Network.Routes[id], leg.Grade);
             Minutes[i] = (flight * 100 + speed / 2) / speed;
+            BaseRates[i] = leg.Rate;
             Fares[i] = Traffic.ServiceRate(leg.Rate, ship.Class);
             duration += Minutes[i] + (i > 0 && route.Calls(i, ship.Class) ? 2 : 0);
         }
@@ -83,14 +85,27 @@ internal sealed class Ride
         End = end;
         A = a;
         B = b;
+        // Keep player-set prices fully effective. Value the service premium
+        // once per journey, separately from the base fare on each leg.
+        bool express = false;
+        for (int i = start + 1; i < end; i++)
+            if (!run.Route.Calls(i, run.Ship.Class)) { express = true; break; }
+        int premium = 0;
+        for (int i = start; i < end; i++)
+        {
+            bool pass = i > start && !run.Route.Calls(i, run.Ship.Class);
+            int minutes = run.Minutes[i] + (i > start && !pass ? 2 : 0);
+            int rate = express ? run.BaseRates[i] : run.Fares[i];
+            premium += run.Fares[i] - rate;
+            for (int p = 0; p < 3; p++)
+                Cost[p] += minutes + Traffic.PricePenalty(Network.Routes[run.Edges[i]], rate, p);
+        }
+        // Riders planning a non-stop stretch time their arrival to the timetable.
+        int wait = express ? Math.Min(run.Wait, 5) : run.Wait;
         for (int p = 0; p < 3; p++)
         {
-            Cost[p] = run.Wait;
-            for (int i = start; i < end; i++)
-            {
-                int dwell = i > start && run.Route.Calls(i, run.Ship.Class) ? 2 : 0;
-                Cost[p] += run.Minutes[i] + dwell + Traffic.PricePenalty(Network.Routes[run.Edges[i]], run.Fares[i], p);
-            }
+            int weight = p switch { 0 => 8, 1 => 35, _ => 3 };
+            Cost[p] += wait + (premium * weight + 50) / 100;
         }
     }
 
@@ -135,6 +150,7 @@ internal sealed partial class Traffic
                     var stop = Stops[route.Path[i]];
                     stop.Active = true;
                     stop.Fast |= ship.Class > 0;
+                    stop.Local |= ship.Class == 0;
                 }
         }
 
@@ -163,6 +179,7 @@ internal sealed partial class Traffic
             else
             {
                 Stops[edge.A].Active = Stops[edge.B].Active = true;
+                Stops[edge.A].Local = Stops[edge.B].Local = true;
                 new Sailing(null, null, Lines, id).AddRides(rides);
             }
             Expenses += flow.Cost;

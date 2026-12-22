@@ -1,8 +1,22 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 namespace DeepSpaceTransit;
+
+// ScrollRect still handles drag, inertia and clipping. Only the wheel changes scale.
+public sealed class RailwayScroll : ScrollRect
+{
+    internal System.Action<Vector2, float> Zoom;
+
+    public override void OnScroll(PointerEventData e)
+    {
+        if (e.scrollDelta.y != 0 && RectTransformUtility.ScreenPointToLocalPointInRectangle(
+            viewport, e.position, e.enterEventCamera, out var cursor))
+            Zoom?.Invoke(cursor, e.scrollDelta.y);
+    }
+}
 
 public sealed partial class TransitPanel
 {
@@ -16,6 +30,9 @@ public sealed partial class TransitPanel
 
     private void ClearMotion()
     {
+        mapScroll = null;
+        stationButtons.Clear();
+        routeFrames.Clear();
         ships.Clear();
         fleetIcons.Clear();
         towers.Clear();
@@ -142,34 +159,79 @@ public sealed partial class TransitPanel
         return stop ? blocked > 0 ? Coral : active ? Teal : Planned : ColorOf(id);
     }
 
+    private const float MapWidth = 3820, MapHeight = 2800, ViewWidth = 620, ViewHeight = 308;
+    private const float Overview = ViewHeight / MapHeight;
+    private readonly List<(Image background, TMPro.TMP_Text text)> stationButtons = new();
+    private readonly List<Image> routeFrames = new();
+    private System.Action<int> refreshSelection;
+    private RailwayScroll mapScroll;
+    private float mapZoom = 1;
     private Vector2 mapOffset;
-    private static Vector2 FocusMap(int id)
+
+    private Vector2 FocusMap(int id)
     {
         var s = Network.Stations[id];
-        return new Vector2(310 - s.X, MapTop + s.Y - 154);
+        return new Vector2(MapWidth / 2 - s.X, MapTop + s.Y - MapHeight / 2) * mapZoom;
+    }
+
+    internal static float MapPosition(float offset, float cursor, float ratio, float scaledSize, float viewport)
+    {
+        float limit = Mathf.Max(0, (scaledSize - viewport) / 2);
+        return Mathf.Clamp(cursor + (offset - cursor) * ratio, -limit, limit);
+    }
+
+    private void PositionMap(float zoom, Vector2 offset, Vector2 cursor = default)
+    {
+        mapScroll.StopMovement();
+        float ratio = zoom / mapZoom;
+        mapZoom = zoom;
+        mapOffset = new Vector2(
+            MapPosition(offset.x, cursor.x, ratio, MapWidth * zoom, ViewWidth),
+            MapPosition(offset.y, cursor.y, ratio, MapHeight * zoom, ViewHeight));
+        mapScroll.content.localScale = new Vector3(zoom, zoom, 1);
+        mapScroll.content.anchoredPosition = mapOffset;
+    }
+
+    private void FocusStation(int id)
+    {
+        PositionMap(mapZoom < 0.65f ? 1 : mapZoom, FocusMap(id));
+    }
+
+    private void HighlightSelection()
+    {
+        for (int i = 0; i < stationButtons.Count; i++)
+        {
+            bool selected = route < 0 ? station == i : Network.Routes[route].Other(i) >= 0;
+            var button = stationButtons[i];
+            button.background.color = Tint(selected ? Blue : Panel);
+            button.text.color = Tint(selected ? Ink : White);
+        }
+        for (int i = 0; i < routeFrames.Count; i++) routeFrames[i].enabled = route == i;
     }
 
     private void DrawMap(System.Action redraw)
     {
         Box(10, MapTop, 620, 390, 0x0B202F);
         var parent = board;
-        var viewport = Box(10, 82, 620, 308, 0x0B202F);
+        var viewport = Box(10, 82, ViewWidth, ViewHeight, 0x0B202F);
         viewport.raycastTarget = true;
         viewport.gameObject.AddComponent<RectMask2D>();
-        var scroll = viewport.gameObject.AddComponent<ScrollRect>();
+        var scroll = mapScroll = viewport.gameObject.AddComponent<RailwayScroll>();
         scroll.viewport = viewport.rectTransform;
         scroll.movementType = ScrollRect.MovementType.Clamped;
-        scroll.scrollSensitivity = 45;
         board = viewport.rectTransform;
-        var content = Place("Railway", 0, 0, 3820, 2800);
-        content.pivot = new Vector2(0, 1);
-        content.anchoredPosition = mapOffset;
+        var content = Place("Railway", 0, 0, MapWidth, MapHeight);
+        content.anchorMin = content.anchorMax = new Vector2(0.5f, 0.5f);
         scroll.content = content;
-        scroll.onValueChanged.AddListener(_ => mapOffset = content.anchoredPosition);
+        PositionMap(mapZoom, mapOffset);
+        scroll.Zoom = (cursor, delta) => PositionMap(
+            Mathf.Clamp(mapZoom * Mathf.Pow(1.25f, Mathf.Clamp(delta, -3, 3)), Overview, 1.6f),
+            content.anchoredPosition, cursor);
+        scroll.onValueChanged.AddListener(_ => { if (scroll == mapScroll) mapOffset = content.anchoredPosition; });
         board = content;
         try { DrawRailway(); }
         finally { board = parent; }
-        Button(526, 52, 96, 26, "回到中央", () => { mapOffset = FocusMap(2); redraw(); }, Tile, Blue, 14);
+        Button(526, 52, 96, 26, "回到中央", () => PositionMap(1, FocusMap(2)), Tile, Blue, 14);
         DrawLegend(redraw);
     }
 
@@ -201,7 +263,7 @@ public sealed partial class TransitPanel
             if (!line.Built)
             {
                 tint = Planned;
-                Rail(0, route == i ? 4 : 2, route == i ? Blue : i is 0 or 4 or 5 or 6 or 8 or 10 or 11 or 13 ? Teal : Planned);
+                Rail(0, 2, i is 0 or 4 or 5 or 6 or 8 or 10 or 11 or 13 ? Teal : Planned);
             }
             else if (layer == Layer.Services)
             {
@@ -218,7 +280,7 @@ public sealed partial class TransitPanel
                         Rail((j - (colors.Count - 1) / 2f) * (width + 1), width, colors[j]);
                 }
             }
-            else if (line.Grade == 1) Rail(0, route == i ? 8 : 5, tint);
+            else if (line.Grade == 1) Rail(0, 5, tint);
             else if (line.Grade == 4) { Rail(0, 11, tint); Rail(0, 3, White); }
             else
             {
@@ -231,7 +293,7 @@ public sealed partial class TransitPanel
             int id = i;
             string label = !line.Built ? $"+{id + 1}" : layer == Layer.Riders ? traffic.Lines[i].Riders.ToString() :
                 layer == Layer.Congestion ? traffic.Lines[i].Blocked.ToString() : $"{id + 1:00}";
-            if (route == id) Box(x - 19, y - 14, 38, 28, Blue);
+            routeFrames.Add(Box(x - 20, y - 15, 40, 30, Blue));
             Button(x - 17, y - 12, 34, 24, label, () => SelectRoute(id),
                    tint, tint == Planned || tint == Grid ? White : Ink, label.Length > 3 ? 12 : 14);
         }
@@ -241,7 +303,6 @@ public sealed partial class TransitPanel
         {
             int id = i;
             var s = Network.Stations[i];
-            bool selected = route < 0 ? station == i : Network.Routes[route].Other(i) >= 0;
             int color = LayerColor(i, true);
             if (layer == Layer.Network && s.Zone == "副中心" && ledger.Levels[i] == 0) color = Gold;
             Box(s.X - 47, MapTop + s.Y - 18, 94, 36, color);
@@ -253,11 +314,12 @@ public sealed partial class TransitPanel
                 Layer.Congestion => " " + traffic.Stops[i].Blocked,
                 _ => traffic.Dispatch && traffic.Stops[i].Fast ? " 快" : ""
             };
-            Button(s.X - 45, MapTop + s.Y - 16, 90, 32, (s.Zone == "副中心" ? "◆" : "") + s.Short + metric, () => SelectStation(id),
-                   selected ? Blue : Panel, selected ? Ink : White, layer == Layer.Network ? 16 : metric.Length > 4 ? 12 : 14);
+            stationButtons.Add(Button(s.X - 45, MapTop + s.Y - 16, 90, 32, (s.Zone == "副中心" ? "◆" : "") + s.Short + metric, () => SelectStation(id),
+                   Panel, White, layer == Layer.Network ? 16 : metric.Length > 4 ? 12 : 14));
             for (int k = 0; k < ledger.Levels[i]; k++)
                 Box(s.X - 39 + k * 10, MapTop + s.Y + 14, 7, 4, Teal);
         }
+        HighlightSelection();
         AnimateMap();
     }
 
@@ -274,9 +336,9 @@ public sealed partial class TransitPanel
         };
         if (layer == Layer.Network)
         {
-            Label(18, 52, 96, 26, "拖动或跳转", Dim, 14);
+            Button(18, 52, 92, 26, "全图 · 滚轮缩放", () => PositionMap(Overview, Vector2.zero), Tile, Blue, 12);
             void Jump(int x, string name, int id) =>
-                Button(x, 52, 76, 26, name, () => { mapOffset = FocusMap(id); redraw(); }, Tile, Teal, 14);
+                Button(x, 52, 76, 26, name, () => FocusStation(id), Tile, Teal, 14);
             Jump(116, "西北", 14);
             Jump(198, "正北", 24);
             Jump(280, "东部", 35);

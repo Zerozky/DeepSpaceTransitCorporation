@@ -61,6 +61,7 @@ public sealed partial class TransitPanel : MonoBehaviour
         fleetPage = FleetPage.Routes;
         draft = null;
         station = parcel = reportOffset = cityPage = assetPage = landPage = pathPage = startPage = 0;
+        mapZoom = 1;
         mapOffset = FocusMap(2);
         citySort = CitySort.People;
         cityDetail = CityDetail.Analysis;
@@ -78,6 +79,7 @@ public sealed partial class TransitPanel : MonoBehaviour
 
     private void ResetWindow()
     {
+        refreshSelection = null;
         ClearMotion();
         draft = null;
         view = null;
@@ -160,7 +162,7 @@ public sealed partial class TransitPanel : MonoBehaviour
         return label;
     }
 
-    private void Button(int x, int y, int w, int h, string title, Action click, int bg = Tile, int fg = White, int size = 16)
+    private (Image background, TMP_Text text) Button(int x, int y, int w, int h, string title, Action click, int bg = Tile, int fg = White, int size = 16)
     {
         var image = Box(x, y, w, h, bg);
         image.raycastTarget = true;
@@ -171,14 +173,15 @@ public sealed partial class TransitPanel : MonoBehaviour
         colors.pressedColor = Color.gray;
         button.colors = colors;
         button.onClick.AddListener(() => click());
-        Label(x, y, w, h, title, fg, size, TextAlignmentOptions.Midline);
+        return (image, Label(x, y, w, h, title, fg, size, TextAlignmentOptions.Midline));
     }
 
     private void SelectStation(int id)
     {
         station = id;
-        mapOffset = FocusMap(id);
         route = -1;
+        if (refreshSelection != null) { refreshSelection(id); return; }
+        mapOffset = FocusMap(id);
         page = Page.Map;
         Draw();
     }
@@ -186,6 +189,7 @@ public sealed partial class TransitPanel : MonoBehaviour
     private void SelectRoute(int id)
     {
         route = id;
+        if (refreshSelection != null) { refreshSelection(Network.Routes[id].A); return; }
         mapOffset = FocusMap(Network.Routes[id].A);
         Draw();
     }
@@ -199,6 +203,7 @@ public sealed partial class TransitPanel : MonoBehaviour
 
     private void Draw(int? choice = null, string notice = "", string order = "", Action accept = null, Investment proposal = null)
     {
+        refreshSelection = null;
         ClearMotion();
         refreshBudget = null;
         if (board != null)
@@ -274,8 +279,22 @@ public sealed partial class TransitPanel : MonoBehaviour
             Action redraw = null;
             redraw = CaptureRegion(() => DrawMap(() => { ClearMotion(); redraw(); }));
         }
-        if (route < 0) DrawStation();
-        else DrawRoute();
+        void Details()
+        {
+            if (route < 0) DrawStation();
+            else DrawRoute();
+        }
+        if (page == Page.Map)
+        {
+            var refresh = CaptureRegion(Details);
+            refreshSelection = id =>
+            {
+                FocusStation(id);
+                HighlightSelection();
+                refresh();
+            };
+        }
+        else Details();
         Box(10, 448, 940, 1, Tile);
         Label(16, 450, 928, 30, notice.Length > 0 ? notice :
             !traffic.Dispatch && traffic.Expenses > 0 ? $"运输亏损超出租金，今日停班。地产净租 +{traffic.Rent}。请尝试减班或暂停亏损航线。" :
@@ -343,7 +362,7 @@ public sealed partial class TransitPanel : MonoBehaviour
         }
         if (rank == 0)
             Label(18, 286, 590, 42, traffic.Demand == 0 ? "开通航线后，这里会显示沿线需求。" : "当前班次能满足全部可达需求。", Dim);
-        Label(16, 416, 610, 24, "仅统计已连通站点。每次出行计一人，换乘分段购票。", Dim, 14);
+        Label(16, 416, 610, 24, $"普通转快车 {traffic.LocalToFast} 次    /    仅统计已连通站点，换乘分段购票。", Dim, 14);
     }
 
     private int assetPage, cityPage, landPage;
@@ -396,7 +415,8 @@ public sealed partial class TransitPanel : MonoBehaviour
         Label(654, 60, 145, 32, s.Name, White, 18);
         Button(794, 60, 52, 30, "城市", () => { page = Page.Cities; Draw(); }, Tile, Blue, 15);
         Button(851, 60, 83, 30, "地产", () => SelectDistrict(id), Tile, Teal);
-        Label(654, 94, 280, 26, $"{s.Zone} · {s.Industry}   繁荣 {area.Prosperity}   地价 {ledger.Land.LandPrice(id)}", Gold, 14);
+        string zone = traffic.Dispatch && traffic.Stops[id].Connection ? s.Zone + "·缓急接续" : s.Zone + " · " + s.Industry;
+        Label(654, 94, 280, 26, $"{zone}   繁荣 {area.Prosperity}   地价 {ledger.Land.LandPrice(id)}", Gold, 14);
         Label(654, 122, 280, 26, $"人口 {area.Population:N0}     岗位 {area.Jobs:N0}", Dim);
         Box(654, 158, 280, 1, Planned);
         Label(654, 166, 280, 26, level == 0 ? "首条航线含简易站 · 125 人/日" :

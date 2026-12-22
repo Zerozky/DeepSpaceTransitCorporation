@@ -6,6 +6,27 @@ internal static partial class Program
 {
     private static void CheckRadial()
     {
+        float zoomed = TransitPanel.MapPosition(-400, 120, 1.25f, 4775, 620);
+        Check(zoomed == -530 && TransitPanel.MapPosition(zoomed, 120, .8f, 3820, 620) == -400 &&
+            TransitPanel.MapPosition(-400, 120, .11f, 420, 620) == 0 &&
+            TransitPanel.MapPosition(1599, -200, 1, 3800, 620) == 1590,
+            "wheel zoom anchors the cursor, reverses, centers the overview and clamps edges");
+        var corridor = Ledger.Decode(1, null);
+        Array.Fill(corridor.Levels, 4);
+        for (int i = 15; i <= 21; i++) corridor.OpenLine(i, 1);
+        var fastLine = new Itinerary { Id = 1, Name = "接续", Path = new[] { 10, 11, 12, 13, 14, 15, 16 }, Express = 8 };
+        corridor.Fleet.Routes.Add(fastLine);
+        corridor.Fleet.Ships.Add(new Vessel { Id = 1, Model = 3, Line = 1, Class = 1 });
+        var mixed = new Traffic(corridor, 1);
+        Check(mixed.Stops[13].Connection && !mixed.Stops[12].Connection &&
+            mixed.Stops[13].TransferCost == 2 && mixed.LocalToFast > 0 && mixed.LocalToFast <= mixed.Transfers,
+            "local feeders board express at served stops and count against transfers");
+        corridor.Equipment[13] = Facility.Transfer;
+        Check(new Traffic(corridor, 1).Stops[13].TransferCost == 0, "transfer facility stacks with timed connection");
+        fastLine.Paused = true;
+        var paused = new Traffic(corridor, 1);
+        Check(!paused.Stops[13].Connection && paused.Stops[13].TransferCost == 3 && paused.LocalToFast == 0,
+            "pausing express removes the connection but keeps transfer facilities");
         var all = Ledger.Decode(1, null);
         Array.Fill(all.Levels, 5);
         for (int i = 0; i < all.Lines.Length; i++)
