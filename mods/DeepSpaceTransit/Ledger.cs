@@ -18,6 +18,7 @@ internal sealed class Service
 
 internal sealed class Ledger
 {
+    internal const int CurrentVersion = 9;
     internal const string ModId = "zeroz_deep_space_transit";
     internal const string Key = "company";
     internal readonly Estate Land;
@@ -47,7 +48,7 @@ internal sealed class Ledger
 
     internal string Encode()
     {
-        var data = new StringBuilder("8|");
+        var data = new StringBuilder().Append(CurrentVersion).Append('|');
         foreach (int level in Levels) data.Append((char)('0' + level));
         for (int i = 0; i < Lines.Length; i++)
         {
@@ -95,10 +96,12 @@ internal sealed class Ledger
             ledger.Levels[0] = ledger.Levels[1] = 1;
             return ledger;
         }
-        int version = parts[0] switch { "2" => 2, "3" => 3, "4" => 4, "5" => 5, "6" => 6, "7" => 7, "8" => 8, _ => throw Invalid() };
+        if (parts[0].Length != 1) throw Invalid();
+        int version = parts[0][0] - '0';
+        if (version < 2 || version > CurrentVersion) throw Invalid();
         if (parts.Length < (version >= 4 ? 4 : 3) ||
             parts.Length > ledger.Lines.Length + (version >= 4 ? ledger.Land.Plots.Length + 4 : 2) +
-                (version >= 5 ? Reports.Limit + version - 4 : 0) ||
+                (version >= 5 ? Reports.Limit + Math.Min(version, 8) - 4 : 0) ||
             parts[1].Length != ledger.Levels.Length) throw Invalid();
         int iPart = 2;
         while (iPart < parts.Length)
@@ -129,7 +132,7 @@ internal sealed class Ledger
             if (version >= 7)
             {
                 if (iPart >= parts.Length) throw Invalid();
-                ledger.Fleet.Read(parts[iPart++], ledger, day);
+                ledger.Fleet.Read(parts[iPart++], ledger, day, version);
             }
             if (version >= 8)
             {

@@ -76,7 +76,7 @@ internal sealed partial class Investment
     internal static Investment AutoAssign(Ledger source, int day, int line, int kind)
     {
         Investment best = null;
-        // Ordered quota rounding can give identical hulls different receipts.
+        // Ride choice breaks equal travel costs in fleet order. Compare actual receipts.
         foreach (var v in source.Fleet.Ships)
         {
             if (v.Line != 0) continue;

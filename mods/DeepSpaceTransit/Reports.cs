@@ -25,11 +25,11 @@ internal sealed class DailyReport
         Transfers = -trips;
     }
 
-    private void Add(int id, int frequency, int riders, int grade, int fare, int express, int limited, bool manual)
+    private void Add(int version, int id, int frequency, int riders, int grade, int fare, int express, int limited, bool manual)
     {
         if ((uint)id >= Lines.Length || Lines[id] != null || (uint)frequency > 2 ||
             grade < 1 || grade > 4 || (uint)fare >= HistoricalRules.FareCount ||
-            (uint)riders > HistoricalRules.Seats(FleetCost > 0 ? 2 : frequency, grade) || express > riders || limited > riders - express ||
+            (uint)riders > HistoricalRules.Capacity(version, grade, frequency, FleetCost > 0) || express > riders || limited > riders - express ||
             (FleetCost == 0 && (manual || express + limited != 0))) throw Ledger.Invalid();
         var flow = Lines[id] = new HistoricalRules.ReportLine(id, frequency, riders, grade, fare, express, limited, manual);
         Revenue += flow.Revenue;
@@ -52,7 +52,7 @@ internal sealed class DailyReport
                 if (plan.Lines[i].Capacity > 0)
                 {
                     var flow = plan.Lines[i];
-                    report.Add(i, flow.Frequency, flow.Riders, flow.Grade, flow.Fare, flow.Express, flow.Limited, flow.Manual);
+                    report.Add(Ledger.CurrentVersion, i, flow.Frequency, flow.Riders, flow.Grade, flow.Fare, flow.Express, flow.Limited, flow.Manual);
                     var stored = report.Lines[i];
                     if (stored.Rate != flow.Rate || stored.Cost != flow.Cost || stored.Revenue != flow.Revenue)
                         throw Ledger.Invalid();
@@ -82,6 +82,7 @@ internal sealed class DailyReport
         int Field(int i) => Ledger.Number(fields[i]);
         var report = new DailyReport(Field(0), Field(1), Field(2), Field(3), Field(4));
         int maxCost = 0, grade = version >= 6 ? 4 : 1;
+        int maxLegs = ledger.Lines.Length * HistoricalRules.Capacity(version, grade);
         if (version >= 6)
         {
             report.Retail = Field(5);
@@ -95,12 +96,12 @@ internal sealed class DailyReport
             report.Through = Field(7);
             report.FleetCost = Field(8);
             maxCost += Fleet.MaxShips * 22;
-            if (report.Through > ledger.Lines.Length * HistoricalRules.Seats(2, grade) || report.FleetCost > Fleet.MaxShips * 22 ||
+            if (report.Through > maxLegs || report.FleetCost > Fleet.MaxShips * 22 ||
                 report.FleetCost == 1 || (report.Through > 0 && report.FleetCost == 0)) throw Ledger.Invalid();
         }
         maxCost += HistoricalRules.MaxOperatingCost(grade);
         if (report.Day <= previous || report.Day > ledger.Land.LastDay ||
-            report.Rent > ledger.Land.Plots.Length * 14 || report.Trips > ledger.Lines.Length * HistoricalRules.Seats(2, grade) ||
+            report.Rent > ledger.Land.Plots.Length * 14 || report.Trips > maxLegs ||
             report.Missed > 100000 || report.Shortfall > maxCost) throw Ledger.Invalid();
         report.Transfers -= report.Through;
         for (int i = start; i < fields.Length; i++)
@@ -108,7 +109,7 @@ internal sealed class DailyReport
             string[] parts = fields[i].Split(':');
             if (parts.Length != (version >= 7 ? 8 : version >= 6 ? 5 : 3)) throw Ledger.Invalid();
             int id = Ledger.Number(parts[0]);
-            report.Add(id, Ledger.Number(parts[1]), Ledger.Number(parts[2]),
+            report.Add(version, id, Ledger.Number(parts[1]), Ledger.Number(parts[2]),
                 version >= 6 ? Ledger.Number(parts[3]) : 1, version >= 6 ? Ledger.Number(parts[4]) : 2,
                 version >= 7 ? Ledger.Number(parts[5]) : 0, version >= 7 ? Ledger.Number(parts[6]) : 0,
                 version >= 7 && (parts[7] switch { "0" => false, "1" => true, _ => throw Ledger.Invalid() }));

@@ -30,7 +30,7 @@ public sealed partial class TransitPanel
         {
             var line = ledger.Lines[route];
             subtitle = !line.Built ? "开通后按标准票价运营" :
-                $"{Infrastructure.Tracks[line.Grade]}    当前{Infrastructure.Fares[line.Fare]}票  {Infrastructure.Rate(Network.Routes[route], line.Fare)} 点/百人" +
+                $"{Infrastructure.Tracks[line.Grade]}    自营 {traffic.Lines[route].Departures}/{Traffic.Slots(line.Grade)} 班    {Infrastructure.Fares[line.Fare]}票  {Infrastructure.Rate(Network.Routes[route], line.Fare)} 点/百人" +
                 (line.Remaining > 0 ? $"    扩建还需 {line.Remaining} 晚" : "") + (line.Running ? "" : "    停运中，试算不复航");
         }
         Label(16, 84, 610, 25, subtitle, Dim, 15);
@@ -89,7 +89,7 @@ public sealed partial class TransitPanel
             Label(x, y, width, 27, value, color, 15, TextAlignmentOptions.MidlineRight);
         var plan = pick.Result;
         Label(654, 55, 278, 30, pick.Name, White, 19);
-        Label(654, 86, 280, 26, pick.Detail, Gold, 14);
+        Label(654, 83, 280, 34, pick.Detail, Gold, 13);
         Box(654, 118, 278, 1, Planned);
         void Compare(int y, string name, string before, string after, int color = White)
         {

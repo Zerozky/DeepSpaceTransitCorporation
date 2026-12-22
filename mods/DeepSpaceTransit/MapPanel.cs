@@ -131,7 +131,12 @@ public sealed partial class TransitPanel
             return delta < 0 ? Coral : delta > 0 ? Teal : Blue;
         }
         if (layer == Layer.Price) return stop ? Heat(ledger.Land.LandPrice(id), 80, 150) : active ? Teal : Planned;
-        if (layer == Layer.Riders) return Heat(stop ? traffic.Stops[id].Used : traffic.Lines[id].Riders, 65, 112);
+        if (layer == Layer.Riders)
+        {
+            int used = stop ? traffic.Stops[id].Used : traffic.Lines[id].Riders;
+            int capacity = stop ? traffic.Stops[id].Capacity : traffic.Lines[id].Capacity;
+            return capacity == 0 ? Planned : Heat(used * 100 / capacity, 70, 95);
+        }
         if (layer == Layer.Congestion) return blocked > 0 ? Heat(blocked, 1, 30) : active ? Teal : Planned;
         return stop ? blocked > 0 ? Coral : active ? Teal : Planned : ColorOf(id);
     }
@@ -162,7 +167,12 @@ public sealed partial class TransitPanel
                     length, thickness, color);
                 track.rectTransform.localRotation = heading;
             }
-            if (layer == Layer.Services)
+            if (!line.Built)
+            {
+                tint = Planned;
+                if (route == i) Rail(0, 2, Blue);
+            }
+            else if (layer == Layer.Services)
             {
                 var colors = new List<int>();
                 foreach (var l in ledger.Fleet.Routes)
@@ -177,7 +187,7 @@ public sealed partial class TransitPanel
                         Rail((j - (colors.Count - 1) / 2f) * (width + 1), width, colors[j]);
                 }
             }
-            else if (line.Grade == 1) Rail(0, route == i ? 8 : line.Built ? 5 : 3, tint);
+            else if (line.Grade == 1) Rail(0, route == i ? 8 : 5, tint);
             else if (line.Grade == 4) { Rail(0, 11, tint); Rail(0, 3, White); }
             else
             {
@@ -188,11 +198,11 @@ public sealed partial class TransitPanel
             if (line.Remaining > 0) Rail(0, 2, Gold);
             if (traffic.Dispatch && line.Running && !traffic.Lines[i].Manual && layer != Layer.Services) Ship(i, heading);
             int id = i;
-            string label = layer == Layer.Riders ? traffic.Lines[i].Riders.ToString() :
+            string label = !line.Built ? $"+{id + 1}" : layer == Layer.Riders ? traffic.Lines[i].Riders.ToString() :
                 layer == Layer.Congestion ? traffic.Lines[i].Blocked.ToString() : $"{id + 1:00}";
             if (route == id) Box(x - 19, y - 14, 38, 28, Blue);
             Button(x - 17, y - 12, 34, 24, label, () => SelectRoute(id),
-                   tint, tint == Planned || tint == Grid ? White : Ink, 14);
+                   tint, tint == Planned || tint == Grid ? White : Ink, label.Length > 3 ? 12 : 14);
         }
         if (traffic.Dispatch && (layer == Layer.Network || layer == Layer.Services))
             foreach (var run in traffic.Runs) FleetIcon(run);
@@ -214,7 +224,7 @@ public sealed partial class TransitPanel
                 _ => ""
             };
             Button(s.X - 45, MapTop + s.Y - 16, 90, 32, s.Short + metric, () => SelectStation(id),
-                   selected ? Blue : Panel, selected ? Ink : White, layer == Layer.Network ? 16 : 14);
+                   selected ? Blue : Panel, selected ? Ink : White, layer == Layer.Network ? 16 : metric.Length > 4 ? 12 : 14);
             for (int k = 0; k < ledger.Levels[i]; k++)
                 Box(s.X - 39 + k * 10, MapTop + s.Y + 14, 7, 4, Teal);
         }
@@ -224,9 +234,9 @@ public sealed partial class TransitPanel
             Layer.Cities => "L 城市等级   /   近七日人口   绿 增长    红 流失    蓝 持平或暂无记录",
             Layer.Services => "彩线表示已排班的运营线路    /    船窗 1 普通    2 急行    3 特急    ·    仅显示自购船",
             Layer.Price => "每块地价    /    绿 80 以下    黄 80–149    红 150 起    ·    线中为编号",
-            Layer.Riders => "预计站点吞吐与航线载客    /    绿 1–64    黄 65–111    红 112 起",
+            Layer.Riders => "预计站点吞吐与航线载客    /    按使用率着色    黄 ≥70%    红 ≥95%",
             Layer.Congestion => "预计各处流失人数    /    绿 无流失    黄 1–29    红 30 起",
-            _ => "绿 运营    黄 停运    红 拥堵    蓝 选中    灰 待建    /    金色细线施工，白芯跃迁"
+            _ => "绿 运营    黄 停运    红 拥堵    蓝 选中    + 规划航道    /    金色细线施工，白芯跃迁"
         };
         Label(22, 52, 598, 28, !traffic.Dispatch && traffic.Expenses > 0 ? "停班前计划 · " + legend : legend, Dim, 14);
         void Toggle(int x, string title, Layer target) =>

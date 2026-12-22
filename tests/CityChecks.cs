@@ -12,6 +12,42 @@ internal static partial class Program
         int Cash() => PlayerStore.Instance.GetCash();
         int Pop(int station) => Read().Land.Snapshot()[station].Population;
 
+        var district = Ledger.Decode(1, null);
+        var empty = new Traffic(district, 1);
+        Check(empty.Demand == 0 && empty.Trips == 0 && empty.ServiceAreas().Distinct().Count() == empty.Stops.Length,
+            "new districts have no roads or intercity travel before construction");
+        district.OpenLine(0, 1);
+        district.OpenLine(2, 1);
+        var separate = new Traffic(district, 1);
+        var islands = separate.ServiceAreas();
+        Check(separate.Dispatch && islands[0] == islands[1] && islands[2] == islands[3] && islands[0] != islands[2] &&
+            separate.Stops.Skip(4).All(s => !s.Active && s.Requests == 0 && s.Used == 0 && s.ReachableJobs == 0),
+            "only company services connect districts");
+        district.Levels[0] = district.Levels[2] = 2;
+        district.OpenLine(1, 1);
+        var joined = new Traffic(district, 1).ServiceAreas();
+        Check(joined[0] == joined[3], "the first connecting service joins both markets");
+        // Give one mature district spare housing, offices and workers. Vary
+        // unmet requests alone so new residents/jobs measure congestion.
+        (int people, int jobs) Growth(int demandFactor)
+        {
+            var trial = district.CopyForPlan();
+            var town = trial.Land.Region.Towns[0];
+            town.Jobs = 13000;
+            town.Offices = 3;
+            town.Strength = 90;
+            town.ServiceDays = 30;
+            var traffic = new Traffic(trial, 31);
+            var stop = traffic.Stops[0];
+            stop.Requests = demandFactor * (stop.Entries + stop.Exits);
+            trial.Land.Advance(traffic, 31);
+            return (town.Residents - traffic.Areas[0].Population, town.Jobs - traffic.Areas[0].Jobs);
+        }
+        var slow = Growth(2);
+        var fast = Growth(1);
+        Check(Growth(5) == (0, 0) && slow.people > 0 && slow.people < fast.people && slow.jobs == 70 && fast.jobs == 140,
+            "poor service slows new residents and jobs, recovery restores growth");
+
         var market = new Cities();
         for (int i = 0; i < 3; i++)
         {
@@ -21,9 +57,17 @@ internal static partial class Program
         }
         int[] vacancies = { 40, 40, 1, 0, 0, 0, 0, 0, 0, 0 };
         var moved = new int[vacancies.Length];
-        int left = market.MatchVoluntary(vacancies, moved);
+        int left = market.MatchMoves(vacancies, moved, joined);
         Check(moved.Sum() == 0 && moved[2] == 1 && moved[0] <= 0 && moved[1] <= 0 && left == 40,
             "one qualified vacancy cannot redirect voluntary migration to a peer");
+
+        int[] pressure = { -10, 0, 40, 0, 0, 0, 0, 0, 0, 0 };
+        moved = new int[pressure.Length];
+        Check(market.MatchMoves(pressure, moved, islands) == 40 && moved.All(x => x == 0),
+            "neither forced nor voluntary migrants can cross an unbuilt connection");
+        market.MatchMoves(pressure, moved, joined);
+        Check(moved[0] == -10 && moved[1] < 0 && moved.Sum() == 0,
+            "both forced and voluntary moves use the new connection");
 
         var rng = new Random(915);
         for (int sample = 0; sample < 1000; sample++)
@@ -36,7 +80,7 @@ internal static partial class Program
             vacancies = new int[market.Towns.Length];
             vacancies[2] = available;
             moved = new int[vacancies.Length];
-            left = market.MatchVoluntary(vacancies, moved);
+            left = market.MatchMoves(vacancies, moved, joined);
             int expected = gap >= 15 && receiver.ServiceDays >= 7 && receiver.Disconnected == 0
                 ? Math.Min(available, market.Towns[0].Residents / 800 + market.Towns[1].Residents / 800) : 0;
             if (moved.Sum() != 0 || moved[2] != expected || left != available - expected)
@@ -63,7 +107,11 @@ internal static partial class Program
                 var towns = after.Land.Region;
                 var next = after.Land.Snapshot();
                 var d = towns.Week.Last();
-                if (paid != t.Payout || paid != Cash() - cash || paid < 0 || paid > 12000 ||
+                // Both scenarios run only local shuttles. Bound payouts by the
+                // scheduled seats at today's fares, retail frontage and rent.
+                int fullHouse = t.Lines.Sum(x => (x.Capacity * x.Rate + 50) / 100)
+                    + t.Stops.Count(x => (x.Facilities & Facility.Shops) != 0) * 20 + t.Rent;
+                if (t.FleetCost != 0 || paid != t.Payout || paid != Cash() - cash || paid < 0 || paid > fullHouse ||
                     after.History.Latest.Paid != paid || d.Day != day || towns.Week.Count > 7 ||
                     d.Internal.Sum() != 0 || next.Sum(a => a.Population) > Cities.SystemLimit ||
                     t.Stops.Sum(s => s.Requests) != 2 * t.Demand || t.Stops.Sum(s => s.Tourists) != t.Served[2] ||
@@ -131,7 +179,9 @@ internal static partial class Program
         var region = Read().Land.Region;
         Check(Pop(9) > frontier && region.Towns[9].Buildings > 0 && Read().Land.Rent == 0 &&
             Read().Land.Plots.All(p => !p.Owned && p.Use == Use.Land), "frontier grows without private rent or taking player lots");
-        Check(Pop(0) == Network.Stations[0].Population && region.Towns[0].ServiceDays == 0,
+        Check(Pop(0) == Network.Stations[0].Population && region.Towns[0].ServiceDays == 0 &&
+            region.Towns[0].Jobs == Network.Stations[0].Jobs && region.Towns[0].Prosperity == Network.Stations[0].Prosperity &&
+            region.Towns[0].Buildings == 0 && region.Towns[0].Remaining == 0,
             "never connected district remains intact");
         int high = Pop(9);
         int beforeJobs = region.Towns[9].Jobs;
@@ -198,7 +248,8 @@ internal static partial class Program
         int oldDays = served.ServiceDays;
         Ledger.Invest(Investment.Assign(Read(), StoreStation.GetDayCounter(), 1, 1, 2));
         var skipped = new Traffic(Read(), StoreStation.GetDayCounter());
-        Check(skipped.Dispatch && skipped.Through > 0 && skipped.Stops[0].Requests == 0 &&
+        var calls = skipped.ServiceAreas();
+        Check(skipped.Dispatch && skipped.Through > 0 && calls[0] != calls[1] && calls[1] == calls[2] && skipped.Stops[0].Requests == 0 &&
             skipped.Stops[0].Commuters == 0, "limited express bypass produces no local arrivals");
         Next(10);
         var isolated = Read().Land.Region.Towns[0];

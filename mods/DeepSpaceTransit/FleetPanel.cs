@@ -8,6 +8,7 @@ public sealed partial class TransitPanel
     private enum FleetPage { Routes, Ships, Shop }
     private FleetPage fleetPage;
     private int fleetLine, fleetShip, fleetKind;
+    private bool compareModels;
     private Itinerary draft;
 
     private void PreviewFleet(Func<Investment> quote)
@@ -123,11 +124,41 @@ public sealed partial class TransitPanel
         Label(654, 394, 278, 28, traffic.Dispatch ? "上座率按分配到的航段座位计算" : "当前未发车，以上为计划", Dim, 14);
     }
 
+    private void DrawModelComparison()
+    {
+        var table = view.PurchaseOptions(fleetLine, fleetKind);
+        int baseline = SegmentSeats(traffic);
+        Label(24, 94, 126, 28, "型号", Dim, 15);
+        void Cell(int column, int y, string text, int color) =>
+            Label(150 + column * 92, y, 84, 28, text, color, 15, TextAlignmentOptions.MidlineRight);
+        Cell(0, 94, "采购价", Dim);
+        Cell(1, 94, "航段座位", Dim);
+        Cell(2, 94, "送达人数", Dim);
+        Cell(3, 94, "船队维护", Dim);
+        Cell(4, 94, "运输净额", Dim);
+        for (int i = 0; i < table.Length; i++)
+        {
+            var plan = table[i];
+            var next = plan.Result;
+            int y = 128 + i * 49;
+            Button(12, y, 612, 43, "", () => PreviewFleet(() => plan));
+            Label(24, y, 126, 43, Fleet.Models[i].Name);
+            Cell(0, y + 7, plan.Cost.ToString(), balance < plan.Cost ? Coral : Gold);
+            Cell(1, y + 7, Signed(SegmentSeats(next) - baseline), Blue);
+            Cell(2, y + 7, Signed((next.Dispatch ? next.Trips : 0) - (traffic.Dispatch ? traffic.Trips : 0)), White);
+            Cell(3, y + 7, Signed(next.ChargedFleetCost - traffic.ChargedFleetCost), White);
+            int gain = (next.Dispatch ? next.Net : 0) - (traffic.Dispatch ? traffic.Net : 0);
+            Cell(4, y + 7, Signed(gain), gain < 0 ? Coral : Teal);
+        }
+    }
+
     private void DrawShips(bool shop)
     {
         var fleet = ledger.Fleet;
         if (fleetShip == 0 && fleet.Ships.Count > 0) fleetShip = fleet.Ships[0].Id;
-        if (shop)
+        bool canCompare = fleetLine != 0 && fleet.Ships.Count < Fleet.MaxShips;
+        if (shop && compareModels && canCompare) DrawModelComparison();
+        else if (shop)
         {
             Label(28, 94, 170, 28, "型号", Dim, 15);
             Label(204, 94, 68, 28, "座位", Dim, 15);
@@ -198,7 +229,17 @@ public sealed partial class TransitPanel
                     () => { fleetKind = k; Draw(); }, fleetKind == k ? Blue : Tile, fleetKind == k ? Ink : White, 14);
             }
         }
-        if (shop) Label(654, 306, 277, 100, "闲置或停航不收维护费。\n出售按采购价的七折回收。\n\n基础接驳随航道附送，不能出售。", Dim, 15);
+        if (shop)
+        {
+            if (canCompare)
+                Button(654, 296, 278, 35, compareModels ? "查看船型参数" : "比较各船型的全网增量",
+                    () => { compareModels = !compareModels; Draw(); }, Teal, Ink);
+            else Label(654, 296, 278, 35, fleet.Ships.Count >= Fleet.MaxShips ?
+                "船队已满，出售后可采购。" : "选定线路后可比较全网增量。", Gold, 15);
+            Label(654, 340, 277, 88, compareModels && canCompare ?
+                "除采购价外，各列为今日全网变化。\n座位按航段累加，净额已扣维护。\n点船型查看详情，再确认采购。" :
+                "闲置或停航不收维护费。\n出售按采购价的七折回收。\n基础接驳随航道附送，不能出售。", Dim, 15);
+        }
         else if (ship != null)
         {
             Button(654, 295, 278, 35, fleetLine == 0 ? "归港试算" : "调配试算",

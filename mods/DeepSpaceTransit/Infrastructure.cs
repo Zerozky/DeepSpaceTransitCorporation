@@ -50,7 +50,7 @@ internal static class Infrastructure
 
     internal static int Price(Route edge, int grade) => grade switch
     {
-        1 => edge.Cost * 3 / 2, 2 => edge.Cost * 3, 3 => edge.Cost * 6, _ => throw Ledger.Invalid()
+        1 => edge.Cost * 3 / 2, 2 => edge.Cost * 20, 3 => edge.Cost * 1000, _ => throw Ledger.Invalid()
     };
     internal static int Nights(int grade) => grade switch { 1 => 1, 2 => 2, 3 => 4, _ => 0 };
     internal static int Capacity(int level, Facility mask) =>

@@ -140,41 +140,37 @@ internal sealed partial class Traffic
             FleetCost += run.Maintenance;
         }
 
-        // Divide each physical ceiling proportionally, including the bundled
-        // local shuttle. Reserve at least one seat per active service.
+        // Keep the local timetable intact. When departures exceed available
+        // slots, each vessel gets the same fraction of its scheduled seat-km.
+        // Round down so the corridor cannot exceed its physical ceiling.
+        foreach (var run in Runs)
+            foreach (int id in run.Edges) Lines[id].Departures += run.Departures;
         for (int id = 0; id < Lines.Length; id++)
         {
             var flow = Lines[id];
             if (flow.Capacity == 0) continue;
             var edge = Network.Routes[id];
-            var users = new List<(Sailing run, int segment)>();
-            if (!flow.Manual)
+            if (flow.Manual)
+            {
+                flow.Capacity = 0;
+                flow.Cost = ManualCost(edge, flow.Grade);
+            }
+            else
             {
                 Stops[edge.A].Active = Stops[edge.B].Active = true;
-                var local = new Sailing(null, null, Lines, id);
-                users.Add((local, 0));
-                local.AddRides(rides);
+                new Sailing(null, null, Lines, id).AddRides(rides);
             }
-            else flow.Cost = ManualCost(edge, flow.Grade);
             Expenses += flow.Cost;
-            foreach (var run in Runs)
-            {
-                int k = Array.IndexOf(run.Edges, id);
-                if (k >= 0) users.Add((run, k));
-            }
-            int requested = 0;
-            foreach (var u in users) requested += u.run.Quota[u.segment];
-            int capacity = flow.Capacity = Math.Min(requested, Seats(2, flow.Grade));
-            int remaining = capacity - users.Count, demand = requested - users.Count;
-            foreach (var u in users)
-            {
-                int weight = u.run.Quota[u.segment] - 1;
-                int share = demand == 0 ? 0 : (remaining * weight + demand / 2) / demand;
-                u.run.Quota[u.segment] = 1 + share;
-                remaining -= share;
-                demand -= weight;
-            }
         }
+        foreach (var run in Runs)
+            for (int k = 0; k < run.Edges.Length; k++)
+            {
+                var flow = Lines[run.Edges[k]];
+                int slots = Slots(flow.Grade);
+                if (flow.Departures > slots)
+                    run.Quota[k] = run.Quota[k] * slots / flow.Departures;
+                flow.Capacity += run.Quota[k];
+            }
         // Passengers can board the next ship of the same stopping pattern.
         foreach (var run in Runs)
         {

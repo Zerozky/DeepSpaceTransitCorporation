@@ -61,7 +61,7 @@ internal sealed class City
 
     // Actual workers arriving here can support additional local jobs. Never
     // count every remote resident as available to every connected district.
-    internal int Workforce(StationFlow stop) => Residents * 4 / 5 + Math.Min(22000, stop.Commuters * 24);
+    internal int Workforce(StationFlow stop) => Residents * 4 / 5 + Math.Min(14000, stop.Commuters * 16);
 
     internal void Develop(District area, StationFlow stop, bool active)
     {
@@ -117,19 +117,42 @@ internal readonly struct Outlook
 {
     internal readonly bool Active;
     internal readonly int Completion, Access, Price, Score, JobsLimit, TransportLimit, Target;
+    // Congestion limits new opportunities, without evicting existing residents
+    // or eliminating existing jobs solely because a service was oversubscribed.
+    internal int GrowthPercent => Math.Clamp((Completion - 20) * 100 / 60, 0, 100);
     internal Outlook(Traffic plan, int id, int price, District area)
     {
         var stop = plan.Stops[id];
         var station = Network.Stations[id];
         Active = plan.Dispatch && stop.Active && stop.Entries + stop.Exits > 0;
         Completion = Active ? (stop.Entries + stop.Exits) * 100 / Math.Max(1, stop.Requests) : 0;
-        Access = Active ? Math.Min(35, stop.ReachableJobs / 1200 + stop.Access / 3) : 0;
+        Access = Active ? Math.Min(35, stop.ReachableJobs / 8000 + stop.Access / 3) : 0;
         Price = Math.Clamp((price - 95) / 12, -6, 16);
         int appeal = area.Prosperity / 8 + Math.Min(12, area.Jobs * 12 / area.Population);
-        Score = Active ? Math.Clamp(Completion / 2 + Access + appeal - Price, 0, 100) : 0;
+        Score = Active ? Math.Clamp(Completion * 2 / 5 + Access + appeal - Price, 0, 100) : 0;
         JobsLimit = Math.Max(station.Population * 3 / 4, area.Jobs * 3 / 2 + (Active ? stop.ReachableJobs / 2 : 0));
         TransportLimit = station.Population + (Active ? (stop.Entries + stop.Exits) * 56 : 0);
         Target = Math.Min(area.Housing, Math.Min(JobsLimit, TransportLimit));
+    }
+}
+
+internal sealed partial class Traffic
+{
+    // Use scheduled calls, not physical tracks or the residual network after
+    // allocation. A full ship connects its stops, but not the cities it skips.
+    internal int[] ServiceAreas()
+    {
+        var group = new int[Stops.Length];
+        for (int i = 0; i < group.Length; i++) group[i] = i;
+        if (!Dispatch) return group;
+        foreach (var ride in rides)
+        {
+            int a = group[ride.A], b = group[ride.B];
+            if (a == b) continue;
+            for (int i = 0; i < group.Length; i++)
+                if (group[i] == b) group[i] = a;
+        }
+        return group;
     }
 }
 
@@ -184,7 +207,7 @@ internal sealed partial class Cities
         var supply = land.Snapshot();
         var change = new CityChange(day);
         var bids = new int[Towns.Length];
-        int arrivals = 0, departures = 0, total = 0, openings = 0;
+        int total = 0, openings = 0;
         for (int i = 0; i < Towns.Length; i++)
         {
             var town = Towns[i];
@@ -224,7 +247,7 @@ internal sealed partial class Cities
                 int jobs = signal.Active ? Math.Min(potential, Math.Max(station.Jobs, workers)) : station.Jobs * 3 / 4;
                 int commerce = signal.Active ? Math.Min(58, stop.Exits / 12 + town.Shops * 3) : -20;
                 int vitality = Math.Clamp(station.Prosperity + commerce - (signal.Active ? (100 - signal.Completion) / 5 : 0), 10, 160);
-                town.Jobs += Math.Clamp(Math.Min(120000, jobs) - town.Jobs, -100, 140);
+                town.Jobs += Math.Clamp(Math.Min(120000, jobs) - town.Jobs, -100, 140 * signal.GrowthPercent / 100);
                 town.Prosperity += Math.Sign(vitality - town.Prosperity);
             }
             if (signal.Active) town.Develop(area, stop, true);
@@ -232,33 +255,16 @@ internal sealed partial class Cities
             int pace = 8 + population / 220;
             if (!signal.Active || score < 34 || goal < population)
                 bids[i] = -Math.Min(population - floor, pace);
-            else if (score >= 48)
+            else if (score >= 48 && signal.GrowthPercent > 0)
             {
                 int opening = Math.Max(0, area.Supply[1] - plan.Areas[i].Supply[1]) * 180;
-                openings += opening;
+                openings += opening * signal.GrowthPercent / 100;
                 int growth = (pace + score / 3 + opening) * (MaxResidents - population) / MaxResidents;
-                bids[i] = Math.Min(Math.Max(0, goal - population), Math.Max(1, growth));
+                bids[i] = Math.Min(goal - population, Math.Max(1, growth * signal.GrowthPercent / 100));
             }
-            if (bids[i] > 0) arrivals += bids[i];
-            else departures -= bids[i];
         }
 
-        // Match forced departures first. Only unfilled vacancies can attract
-        // voluntary movers, and a town cannot both receive and donate residents.
-        int matches = Math.Min(arrivals, departures);
-        int from = matches, to = matches;
-        for (int i = 0; i < Towns.Length; i++)
-        {
-            int bid = bids[i];
-            if (bid < 0)
-                change.Internal[i] = -Share(-bid, ref departures, ref from);
-            if (bid > 0)
-            {
-                change.Internal[i] = Share(bid, ref arrivals, ref to);
-                bids[i] -= change.Internal[i];
-            }
-        }
-        int unmet = MatchVoluntary(bids, change.Internal);
+        int unmet = MatchMoves(bids, change.Internal, plan.ServiceAreas());
         int outside = Math.Min(unmet, Math.Min(Math.Max(0, SystemLimit - total), plan.Dispatch ? 35 + plan.Trips / 7 + openings : 0));
         for (int i = 0; i < Towns.Length; i++)
         {
@@ -278,10 +284,34 @@ internal sealed partial class Cities
         Week.Add(change);
     }
 
-    // Positive bids are still vacant. Negative bids are forced departures.
-    // Rank both ends by strength, using station ID only to break ties.
-    internal int MatchVoluntary(int[] bids, int[] moves)
+    internal int MatchMoves(int[] bids, int[] moves, int[] group)
     {
+        // Match forced departures inside each connected network first.
+        for (int root = 0; root < group.Length; root++)
+        {
+            if (group[root] != root) continue;
+            int arrivals = 0, departures = 0;
+            for (int i = 0; i < group.Length; i++)
+                if (group[i] == root)
+                {
+                    if (bids[i] > 0) arrivals += bids[i];
+                    else departures -= bids[i];
+                }
+            int from = Math.Min(arrivals, departures), to = from;
+            if (from == 0) continue;
+            for (int i = 0; i < group.Length; i++)
+            {
+                if (group[i] != root) continue;
+                if (bids[i] < 0) moves[i] = -Share(-bids[i], ref departures, ref from);
+                if (bids[i] > 0)
+                {
+                    moves[i] = Share(bids[i], ref arrivals, ref to);
+                    bids[i] -= moves[i];
+                }
+            }
+        }
+        // Only unfilled vacancies can attract voluntary movers. Rank both
+        // ends by strength, using station ID only to break ties.
         var order = new int[Towns.Length];
         int count = 0;
         for (int i = 0; i < Towns.Length; i++)
@@ -299,6 +329,7 @@ internal sealed partial class Cities
             {
                 int dest = order[j];
                 if (Towns[dest].Strength - c.Strength < 15) break;
+                if (group[i] != group[dest]) continue;
                 int n = Math.Min(budget, bids[dest]);
                 if (n == 0) continue;
                 bids[i] = 0;

@@ -99,7 +99,7 @@ internal sealed partial class Investment
         {
             int target = line.Grade + 1;
             options.Add(new Investment(source, day, Infrastructure.Tracks[target],
-                $"航程 {Infrastructure.Minutes(edge, target)} 分",
+                $"{Infrastructure.Minutes(edge, target)} 分 · 自营 {Traffic.Slots(target)} 班",
                 Infrastructure.Price(edge, line.Grade), l => l.Lines[id].Remaining = Infrastructure.Nights(line.Grade), id));
         }
         for (int i = 0; i < Infrastructure.Fares.Length; i++)

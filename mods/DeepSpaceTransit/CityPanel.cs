@@ -100,7 +100,7 @@ public sealed partial class TransitPanel
         var change = region.Trend(id);
         var score = new Outlook(traffic, id, ledger.Land.LandPrice(id), area);
         var stop = traffic.Stops[id];
-        string state = change.population < 0 ? "人口流失" : change.population > 0 ? "人口增长" :
+        string state = ledger.Levels[id] == 0 ? "新区待接通" : change.population < 0 ? "人口流失" : change.population > 0 ? "人口增长" :
             region.Week.Count == 0 ? "待结算" : "平稳";
         Label(652, 55, 286, 30, $"{stationInfo.Short}   Lv.{area.Level}   {Cities.Titles[area.Level]}", White, 19);
         string industry = area.Focus == Use.Land ? stationInfo.Industry : stationInfo.Industry + " / " + Speciality(id);
@@ -131,10 +131,12 @@ public sealed partial class TransitPanel
             Row(179, history ? $"岗位 {Signed(change.jobs)}    繁荣 {Signed(change.prosperity)}    近七日" : "过夜后显示岗位和繁荣变化", Dim);
             Box(652, 207, 282, 1, Planned);
             Row(213, score.Active ? $"今日出行满足率 {score.Completion}%   吸引力 {score.Score}" : "今日无有效到发客流", Blue);
-            Row(239, score.Active ? $"通勤到站 {stop.Commuters}   购物 {stop.Shoppers}   游客 {stop.Tourists}" : $"已连续 {town.Disconnected} 晚无到发客流");
-            string reason = !score.Active ? (town.ServiceDays == 0 ? "开通停靠服务后可吸引人口" :
+            Row(239, score.Active ? $"通勤到站 {stop.Commuters}   购物 {stop.Shoppers}   游客 {stop.Tourists}" :
+                town.ServiceDays == 0 ? "首次通航前，民间建设尚未启动" : $"已连续 {town.Disconnected} 晚无到发客流");
+            string reason = ledger.Levels[id] == 0 ? "建设航道，将新区接入运输网" :
+                !score.Active ? (town.ServiceDays == 0 ? "开通停靠服务后可吸引人口" :
                 town.Disconnected < 3 ? "停航缓冲期内，优先恢复停靠" : "长期无服务，恢复停靠有助复兴") :
-                score.Completion < 55 ? "客流流失较多，检查沿线运力" :
+                score.GrowthPercent < 100 ? $"拥堵限制迁入和新增岗位至 {score.GrowthPercent}%" :
                 score.Target <= area.Population && score.Target == area.Housing ? "住房已满，考虑开发住宅" :
                 score.Target <= area.Population && score.Target == score.JobsLimit ? "岗位不足，改善通勤或建设办公楼" :
                 score.Target <= area.Population ? "到发量限制增长，改善接驳" :

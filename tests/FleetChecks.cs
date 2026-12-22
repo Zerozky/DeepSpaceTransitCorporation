@@ -7,7 +7,7 @@ internal static partial class Program
     private static void CheckFleet(Action sleep, Action save, Action restore)
     {
         CheckFleetDecisions();
-        Reset(2, 20000);
+        Reset(2, 350000);
         Ledger Read() => Ledger.Load(StoreStation.GetDayCounter());
         string State() => ModHelper.GetModData(Ledger.ModId, Ledger.Key, null);
         int Cash() => PlayerStore.Instance.GetCash();
@@ -36,13 +36,20 @@ internal static partial class Program
         var plan = Investment.Configure(Read(), 2, draft);
         draft.Path[2] = 9;
         Ledger.Invest(plan);
-        Check(Read().Fleet.Route(1).Path[2] == 2 && Today().Trips == auto.Trips && State().StartsWith("8|"),
+        Check(Read().Fleet.Route(1).Path[2] == 2 && Today().Trips == auto.Trips && State().StartsWith("9|"),
             "creating a route snapshots its path and keeps the bundled service");
         Rejected(() => Ledger.Invest(plan), "stale route order rejected");
         Rejected(() => Investment.Configure(Read(), 2, draft), "disconnected segments rejected");
         draft.Path = new[] { 1, 0, 1 };
         Rejected(() => Investment.Configure(Read(), 2, draft), "route loop rejected");
+        var forecast = new Forecast(Read(), 2);
+        var options = forecast.PurchaseOptions(1, 0);
+        Check(options.Length == Fleet.Models.Length && ReferenceEquals(options, forecast.PurchaseOptions(1, 0)) &&
+              !ReferenceEquals(options, forecast.PurchaseOptions(1, 1)), "purchase comparison cache scoped to service");
         var buy = Investment.Purchase(Read(), 2, 1, 1, 0);
+        Check(buy.Result.Lines[0].Capacity == auto.Lines[0].Capacity + buy.Result.Runs[0].Departures * 80 &&
+              options[5].Result.Lines[0].Capacity > buy.Result.Lines[0].Capacity,
+              "private departures add seats independently and larger hulls carry more");
         int cash = Cash();
         Ledger.Invest(buy);
         var service = Today();
@@ -136,11 +143,13 @@ internal static partial class Program
             Color = 1, Express = 6, Limited = 4 }));
         for (int m = 0; m < 6; m++) Ledger.Invest(Investment.Purchase(Read(), 2, m, 3, m % 3));
         var busy = Today();
-        Check(busy.Runs.Count == 7 && busy.Lines[1].Capacity == 176 &&
-              busy.Runs.Sum(r => r.Quota[Array.IndexOf(r.Edges, 1)]) <= 176 &&
+        Check(busy.Runs.Count == 7 && busy.Lines[1].Departures > Traffic.Slots(1) && busy.Lines[1].Capacity <= Traffic.MaxCapacity(1) &&
+              busy.Runs.Sum(r => r.Quota[Array.IndexOf(r.Edges, 1)]) == busy.Lines[1].Capacity - (busy.Lines[1].Manual ? 0 : Traffic.Seats(busy.Lines[1].Frequency)) &&
               busy.Runs.All(r => r.Departures > 0) && busy.FleetCost == 65,
               "two lines and six hulls share one physical ceiling");
         Check(busy.Runs[1].Minutes[0] > busy.Runs[5].Minutes[0], "hull speed changes travel time");
+        int reserve = Read().Fleet.NextShip;
+        for (int n = 0; n < 8; n++) Ledger.Invest(Investment.Purchase(Read(), 2, 5, 3, 0));
         for (int d = 3; d <= 37; d++)
         {
             StoreStation.Instance.dayCounter = d;
@@ -149,6 +158,7 @@ internal static partial class Program
             if (d == 11)
             {
                 Check(Read().History.Days.Any(d => d.Shortfall > 0), "too many ships on limited capacity trigger loss protection");
+                for (int n = 0; n < 8; n++) Ledger.Invest(Investment.SellShip(Read(), d, reserve + n));
                 foreach (int shipId in new[] { 6, 7, 8 }) Ledger.Invest(Investment.Assign(Read(), d, shipId, 0, 0));
             }
             if (d == 12) Ledger.Invest(Investment.SellShip(Read(), d, 4));
@@ -190,7 +200,7 @@ internal static partial class Program
             var t = new Traffic(sample, i + 1);
             if (t.Lines.Sum(l => l.Riders) != t.Trips + t.Transfers + t.Through ||
                 t.Runs.Any(r => r.Used.Zip(r.Quota).Any(pair => pair.First > pair.Second)) ||
-                t.Stops.Any(stop => stop.Used > stop.Capacity) || t.Lines.Any(l => l.Riders > l.Capacity) ||
+                t.Stops.Any(stop => stop.Used > stop.Capacity) || t.Lines.Any(l => l.Riders > l.Capacity || l.Capacity > Traffic.MaxCapacity(l.Grade)) ||
                 t.Stops.Sum(stop => stop.Entries) != t.Trips || t.Stops.Sum(stop => stop.Exits) != t.Trips ||
                 t.Stops.Sum(stop => stop.Transfers) != t.Transfers ||
                 t.Missed != t.Lines.Sum(l => l.Blocked) + t.Stops.Sum(stop => stop.Blocked))
@@ -263,10 +273,13 @@ internal static partial class Program
         Ledger.Invest(Investment.Purchase(Read(), 1, 1, 1, 2));
         Ledger.Invest(Investment.Purchase(Read(), 1, 1, 0, 0));
         var sample = Read();
-        Check(Investment.Assign(sample, 1, 1, 1, 1).Result.Payout == 58 &&
-              Investment.Assign(sample, 1, 3, 1, 1).Result.Payout == 59 &&
-              Investment.AutoAssign(sample, 1, 1, 1).Result.Payout == 59,
-              "ordered seat rounding makes the later idle ship more profitable");
+
+        var early = Investment.Assign(sample, 1, 1, 1, 1).Result;
+        var late = Investment.Assign(sample, 1, 3, 1, 1).Result;
+        Check(early.Lines[2].Capacity == late.Lines[2].Capacity &&
+              early.Runs.Single(r => r.Ship.Id == 1).Quota[0] == late.Runs.Single(r => r.Ship.Id == 3).Quota[0] &&
+              Investment.AutoAssign(sample, 1, 1, 1).Result.Payout == Math.Max(early.Payout, late.Payout),
+              "congested quota is independent of purchase order and auto-assignment maximizes payout");
 
         for (int i = 0; i < 90; i++)
         {

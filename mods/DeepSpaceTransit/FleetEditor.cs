@@ -94,7 +94,7 @@ public sealed partial class TransitPanel
             editing.Replace ? Tile : Teal, editing.Replace ? White : Ink);
         Button(798, 258, 135, 32, "船队接管", () => { editing.Replace = true; Draw(); },
             editing.Replace ? Gold : Tile, editing.Replace ? Ink : White);
-        Label(654, 300, 278, 63, editing.Replace ? "有配船时停开沿线接驳。\n跳站可能让小站失去服务。" : "配船与基础接驳共享航道容量。\n尚未配船时保留原有班次。", Dim, 15);
+        Label(654, 300, 278, 63, editing.Replace ? "有配船时停开沿线接驳。\n跳站可能让小站失去服务。" : "自营班次独立于基础接驳。\n超出航道班次时按比例减载。", Dim, 15);
         if (length >= 2) Button(654, 381, 278, 38, "试算并检查线路", () =>
         {
             editing.Name = editing.Name.Trim();
@@ -106,6 +106,14 @@ public sealed partial class TransitPanel
         else Label(654, 381, 278, 38, "至少连接两个站点", Gold);
     }
 
+    private static int SegmentSeats(Traffic result)
+    {
+        if (!result.Dispatch) return 0;
+        int seats = 0;
+        foreach (var line in result.Lines) seats += line.Capacity;
+        return seats;
+    }
+
     private void DrawFleetQuote(Investment plan)
     {
         var next = plan.Result;
@@ -113,24 +121,25 @@ public sealed partial class TransitPanel
         Label(16, 94, 606, 30, plan.Detail, Blue);
         void Compare(int y, string label, int a, int b, int color = White)
         {
-            Box(12, y, 614, 31, Panel);
-            Label(26, y, 200, 31, label, color);
-            Label(228, y, 110, 31, a.ToString(), Dim, 16, TextAlignmentOptions.MidlineRight);
-            Label(352, y, 112, 31, b.ToString(), color, 16, TextAlignmentOptions.MidlineRight);
-            Label(482, y, 120, 31, Signed(b - a), color, 16, TextAlignmentOptions.MidlineRight);
+            Box(12, y, 614, 28, Panel);
+            Label(26, y, 200, 28, label, color);
+            Label(228, y, 110, 28, a.ToString(), Dim, 16, TextAlignmentOptions.MidlineRight);
+            Label(352, y, 112, 28, b.ToString(), color, 16, TextAlignmentOptions.MidlineRight);
+            Label(482, y, 120, 28, Signed(b - a), color, 16, TextAlignmentOptions.MidlineRight);
         }
         Label(26, 132, 188, 26, "每日指标", Dim);
         Label(228, 132, 110, 26, "当前", Dim, 16, TextAlignmentOptions.MidlineRight);
         Label(352, 132, 112, 26, "调整后", Dim, 16, TextAlignmentOptions.MidlineRight);
         Label(482, 132, 120, 26, "变化", Dim, 16, TextAlignmentOptions.MidlineRight);
-        Compare(164, "送达人数", traffic.Dispatch ? traffic.Trips : 0, next.Dispatch ? next.Trips : 0);
-        Compare(198, "换乘次数", traffic.Dispatch ? traffic.Transfers : 0, next.Dispatch ? next.Transfers : 0);
-        Compare(232, "同船直通段数", traffic.Dispatch ? traffic.Through : 0, next.Dispatch ? next.Through : 0);
-        Compare(266, "票款", traffic.Dispatch ? traffic.Revenue : 0, next.Dispatch ? next.Revenue : 0);
-        Compare(300, "船队维护", traffic.ChargedFleetCost, next.ChargedFleetCost);
-        Compare(334, "运输净额", traffic.Dispatch ? traffic.Net : 0, next.Dispatch ? next.Net : 0, Blue);
-        Compare(368, "含租入账", traffic.Payout, next.Payout, Teal);
-        Compare(402, "次日净租", view.TomorrowRent, plan.TomorrowRent, Gold);
+        Compare(162, "全网航段座位", SegmentSeats(traffic), SegmentSeats(next), Blue);
+        Compare(193, "送达人数", traffic.Dispatch ? traffic.Trips : 0, next.Dispatch ? next.Trips : 0);
+        Compare(224, "换乘次数", traffic.Dispatch ? traffic.Transfers : 0, next.Dispatch ? next.Transfers : 0);
+        Compare(255, "同船直通段数", traffic.Dispatch ? traffic.Through : 0, next.Dispatch ? next.Through : 0);
+        Compare(286, "票款", traffic.Dispatch ? traffic.Revenue : 0, next.Dispatch ? next.Revenue : 0);
+        Compare(317, "船队维护", traffic.ChargedFleetCost, next.ChargedFleetCost);
+        Compare(348, "运输净额", traffic.Dispatch ? traffic.Net : 0, next.Dispatch ? next.Net : 0, Blue);
+        Compare(379, "含租入账", traffic.Payout, next.Payout, Teal);
+        Compare(410, "次日净租", view.TomorrowRent, plan.TomorrowRent, Gold);
         Label(654, 63, 278, 32, plan.Cost < 0 ? $"出售回收   +{-plan.Cost}" : $"本次投资   {plan.Cost}", Gold, 20);
         Label(654, 108, 278, 28, $"交易后余额  {(long)balance - plan.Cost:N0}");
         Label(654, 151, 278, 28, $"排班 {next.Runs.Count} 艘    日入账 {Signed(next.Payout)}", Teal);
@@ -155,6 +164,6 @@ public sealed partial class TransitPanel
             }), plan.Cost == 0 ? Teal : Gold, Ink);
         else Label(654, 316, 278, 42, $"还差 {plan.Cost - balance} 信用点", Coral);
         Button(654, 374, 278, 40, "返回修改", () => Draw());
-        Label(16, 450, 920, 28, "已考虑其他线路客流变化、站内商业和维护。次日净租单列，不计入静态回本期。", Dim, 15);
+        Label(16, 450, 920, 28, "座位按航段累加，送达按完整行程计。运输净额已扣维护，次日净租不计入静态回本期。", Dim, 15);
     }
 }

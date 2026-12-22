@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace DeepSpaceTransit;
 
-// Formats 1-8 do not store the paid rates. These parameters belong to the file
+// Formats 1-9 do not store the paid rates. These parameters belong to the file
 // format. New pricing requires a new format or explicit receipts in new reports.
 internal static class HistoricalRules
 {
@@ -19,6 +19,15 @@ internal static class HistoricalRules
     internal static int Seats(int frequency, int grade = 1) =>
         Premium(frequency switch { 0 => 64, 1 => 112, _ => 176 },
             grade switch { 2 => 180, 3 => 300, 4 => 450, _ => 100 });
+
+    // Migrating a company retains previous daily reports and lifetime counters.
+    // Only the v9 envelope may include the expanded service capacities.
+    internal static int Capacity(int version, int grade, int frequency = 2, bool fleet = true)
+    {
+        int legacy = Seats(fleet ? 2 : frequency, grade);
+        if (version < 9) return legacy;
+        return System.Math.Max(legacy, fleet ? Traffic.MaxCapacity(grade) : Traffic.Seats(frequency, grade));
+    }
 
     private static int Extra(int cost, int grade) =>
         Premium(cost, grade switch { 2 => 35, 3 => 85, 4 => 175, _ => 0 });
@@ -91,7 +100,8 @@ internal static class HistoricalRules
         }
         line.Frequency = Ledger.Number(fields[6]);
         line.LastRiders = fields[7] == "-1" ? -1 : Ledger.Number(fields[7]);
-        if (line.Frequency > 2 || line.LastRiders > Seats(2, line.Grade) ||
+        int capacity = Capacity(version, line.Grade);
+        if (line.Frequency > 2 || line.LastRiders > capacity ||
             !int.TryParse(fields[8], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out line.LastNet))
             throw Ledger.Invalid();
         // A migrated line has no passenger count until the first v0.3 settlement.
@@ -108,7 +118,7 @@ internal static class HistoricalRules
             for (int fare = version >= 6 ? 0 : 2; fare <= (version >= 6 ? 4 : 2); fare++)
                 for (int f = 0; f <= 2; f++)
                 {
-                    if (line.LastRiders > Seats(f, g)) continue;
+                    if (line.LastRiders > Capacity(version, g, f, false)) continue;
                     int receipts = (line.LastRiders * Rate(route, fare) + 50) / 100;
                     if (line.LastNet == receipts - OperatingCost(route, f, g)) possible = true;
                 }
@@ -122,8 +132,8 @@ internal static class HistoricalRules
                 line.LastNet <= (maxRate * line.LastRiders + 50) / 100 - ManualCost(route, 1);
         }
         long earlier = line.Count - 1L;
-        int maxRevenue = version >= 6 ? (Seats(2, line.Grade) * Rate(route, 4) + 50) / 100 : 2 * route.Rate;
-        if (version >= 7) maxRevenue = (Seats(2, line.Grade) * Premium(Rate(route, 4), 160) + 50) / 100;
+        int maxRevenue = version >= 6 ? (capacity * Rate(route, 4) + 50) / 100 : 2 * route.Rate;
+        if (version >= 7) maxRevenue = (capacity * Premium(Rate(route, 4), 160) + 50) / 100;
         if (!possible || earlier < 0 || line.Earnings < line.LastNet - earlier * OperatingCost(route, 2, line.Grade) ||
             line.Earnings > line.LastNet + earlier * maxRevenue) throw Ledger.Invalid();
     }

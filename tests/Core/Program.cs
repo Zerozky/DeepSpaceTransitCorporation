@@ -26,8 +26,9 @@ internal static partial class Program
         Console.WriteLine("PASS " + label);
     }
 
-    public static void Main()
+    public static void Main(string[] args)
     {
+        if (args.Length == 3) { CapacityReplay.Run(args[0], int.Parse(args[1]), int.Parse(args[2])); return; }
         CheckHistory();
         CheckTransactions();
         Ledger.Build(0);

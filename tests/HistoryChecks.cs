@@ -39,12 +39,13 @@ internal static partial class Program
             live.Express = live.Riders / 4;
             live.Limited = live.Riders / 3;
             var stored = new HistoricalRules.ReportLine(i, frequency, live.Riders, grade, f, live.Express, live.Limited, manual);
-            if (live.Capacity != HistoricalRules.Seats(frequency, grade) ||
+            if (live.Capacity > HistoricalRules.Capacity(9, grade, frequency, false) ||
+                live.Capacity > HistoricalRules.Capacity(9, grade) ||
                 stored.Cost != (manual ? Traffic.ManualCost(edge, grade) : live.Cost) ||
                 stored.Rate != live.Rate || stored.Revenue != live.Revenue)
-                throw new Exception($"v8 requires pricing migration: route {i}, grade {grade}, frequency {frequency}, fare {f}, manual {manual}");
+                throw new Exception($"v9 requires pricing migration: route {i}, grade {grade}, frequency {frequency}, fare {f}, manual {manual}");
         }
-        Check(true, "all current corridor tariff combinations remain representable in v8");
+        Check(true, "all current corridor tariff combinations remain representable in v9");
 
         var ledger = Ledger.Decode(1, null);
         ledger.Land.Plots[0].Owned = true;
@@ -71,5 +72,35 @@ internal static partial class Program
         Reject(prefix + "|H0", "city updates require corresponding daily reports");
         Reject(valid.Replace("|D1,", "|D2,"), "city dates must match the suffix of daily reports");
         Reject(valid.Replace(";18500,", ";20851,"), "city population above actual housing rejected");
+
+        // Both snapshots are from the same upgraded corridor. Its lifetime
+        // earnings also have to survive the new per-day upper bound.
+        string Corridor(int version, int riders, bool fleet)
+        {
+            int net = new HistoricalRules.ReportLine(0, 2, riders, 4, 2, 0, 0, false).Net;
+            string Day(int day) => $"|D{day},0,{riders},0,0,0,0,0,{(fleet ? 2 : 0)},0:2:{riders}:4:2:0:0:0";
+            return $"{version}|5500000000|0,1,1,2,2,{net * 2},2,{riders},{net},4,2,0" +
+                "|2,0,0|106,106,100,100,100,100,100,100,100,100|FAAAAAAAAAA|V1,1|C0|H2" + Day(1) + Day(2);
+        }
+        var previous = Ledger.Decode(3, Corridor(8, 792, false));
+        string migrated = previous.Encode();
+        var reloaded = Ledger.Decode(3, migrated);
+        Check(migrated == Corridor(9, 792, false) && reloaded.Encode() == migrated &&
+              reloaded.History.Latest.Paid == 107, "v8 migration preserves maximum-load history and earnings");
+        Reject(Corridor(8, 793, true), "v8 retains its original corridor limit");
+        int shuttle = Traffic.Seats(2, 4), capacity = Traffic.MaxCapacity(4);
+        foreach (bool fleet in new[] { false, true })
+        {
+            int riders = fleet ? capacity : shuttle;
+            string raw = Corridor(9, riders, fleet);
+            Check(riders > 792 && Ledger.Decode(3, raw).Encode() == raw, $"v9 capacity boundary round trip, fleet={fleet}");
+            Reject(Corridor(9, riders + 1, fleet), $"v9 rejects excess riders, fleet={fleet}");
+        }
+        string Vessel(int version, long riders) => Corridor(version, 792, false)
+            .Replace("|V1,1", $"|V2,1;S1,5,0,0,1,{riders},0");
+        Reject(Vessel(8, 9 * 792 + 1), "v8 retains its original lifetime vessel limit");
+        Check(Ledger.Decode(3, Vessel(9, 9 * 792 + 1)).Fleet.Ship(1).Riders == 9 * 792 + 1,
+            "v9 retains vessel totals above the v8 bound");
+        Reject(Vessel(9, 9L * capacity + 1), "v9 rejects impossible lifetime vessel totals");
     }
 }

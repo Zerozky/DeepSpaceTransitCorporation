@@ -74,7 +74,7 @@ internal sealed class Itinerary
 
 internal sealed class Fleet
 {
-    internal const int MaxShips = 32, MaxLines = 12;
+    internal const int MaxShips = 32, MaxLines = 12, LargestHull = 320;
     internal static readonly string[] Classes = { "普通", "急行", "特急" };
     internal static readonly int[] Multipliers = { 100, 120, 160 };
     internal static readonly int[] Colors = { 0x5EE4C7, 0xFFC75E, 0xFF897C, 0x86C5FF, 0xD99EFF, 0xBADA65 };
@@ -82,7 +82,7 @@ internal sealed class Fleet
     {
         new("小型接驳船", 40, 90, 80, 2), new("标准通勤船", 80, 100, 180, 4),
         new("大型客运船", 160, 90, 360, 7), new("高速客运船", 100, 140, 520, 10),
-        new("豪华特急船", 80, 180, 900, 16), new("巨型星际客轮", 320, 110, 1500, 22)
+        new("豪华特急船", 80, 180, 900, 16), new("巨型星际客轮", LargestHull, 110, 1500, 22)
     };
     internal readonly List<Itinerary> Routes = new();
     internal readonly List<Vessel> Ships = new();
@@ -99,7 +99,7 @@ internal sealed class Fleet
         return result;
     }
 
-    internal void Validate(Ledger ledger, int day)
+    internal void Validate(Ledger ledger, int day, int version = Ledger.CurrentVersion)
     {
         if (NextShip < 1 || NextLine < 1 || Ships.Count > MaxShips || Routes.Count > MaxLines) throw Ledger.Invalid();
         int last = 0;
@@ -110,12 +110,13 @@ internal sealed class Fleet
             last = route.Id;
         }
         last = 0;
+        long dailyLimit = 9L * HistoricalRules.Capacity(version, 4);
         foreach (var v in Ships)
         {
             if (v.Id <= last || v.Id >= NextShip || (uint)v.Model >= Models.Length || (uint)v.Class > 2 ||
                 (v.Line == 0 && v.Class != 0) || v.Days < 0 || v.Days > day || v.Riders < 0 ||
-                v.Riders > 9L * Traffic.Seats(2, 4) * v.Days || v.Earnings < -(long)v.Spec.Upkeep * v.Days ||
-                v.Earnings > 9L * Traffic.Seats(2, 4) * v.Days) throw Ledger.Invalid();
+                v.Riders > dailyLimit * v.Days || v.Earnings < -(long)v.Spec.Upkeep * v.Days ||
+                v.Earnings > dailyLimit * v.Days) throw Ledger.Invalid();
             if (v.Line != 0) Route(v.Line);
             last = v.Id;
         }
@@ -133,7 +134,7 @@ internal sealed class Fleet
             buffer.Append(FormattableString.Invariant($";S{v.Id},{v.Model},{v.Line},{v.Class},{v.Days},{v.Riders},{v.Earnings}"));
     }
 
-    internal void Read(string data, Ledger ledger, int day)
+    internal void Read(string data, Ledger ledger, int day, int version)
     {
         var rows = data.Split(';');
         if (rows.Length > 1 + MaxLines + MaxShips) throw Ledger.Invalid();
@@ -159,7 +160,7 @@ internal sealed class Fleet
                     Days = Num(4), Riders = riders, Earnings = net });
             else throw Ledger.Invalid();
         }
-        Validate(ledger, day);
+        Validate(ledger, day, version);
     }
 
     internal void Settle(Traffic traffic)

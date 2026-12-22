@@ -108,7 +108,7 @@ internal static partial class Program
 
         var single = Today();
         Report("01 weekday", single);
-        Check(Cash() == 0 && State().StartsWith("8|1100000000|0,4,1,0,0,0,1,-1,0,1,2,0|"), "exact funds and duplicate construction");
+        Check(Cash() == 0 && State().StartsWith("9|1100000000|0,4,1,0,0,0,1,-1,0,1,2,0|"), "exact funds and duplicate construction");
         Check(Balanced(single) && single.Net > 0 && single.Transfers == 0 && single.Trips == single.Lines[0].Riders &&
               single.Revenue == (single.Trips * 16 + 50) / 100 && single.Expenses == 6, "direct passengers and actual receipts");
         var weekend = new Traffic(Read(), 6);
@@ -181,7 +181,7 @@ internal static partial class Program
         ExpectBlocked(() => Ledger.Build(1), "full terminal blocks construction before charging");
         Ledger.Upgrade(0, 1);
         Ledger.Upgrade(0, 1);
-        Check(Cash() == 395 && State().StartsWith("8|2100000000|0,1,1,1,1,10,1,-1,0,1,2,0|"), "migration and stale upgrade confirmation");
+        Check(Cash() == 395 && State().StartsWith("9|2100000000|0,1,1,1,1,10,1,-1,0,1,2,0|"), "migration and stale upgrade confirmation");
         var quote = new Traffic(Read(), 2, 1);
         Check(!Read().Lines[1].Built && Read().Levels[2] == 0 && Cash() == 395, "preview cannot change ledger");
         Ledger.Build(1);
@@ -235,7 +235,7 @@ internal static partial class Program
         Check(State() == "1|1|0|7|3" && Cash() == 100, "paused legacy slot remains untouched");
         Ledger.SetRunning(0, true);
         Sleep();
-        Check(State().StartsWith("8|1100000000|0,1,1,7,3,30,1,-1,0,1,2,0|") && Cash() == 100, "legacy resume preserves paid day and earnings");
+        Check(State().StartsWith("9|1100000000|0,1,1,7,3,30,1,-1,0,1,2,0|") && Cash() == 100, "legacy resume preserves paid day and earnings");
 
         Reset(4, 259);
         const string old = "2|2110000000|0,1,1,3,3,30|1,3,1,3,1,14";
@@ -360,7 +360,7 @@ internal static partial class Program
         ModHelper.SetModData(id, "company", previous);
         Check(Today().Payout == 38 && Read().Land.Rent == 0 && State() == previous, "v0.3 read-only preview and no invented holdings");
         Ledger.Buy(0, 62);
-        Check(State().StartsWith("8|") && Cash() == 170 && Read().Levels[2] == 2 &&
+        Check(State().StartsWith("9|") && Cash() == 170 && Read().Levels[2] == 2 &&
               Read().Lines[1].Frequency == 2 && Read().Lines.Sum(l => l.Earnings) == 82, "v0.3 migration preserves assets and earnings");
         Ledger.Buy(0, 62);
         Check(Cash() == 170 && Read().Land.Plots.Count(p => p.Owned) == 1, "duplicate buy cannot double charge");
@@ -520,7 +520,7 @@ internal static partial class Program
         Check(Read().History.Latest == null && Read().Land.TotalRent == 2 && Read().Lines[0].LastNet == 4 &&
               State() == legacy4, "v0.4 reduced timetable and property load without synthetic history");
         Ledger.SetFrequency(0, 1);
-        Check(Read().Lines[0].LastNet == 4 && Read().History.Latest == null && State().StartsWith("8|"),
+        Check(Read().Lines[0].LastNet == 4 && Read().History.Latest == null && State().StartsWith("9|"),
               "v0.6 still accepts prior reduced cost on an unsettled migrated line");
         var migrated = Today();
         Sleep();
@@ -555,7 +555,7 @@ internal static partial class Program
               "three passenger price sensitivities and independent demand");
         Ledger.Invest(premium);
         ExpectBlocked(() => Ledger.Invest(cheap), "stale fare order");
-        Check(State().StartsWith("8|") && Today().Payout == premium.Result.Payout &&
+        Check(State().StartsWith("9|") && Today().Payout == premium.Result.Payout &&
               Read().History.Latest.Lines[0].Rate == 16 && Cash() == 10000, "v0.5 fare history survives repricing");
         Sleep();
         Ledger.Invest(RouteOrder(0, "标准"));
@@ -582,10 +582,10 @@ internal static partial class Program
               Investment.Recommend(plans, startPair, 59) == null, "affordable central expansion plus extra service pays back in seven days");
         PlayerStore.Instance.playerCash = 59;
         ExpectBlocked(() => Ledger.Invest(combo), "insufficient funds cannot partially apply combined order");
-        PlayerStore.Instance.playerCash = 10000;
+        PlayerStore.Instance.playerCash = 350000;
         Ledger.Invest(combo);
         ExpectBlocked(() => Ledger.Invest(combo), "no duplicate investment");
-        Check(Cash() == 9940 && Today().Payout == combo.Result.Payout && Today().Trips == combo.Result.Trips &&
+        Check(Cash() == 349940 && Today().Payout == combo.Result.Payout && Today().Trips == combo.Result.Trips &&
               Read().Levels[2] == 2 && Read().Lines[1].Frequency == 2, "combined order and simulation agree");
         var basis = Today();
         Check(StationOrder(0, "快速").Result.Demand > basis.Demand &&
@@ -607,12 +607,12 @@ internal static partial class Program
               Read().History.Latest.Retail == shop.Retail && Read().History.Latest.Paid == shop.Payout &&
               Cash() == before - 210 + shop.Payout, "retail and upkeep reconcile once with real station use");
         for (int level = 1; level <= 5; level++) Ledger.Upgrade(1, level);
-        Check(Read().Levels[1] == 5 && !Read().CanUpgrade(1) && Today().Stops[1].Capacity == 1800 &&
+        Check(Read().Levels[1] == 5 && !Read().CanUpgrade(1) && Today().Stops[1].Capacity == 24000 &&
               Infrastructure.Slots(5) == 3, "low-degree terminal can grow to level five");
         Ledger.Invest(StationOrder(1, "快速"));
         Ledger.Invest(StationOrder(1, "自动"));
         Ledger.Invest(StationOrder(1, "观景"));
-        Check(Today().Stops[1].Capacity == 2340 && Today().Maintenance == 8, "three distinct slots at central terminal");
+        Check(Today().Stops[1].Capacity == 31200 && Today().Maintenance == 8, "three distinct slots at central terminal");
         Ledger.SetRunning(0, false);
         Ledger.SetRunning(1, false);
         Check(Today().Retail == 0 && Today().Maintenance == 0, "idle terminals cannot earn or incur operating costs");
@@ -645,7 +645,7 @@ internal static partial class Program
                   Today().Lines[1].Minutes == upgrade.Result.Lines[1].Minutes && Infrastructure.Value(Read()) == value + upgrade.Cost,
                   "commissioned after exactly " + upgrade.Nights + " nights including ES3 replay");
         }
-        Check(Today().Lines[1].Capacity == 792 && Today().Lines[1].Minutes == 9 &&
+        Check(Today().Lines[1].Capacity == 7040 && Today().Lines[1].Minutes == 9 &&
               Today().Lines[1].Cost > 16 && Balanced(Today()), "jump corridor still constrained by terminals");
         var intact = State();
         foreach (string bad in new[] { intact.Replace("|FE", "|F!"), intact.Replace("|FE", "|F7"),
@@ -681,7 +681,7 @@ internal static partial class Program
               Read().History.Latest.Maintenance == 0 && Read().Lines[14].Grade == 2 &&
               Today().Net < weak.Net, "overbuilding a weak route raises losses without debiting the shop");
 
-        Reset(48, 100000);
+        Reset(48, 5000000);
         ModHelper.SetModData(id, "company", metropolis);
         for (int i = 0; i < 10; i++)
         {
