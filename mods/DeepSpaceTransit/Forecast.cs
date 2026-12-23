@@ -12,7 +12,7 @@ internal sealed class Forecast
     private readonly Dictionary<(int route, int frequency), Traffic> previews = new();
     private (bool station, int id) selection;
     private List<Investment> options;
-    private (int line, int kind) purchaseTarget;
+    private (int line, int kind, ServiceSpan span) purchaseTarget;
     private Investment[] purchases;
     private Estate tomorrow;
     private bool advanced;
@@ -52,13 +52,13 @@ internal sealed class Forecast
     }
 
     // Compare only on request. Changing lines never retains another six schedules.
-    internal Investment[] PurchaseOptions(int line, int kind)
+    internal Investment[] PurchaseOptions(int line, int kind, ServiceSpan span = default)
     {
-        if (purchases != null && purchaseTarget == (line, kind)) return purchases;
+        if (purchases != null && purchaseTarget.Equals((line, kind, span))) return purchases;
         var table = new Investment[Fleet.Models.Length];
         for (int i = 0; i < table.Length; i++)
-            table[i] = Investment.Purchase(State, day, i, line, kind);
-        purchaseTarget = (line, kind);
+            table[i] = Investment.Purchase(State, day, i, line, kind, span: span);
+        purchaseTarget = (line, kind, span);
         return purchases = table;
     }
 

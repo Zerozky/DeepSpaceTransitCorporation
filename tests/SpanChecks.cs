@@ -47,6 +47,21 @@ internal static partial class Program
         truncate.Limited = 0;
         Check(Rejected(() => Investment.Configure(state, 1, truncate)) && encoded == state.Encode(),
             "removing a short turn terminus cannot silently reassign ships");
+        var shifts = new Turnaround(state.Fleet, 1, shortTurn);
+        shifts.Move(0, 5);
+        shifts.Move(1, -5);
+        var quote = Investment.Roster(state, 1, shifts);
+        shifts.Move(0, -1);
+        var changed = state.CopyForPlan();
+        quote.Apply(changed, false);
+        Check(changed.Fleet.Ship(1).Span.Equals(shortTurn) && changed.Fleet.Ship(4).Span.Full &&
+              changed.Fleet.Ship(6).Span.Equals(shortTurn) && state.Encode() == encoded,
+              "one quote snapshots clamped moves across multiple classes");
+        var view = new Forecast(state, 1);
+        var models = view.PurchaseOptions(1, 2, shortTurn);
+        Check(models.All(m => m.Result.Runs.Last().Ship.Span.Equals(shortTurn)) &&
+            view.PurchaseOptions(1, 2).All(m => m.Result.Runs.Last().Ship.Span.Full),
+            "purchase comparison cache includes running interval");
         var broken = state.CopyForPlan();
         broken.Lines[line.Edge(0)].Running = false;
         var remaining = new Traffic(broken, 1);
