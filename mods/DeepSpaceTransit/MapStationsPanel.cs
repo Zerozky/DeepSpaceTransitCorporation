@@ -36,7 +36,9 @@ public sealed partial class TransitPanel
         int color = LayerColor(id, true);
         if (layer == Layer.Network && (subcenter || core) && stop.Blocked == 0)
             color = subcenter ? Gold : Blue;
-        Mark(Box(x - 47, y - 18, 94, 36, color).rectTransform, .09f);
+        var frame = Box(x - 47, y - 18, 94, 36, color);
+        stationFrames.Add((frame, color));
+        Mark(frame.rectTransform, .09f);
         var marker = Button(x - 45, y - 16, 90, 32, location.Short, () => SelectStation(id), Panel, White, 15);
         var glyph = DistrictGlyph(id, area.Focus);
         int iconSize = 16 + area.Level * 2;
@@ -68,7 +70,7 @@ public sealed partial class TransitPanel
             Mark(hub.rectTransform, .28f);
         }
         if (layer == Layer.Network && traffic.Dispatch && stop.Fast)
-            Mark(Glyph(TransitGlyph.Fast, x + 31, y - 5, 11, Gold).rectTransform, .2f);
+            Mark(Glyph(TransitGlyph.Fast, x + 31, y - 18, 11, Gold).rectTransform, .2f);
         stationButtons.Add(marker);
         string info = layer switch
         {

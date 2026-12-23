@@ -39,6 +39,7 @@ public sealed partial class TransitPanel
         hintBox = null;
         hintLabel = null;
         stationButtons.Clear();
+        stationFrames.Clear();
         symbols.Clear();
         routeFrames.Clear();
         ships.Clear();
@@ -151,6 +152,7 @@ public sealed partial class TransitPanel
     private const float MapWidth = 3820, MapHeight = 2800, ViewWidth = 620, ViewHeight = 308;
     private const float Overview = ViewHeight / MapHeight;
     private readonly List<(Image background, TMPro.TMP_Text text)> stationButtons = new();
+    private readonly List<(Image frame, int color)> stationFrames = new();
     private readonly List<Image> routeFrames = new();
     private System.Action refreshSelection;
     private RailwayScroll mapScroll;
@@ -227,8 +229,9 @@ public sealed partial class TransitPanel
         {
             bool selected = route < 0 ? station == i : Network.Routes[route].Other(i) >= 0;
             var button = stationButtons[i];
-            button.background.color = Tint(selected ? Blue : Panel);
-            button.text.color = Tint(selected ? Ink : White);
+            button.background.color = Tint(selected ? Tile : Panel);
+            var border = stationFrames[i];
+            border.frame.color = Tint(selected ? White : border.color);
         }
         for (int i = 0; i < routeFrames.Count; i++) routeFrames[i].enabled = route == i;
         RefreshCommuteOverlay();
