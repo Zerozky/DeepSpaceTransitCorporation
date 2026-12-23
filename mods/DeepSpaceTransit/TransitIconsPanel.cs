@@ -6,7 +6,8 @@ namespace DeepSpaceTransit;
 internal enum TransitGlyph
 {
     Network, Population, Price, Riders, Congestion, Services, Commute,
-    Home, Office, Mall, Hotel, Industry, Hub, Subcenter, Land, Shop, Fast, Arrow, Back
+    Home, Office, Mall, Hotel, Industry, Hub, Subcenter, Land, Shop, Fast, Arrow, Back,
+    Outpost, Town, Metropolis
 }
 
 // All symbols share one small atlas. Transparent windows and punched-out
@@ -24,7 +25,7 @@ internal static class TransitIcons
 
     private static void CreateAtlas()
     {
-        int count = (int)TransitGlyph.Back + 1;
+        int count = (int)TransitGlyph.Metropolis + 1;
         int width = Pitch * Columns, height = Pitch * ((count + Columns - 1) / Columns);
         var pixels = new Color32[width * height];
         for (int i = 0; i < count; i++)
@@ -83,6 +84,20 @@ internal static class TransitIcons
         }
         switch (glyph)
         {
+            case TransitGlyph.Outpost:
+            case TransitGlyph.Town:
+            case TransitGlyph.Metropolis:
+                bool big = glyph == TransitGlyph.Metropolis;
+                bool small = glyph == TransitGlyph.Outpost;
+                for (int tower = 0; tower < 4; tower++)
+                {
+                    int x = tower * 4;
+                    int height = (tower * 3 + 1) % 5 + (small ? 3 : big ? 10 : 6);
+                    Box(x, 16 - height, 3, height, tower % 2 == 0 ? (byte)185 : (byte)255);
+                    for (int row = 17 - height; row < 15; row += 3) Box(x + 1, row, 1, 1, 0);
+                }
+                if (big) Box(5, 0, 1, 3);
+                break;
             case TransitGlyph.Network:
                 Line(3, 11, 7, 4); Line(7, 4, 12, 9); Line(3, 11, 12, 9);
                 Box(1, 10, 4, 4); Box(6, 2, 4, 4); Box(11, 8, 4, 4);

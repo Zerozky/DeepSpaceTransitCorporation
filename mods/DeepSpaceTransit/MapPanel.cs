@@ -430,7 +430,7 @@ public sealed partial class TransitPanel
     {
         string legend = layer switch
         {
-            Layer.Cities => "常住人口    /    绿 <2 万    黄 2–5 万    红 ≥5 万",
+            Layer.Cities => "常住人口   绿 <2 万   黄 2–5 万   红 ≥5 万     楼群随城市升级，灰色表示人口回落",
             Layer.Services => "运营线路按颜色区分    /    船窗 1 普通    2 急行    3 特急",
             Layer.Price => "每块地价    /    绿 80 以下    黄 80–149    红 150 起    ·    线中为编号",
             Layer.Riders => "预计站点吞吐与航线载客    /    按使用率着色    黄 ≥70%    红 ≥95%",
@@ -438,8 +438,17 @@ public sealed partial class TransitPanel
             _ => ""
         };
         DrawJumps();
-        if (layer == Layer.Commute) DrawCommuteLegend();
-        else if (layer != Layer.Network)
+        if (layer == Layer.Network)
+        {
+            Glyph(TransitGlyph.Hub, 20, 433, 13, Blue);
+            Glyph(TransitGlyph.Subcenter, 119, 433, 13, Gold);
+            Glyph(TransitGlyph.Fast, 221, 433, 13, Gold);
+            Label(37, 433, 80, 14, "核心站", Dim, 12);
+            Label(136, 433, 80, 14, "副中心", Dim, 12);
+            Label(238, 433, 380, 14, "快车停靠        站内图标表示主导产业，悬停可看详情", Dim, 12);
+        }
+        else if (layer == Layer.Commute) DrawCommuteLegend();
+        else
         {
             bool suspended = !traffic.Dispatch && traffic.Expenses > 0 &&
                 layer is Layer.Riders or Layer.Congestion or Layer.Services;

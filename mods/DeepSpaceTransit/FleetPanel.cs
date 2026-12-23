@@ -125,6 +125,14 @@ public sealed partial class TransitPanel
         if (fleetLine != 0)
         {
             var active = fleet.Route(fleetLine);
+            IconButton(TransitGlyph.Services, 171, 342, 132, 36, "查看配船", () =>
+            {
+                if (shipFilter != fleetLine) fleetSelection.Clear();
+                shipFilter = fleetLine;
+                revealSelected = false;
+                shipPage = 0;
+                ShowFleetPage(FleetPage.Ships);
+            }, Tile, Blue, 15);
             IconButton(TransitGlyph.Riders, 312, 342, 151, 36, "运营分析", () => { analysisOpen = true; Draw(); }, Blue, Ink, 15);
             if (active.Path.Length > 2)
                 IconButton(TransitGlyph.Services, 473, 342, 151, 36, "大小交路", StartTurns, Gold, Ink, 15);
@@ -597,8 +605,10 @@ public sealed partial class TransitPanel
             fleetShip = ship.Id;
             var run = traffic.Runs.Find(r => r.Ship.Id == ship.Id);
             Label(654, 55, 276, 30, $"#{ship.Id:00}   {ship.Spec.Name}", White, 19);
-            Label(654, 87, 276, 25, ship.Line == 0 ? "在港闲置" : (ship.Span.Full ? fleet.Route(ship.Line).Name : ship.Span.Title(fleet.Route(ship.Line))) + " · " +
-                Fleet.Classes[ship.Class] + (run == null || !traffic.Dispatch ? " 停航" : ""), Blue, 15);
+            string title = ship.Line == 0 ? "在港闲置" : fleet.Route(ship.Line).Name + " · " + Fleet.Classes[ship.Class] +
+                (run == null || !traffic.Dispatch ? " 停航" : "");
+            Label(654, 83, 276, 29, ship.Span.Full ? title : title + "\n" + ship.Span.Title(fleet.Route(ship.Line)),
+                Blue, ship.Span.Full ? 15 : 12);
             Label(654, 114, 276, 26, $"运营 {ship.Days} 天   载客 {ship.Riders}   净额 {Signed(ship.Earnings)}", Dim, 14);
             Label(654, 140, 276, 25, run == null ? "今日无排班" :
                 !traffic.Dispatch ? $"停班保护，免收维护费 {run.Maintenance} 点" :

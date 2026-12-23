@@ -41,6 +41,15 @@ public sealed partial class TransitPanel
         Mark(frame.rectTransform, .09f);
         var marker = Button(x - 45, y - 16, 90, 32, location.Short, () => SelectStation(id), Panel, White, 15);
         var glyph = DistrictGlyph(id, area.Focus);
+        if (layer == Layer.Cities)
+        {
+            var skyline = area.Level >= 5 ? TransitGlyph.Metropolis : area.Level >= 3 ? TransitGlyph.Town : TransitGlyph.Outpost;
+            int tint = ledger.Land.Region.Trend(id).population < 0 ? Planned : DistrictTint(glyph);
+            // Shared silhouettes keep the station name and central hub badge clear.
+            Glyph(skyline, x - 41, y - 46, 28, tint);
+            if (area.Level >= 3 || subcenter || core)
+                Glyph(skyline, x + 13, y - 46, 28, tint).rectTransform.localScale = new Vector3(-1, 1, 1);
+        }
         int iconSize = 16 + area.Level * 2;
         var icon = Glyph(glyph, x - 30 - iconSize / 2f, y - iconSize / 2f, iconSize, DistrictTint(glyph));
         Mark(icon.rectTransform, .42f);
