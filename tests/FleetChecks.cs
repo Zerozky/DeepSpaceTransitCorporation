@@ -4,8 +4,40 @@ using DeepSpaceTransit;
 
 internal static partial class Program
 {
+    private static void CheckFleetPages()
+    {
+        Check(TransitPanel.ShipRange(59, 0) == (0, 3, 0, 24) &&
+            TransitPanel.ShipRange(59, 1) == (1, 3, 24, 48) &&
+            TransitPanel.ShipRange(59, 2) == (2, 3, 48, 59), "59 ships fill two pages and 11 final slots");
+        Check(TransitPanel.ShipRange(0, 2) == (0, 0, 0, 0) &&
+            TransitPanel.ShipRange(24, 2) == (0, 1, 0, 24) &&
+            TransitPanel.ShipRange(48, -1) == (0, 2, 0, 24), "ship pages clamp after filters and removals");
+        bool contiguous = true;
+        for (int count = 1; count <= 517; count++)
+        {
+            int next = 0;
+            for (int page = 0; page < (count + 23) / 24; page++)
+            {
+                var range = TransitPanel.ShipRange(count, page);
+                contiguous &= range.page == page && range.start == next && range.end > next && range.end <= next + 24;
+                next = range.end;
+            }
+            contiguous &= next == count;
+        }
+        Check(contiguous, "fleet pagination covers 1 to 517 ships once each");
+        var fleet = new Fleet();
+        for (int id = 1; id <= 59; id++)
+            fleet.Ships.Add(new Vessel { Id = id, Line = id % 7, Model = id % 6, Class = id % 7 == 0 ? 0 : id % 3 });
+        var sorted = TransitPanel.OrderedShips(fleet);
+        Check(Enumerable.Range(0, 8).All(line => TransitPanel.OrderedShips(fleet, line)
+                .SequenceEqual(sorted.Where(ship => ship.Line == line))) &&
+            fleet.Ships.Select(ship => ship.Id).SequenceEqual(Enumerable.Range(1, 59)),
+            "idle, assigned and empty filters preserve roster sorting and simulation order");
+    }
+
     private static void CheckFleet(Action sleep, Action save, Action restore)
     {
+        CheckFleetPages();
         CheckFleetDecisions();
         Reset(2, 350000);
         Ledger Read() => Ledger.Load(StoreStation.GetDayCounter());

@@ -52,6 +52,8 @@ public sealed partial class TransitPanel
             "首次结算后开始记录迁移与发展趋势。点击表头排序，选择城市查看发展条件。", Dim, 15);
     }
 
+    private const int CitiesPerPage = 12;
+
     private void DrawCityList(int[] order, bool history, Action refreshList, Action refreshDetails)
     {
         var region = ledger.Land.Region;
@@ -63,7 +65,7 @@ public sealed partial class TransitPanel
         };
         Array.Sort(order, (a, b) => Value(a) == Value(b) ? a.CompareTo(b) : Value(b).CompareTo(Value(a)));
         void Sort(int x, int w, string name, CitySort mode) =>
-            Button(x, 118, w, 26, name, () => { if (citySort != mode) { citySort = mode; refreshList(); } }, citySort == mode ? Teal : Tile,
+            Button(x, 118, w, 26, name, () => { if (citySort != mode) { citySort = mode; cityPage = 0; refreshList(); } }, citySort == mode ? Teal : Tile,
                 citySort == mode ? Ink : White, 14);
         Label(20, 118, 96, 26, "城市 / 等级", Dim, 14);
         Sort(128, 92, "人口", CitySort.People);
@@ -71,24 +73,25 @@ public sealed partial class TransitPanel
         Sort(322, 88, "七日净增", CitySort.Trend);
         Sort(415, 67, "繁荣", CitySort.Prosperity);
         Label(500, 118, 115, 26, "主导产业", Dim, 14);
-        Pager(500, 412, cityPage, (order.Length + 8) / 9, p => { cityPage = p; refreshList(); });
-        for (int rank = cityPage * 9; rank < order.Length && rank < cityPage * 9 + 9; rank++)
+        Pager(500, 412, cityPage, (order.Length + CitiesPerPage - 1) / CitiesPerPage, p => { cityPage = p; refreshList(); });
+        int start = cityPage * CitiesPerPage;
+        for (int rank = start; rank < order.Length && rank < start + CitiesPerPage; rank++)
         {
-            int id = order[rank], y = 149 + rank % 9 * 29;
+            int id = order[rank], y = 146 + (rank - start) * 22;
             var area = areas[id];
             int delta = region.Trend(id).population;
             bool selected = id == station;
-            Button(12, y, 613, 27, "", () => { station = id; route = -1; refreshList(); refreshDetails(); },
+            Button(12, y, 613, 21, "", () => { station = id; route = -1; refreshList(); refreshDetails(); },
                 selected ? Blue : rank % 2 == 0 ? Panel : Grid);
             int ink = selected ? Ink : White;
-            Label(22, y, 98, 27, Network.Stations[id].Short + "  L" + area.Level, ink, 15);
+            Label(22, y, 98, 21, Network.Stations[id].Short + "  L" + area.Level, ink, 14);
             void Number(int x, int w, string value, int color) =>
-                Label(x, y, w, 27, value, selected ? Ink : color, 15, TextAlignmentOptions.MidlineRight);
+                Label(x, y, w, 21, value, selected ? Ink : color, 14, TextAlignmentOptions.MidlineRight);
             Number(128, 80, $"{area.Population:N0}", White);
             Number(225, 80, $"{area.Jobs:N0}", White);
             Number(322, 76, history ? Signed(delta) : "—", delta < 0 ? Coral : delta > 0 ? Teal : Dim);
             Number(415, 53, area.Prosperity.ToString(), Gold);
-            Label(500, y, 118, 27, Speciality(id), selected ? Ink : Dim, 15);
+            Label(500, y, 118, 21, Speciality(id), selected ? Ink : Dim, 14);
         }
     }
 

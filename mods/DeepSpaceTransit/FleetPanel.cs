@@ -86,11 +86,22 @@ public sealed partial class TransitPanel
             bool chosen = l.Id == fleetLine;
             Button(x, y, 302, 34, "", () => { fleetLine = l.Id; Draw(); }, chosen ? Blue : Tile);
             Box(x, y, 6, 34, Fleet.Color(l.Color));
-            Label(x + 14, y, 179, 34, l.Name, chosen ? Ink : White);
+            Label(x + 14, y, 166, 34, l.Name, chosen ? Ink : White, 15);
             int assigned = fleet.Ships.FindAll(v => v.Line == l.Id).Count;
             bool running = traffic.Runs.Exists(r => r.Route.Id == l.Id);
             string status = l.Paused ? "暂停" : assigned == 0 ? "待配船" : !running ? "航段停运" : $"{assigned} 艘";
-            Label(x + 191, y, 100, 34, status, chosen ? Ink : running ? Teal : Gold, 15, TextAlignmentOptions.MidlineRight);
+            if (running)
+            {
+                int used = 0, seats = 0;
+                foreach (var run in traffic.Runs)
+                {
+                    if (run.Route.Id != l.Id) continue;
+                    foreach (int n in run.Used) used += n;
+                    foreach (int n in run.Quota) seats += n;
+                }
+                if (seats > 0) status += $"  {100 * used / seats}%";
+            }
+            Label(x + 182, y, 112, 34, status, chosen ? Ink : running ? Teal : Gold, 14, TextAlignmentOptions.MidlineRight);
         }
         if (fleet.Routes.Count < Fleet.MaxLines)
             Button(12, 342, 150, 36, "新建运营线路", () =>
@@ -181,6 +192,8 @@ public sealed partial class TransitPanel
     {
         fleetSelection.Clear();
         shipPage = 0;
+        shipFilter = -1;
+        showFilters = false;
         purchaseModel = -1;
         purchaseQuantity = 1;
         chooseLine = chooseModel = keepLines = keepKinds = revealSelected = false;
@@ -189,6 +202,7 @@ public sealed partial class TransitPanel
     private void ShowFleetPage(FleetPage mode)
     {
         chooseLine = chooseModel = keepLines = keepKinds = false;
+        showFilters = false;
         fleetPage = mode;
         Draw();
     }
@@ -375,12 +389,23 @@ public sealed partial class TransitPanel
         });
     }
     private bool revealSelected;
-    private const int ShipsPerPage = 8;
+    private const int ShipRows = 12;
+    internal const int ShipsPerPage = ShipRows * 2;
+    private int shipFilter = -1;
+    private bool showFilters;
+
+    internal static (int page, int pages, int start, int end) ShipRange(int count, int requested)
+    {
+        int pages = (count + ShipsPerPage - 1) / ShipsPerPage;
+        int page = Math.Clamp(requested, 0, Math.Max(0, pages - 1));
+        int start = page * ShipsPerPage;
+        return (page, pages, start, Math.Min(start + ShipsPerPage, count));
+    }
 
     // Fleet.Ships remains in save order. The simulator uses this order to break exact fare/time ties.
-    internal static List<Vessel> OrderedShips(Fleet fleet)
+    internal static List<Vessel> OrderedShips(Fleet fleet, int filter = -1)
     {
-        var sorted = new List<Vessel>(fleet.Ships);
+        var sorted = filter < 0 ? new List<Vessel>(fleet.Ships) : fleet.Ships.FindAll(v => v.Line == filter);
         sorted.Sort((a, b) =>
         {
             int c = (a.Line == 0 ? int.MaxValue : a.Line).CompareTo(b.Line == 0 ? int.MaxValue : b.Line);
@@ -391,61 +416,137 @@ public sealed partial class TransitPanel
         return sorted;
     }
 
+    // The roster filter is independent of the destination of a dispatch order.
+    private void DrawShipFilters(Fleet fleet)
+    {
+        Label(16, 96, 484, 28, "按当前配属筛选    /    更换筛选将清空勾选", Dim, 14);
+        Button(536, 96, 88, 28, "取消", () => { showFilters = false; Draw(); }, Tile, White, 14);
+        int index = 0;
+        void Option(int id, string name, int count, int color)
+        {
+            int x = 12 + index % 2 * 310, y = 135 + index / 2 * 43;
+            index++;
+            bool selected = shipFilter == id;
+            Button(x, y, 304, 36, "", () =>
+            {
+                if (shipFilter != id)
+                {
+                    fleetSelection.Clear();
+                    shipFilter = id;
+                    shipPage = 0;
+                }
+                showFilters = false;
+                Draw();
+            }, selected ? Blue : Tile);
+            Box(x, y, 5, 36, color);
+            Label(x + 14, y, 203, 36, name, selected ? Ink : White, 15);
+            Label(x + 210, y, 84, 36, $"{count} 艘", selected ? Ink : Teal, 14, TextAlignmentOptions.MidlineRight);
+        }
+        Option(-1, "全部船只", fleet.Ships.Count, Blue);
+        Option(0, "归港闲置", fleet.Ships.FindAll(v => v.Line == 0).Count, Planned);
+        foreach (var line in fleet.Routes)
+            Option(line.Id, line.Name, fleet.Ships.FindAll(v => v.Line == line.Id).Count, Fleet.Color(line.Color));
+    }
+
     private void DrawShips()
     {
         var fleet = ledger.Fleet;
-        var sorted = OrderedShips(fleet);
+        if (showFilters)
+        {
+            DrawShipFilters(fleet);
+            Label(654, 76, 278, 92, "按飞船现在运行的线路查找。\n不会改变调配目标或已有排班。", Dim, 15);
+            return;
+        }
+        if (revealSelected || (shipFilter > 0 && !fleet.Routes.Exists(l => l.Id == shipFilter)))
+            shipFilter = -1;
+        var sorted = OrderedShips(fleet, shipFilter);
         if (revealSelected)
         {
             shipPage = Math.Max(0, sorted.FindIndex(v => v.Id == fleetShip)) / ShipsPerPage;
             revealSelected = false;
         }
-        int pages = (sorted.Count + ShipsPerPage - 1) / ShipsPerPage;
-        shipPage = Math.Min(shipPage, Math.Max(0, pages - 1));
-        int start = shipPage * ShipsPerPage, end = Math.Min(start + ShipsPerPage, sorted.Count);
+        var range = ShipRange(sorted.Count, shipPage);
+        shipPage = range.page;
+        string filter = shipFilter < 0 ? "全部船只" : shipFilter == 0 ? "归港闲置" : fleet.Route(shipFilter).Name;
+        Button(12, 405, 161, 30, filter + "  ▾", () =>
+        {
+            showFilters = true;
+            chooseLine = chooseModel = false;
+            Draw();
+        }, Tile, Blue, 13);
+        var countLabel = Label(356, 405, 136, 30, "", Teal, 13, TextAlignmentOptions.Midline);
+        Pager(499, 407, shipPage, range.pages, page => { shipPage = page; Draw(); });
+
+        // Updating a checkbox never recreates the other rows or re-reads the save.
+        var paint = new List<Action>();
+        Action refreshDetails = null;
+        void SelectionChanged()
+        {
+            if (fleetSelection.Count == 0) chooseModel = false;
+            foreach (var update in paint) update();
+            countLabel.text = $"已选 {fleetSelection.Count} / {sorted.Count} 艘";
+            refreshDetails?.Invoke();
+        }
         if (sorted.Count == 0)
-            Label(18, 140, 602, 40, "尚无自购船。点「采购中心」选择第一艘飞船。", Dim);
+            Label(18, 140, 602, 40, shipFilter < 0 ? "尚无自购船。点「采购中心」选择第一艘飞船。" : "此配属下没有飞船，可在左下角切换筛选。", Dim);
         else
         {
-            Label(19, 90, 120, 24, "勾选    船号", Dim, 14);
-            Label(143, 90, 192, 24, "运营线路", Dim, 14);
-            Label(334, 90, 72, 24, "种别", Dim, 14);
-            Label(412, 90, 148, 24, "船型", Dim, 14);
-            Label(555, 90, 68, 24, "日维护", Dim, 14);
-            for (int i = start; i < end; i++)
+            for (int column = 0; column < 2; column++)
             {
+                int x = 12 + column * 310;
+                Label(x + 27, 88, 44, 22, "船号", Dim, 13);
+                Label(x + 78, 88, 86, 22, "当前线路", Dim, 13);
+                Label(x + 159, 88, 34, 22, "种别", Dim, 13);
+                Label(x + 191, 88, 70, 22, "船型", Dim, 13);
+                Label(x + 270, 88, 30, 22, "维护", Dim, 13);
+            }
+            for (int i = range.start; i < range.end; i++)
+            {
+                int slot = i - range.start;
+                int x = 12 + slot / ShipRows * 310, y = 111 + slot % ShipRows * 24;
                 var v = sorted[i];
-                bool selected = fleetSelection.Contains(v.Id);
-                int y = 117 + (i - start) * 35;
                 var line = v.Line == 0 ? null : fleet.Route(v.Line);
-                Button(12, y, 36, 31, selected ? "√" : "", () =>
+                var check = Button(x, y, 23, 22, "", () =>
                 {
                     if (!fleetSelection.Add(v.Id)) fleetSelection.Remove(v.Id);
-                    Draw();
-                }, selected ? Teal : Planned, Ink);
-                Button(52, y, 572, 31, "", () =>
+                    SelectionChanged();
+                }, Planned, Ink, 14);
+                var row = Button(x + 25, y, 279, 22, "", () =>
                 {
                     fleetSelection.Clear();
                     fleetSelection.Add(v.Id);
-                    Draw();
-                }, selected ? Blue : Tile);
-                int fg = selected ? Ink : White;
-                Label(61, y, 72, 31, $"#{v.Id:00}", fg, 14);
-                if (line != null) Box(133, y + 5, 4, 21, Fleet.Color(line.Color));
-                Label(143, y, 190, 31, line?.Name ?? "归港闲置", fg, 15);
-                Label(334, y, 74, 31, line == null ? "—" : Fleet.Classes[v.Class], fg, 15);
-                Label(412, y, 136, 31, v.Spec.Name, fg, 15);
-                Label(555, y, 64, 31, v.Spec.Upkeep.ToString(), fg, 15);
+                    SelectionChanged();
+                });
+                if (line != null) Box(x + 71, y + 3, 3, 16, Fleet.Color(line.Color));
+                var number = Label(x + 27, y, 43, 22, $"#{v.Id:00}", White, 13);
+                var name = Label(x + 78, y, 78, 22, line?.Name ?? "归港闲置", White, 13);
+                name.overflowMode = number.overflowMode = TextOverflowModes.Ellipsis;
+                var kind = Label(x + 159, y, 33, 22, line == null ? "—" : Fleet.Classes[v.Class], White, 13);
+                var model = Label(x + 191, y, 80, 22, v.Spec.Name, White, 13);
+                var cost = Label(x + 272, y, 26, 22, v.Spec.Upkeep.ToString(), White, 13, TextAlignmentOptions.MidlineRight);
+                paint.Add(() =>
+                {
+                    bool on = fleetSelection.Contains(v.Id);
+                    check.background.color = Tint(on ? Teal : Planned);
+                    check.text.text = on ? "√" : "";
+                    row.background.color = Tint(on ? Blue : slot % 2 == 0 ? Tile : Grid);
+                    number.color = name.color = model.color = cost.color = Tint(on ? Ink : White);
+                    kind.color = Tint(on ? Ink : v.Class == 2 ? Gold : v.Class == 1 ? Teal : Dim);
+                });
             }
-            Button(12, 404, 106, 31, "勾选本页", () =>
+            Button(178, 405, 84, 30, "勾选本页", () =>
             {
-                for (int i = start; i < end; i++) fleetSelection.Add(sorted[i].Id);
-                Draw();
-            }, Tile, Blue, 15);
-            Button(125, 404, 96, 31, "清空选择", () => { fleetSelection.Clear(); Draw(); }, Tile, White, 15);
-            Label(232, 404, 200, 31, $"已选 {fleetSelection.Count} / {sorted.Count} 艘", Teal, 15);
-            Pager(497, 406, shipPage, pages, value => { shipPage = value; Draw(); });
+                for (int i = range.start; i < range.end; i++) fleetSelection.Add(sorted[i].Id);
+                SelectionChanged();
+            }, Tile, Blue, 13);
+            Button(267, 405, 84, 30, "清空选择", () => { fleetSelection.Clear(); SelectionChanged(); }, Tile, White, 13);
         }
+        SelectionChanged();
+        refreshDetails = CaptureRegion(() => DrawShipDetails(fleet));
+    }
+
+    private void DrawShipDetails(Fleet fleet)
+    {
         if (DrawLineMenu(false)) return;
         if (chooseModel)
         {
@@ -477,7 +578,21 @@ public sealed partial class TransitPanel
         else
         {
             Label(654, 58, 278, 32, $"船队调配    已选 {fleetSelection.Count} 艘", White, 19);
-            Label(654, 96, 278, 65, "点船名可单选，勾选左侧方块可跨页多选。选择「不变」保留各自种别。", Dim, 15);
+            if (fleetSelection.Count == 0)
+                Label(654, 96, 278, 65, "点船名可单选，勾选左侧方块可跨页多选。选择「不变」保留各自种别。", Dim, 15);
+            else
+            {
+                int active = 0, boardings = 0, upkeep = 0;
+                foreach (var run in traffic.Runs)
+                {
+                    if (!fleetSelection.Contains(run.Ship.Id)) continue;
+                    active++;
+                    boardings += run.Boardings;
+                    upkeep += run.Maintenance;
+                }
+                Label(654, 94, 278, 27, $"排班 {active} 艘    计划登船 {boardings} 人次", Blue, 14);
+                Label(654, 124, 278, 27, $"今日维护 {(traffic.Dispatch ? upkeep : 0)} 点", Dim, 14);
+            }
         }
         Label(654, 171, 278, 25, "目标线路与种别", Gold, 15);
         DrawTarget(199, false);

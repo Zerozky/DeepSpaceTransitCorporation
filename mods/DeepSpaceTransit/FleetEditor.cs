@@ -7,7 +7,7 @@ namespace DeepSpaceTransit;
 public sealed partial class TransitPanel
 {
     private int pathPage;
-    private const int CallRows = 7;
+    private const int CallRows = 10;
 
     private void DrawEditor()
     {
@@ -168,16 +168,16 @@ public sealed partial class TransitPanel
         Label(862, 122, 70, 26, "特急", Gold, 14, TextAlignmentOptions.Midline);
         for (int i = pathPage * CallRows; i < n && i < (pathPage + 1) * CallRows; i++)
         {
-            int bit = 1 << i, y = 152 + i % CallRows * 34;
-            Label(652, y, 126, 29, $"{i + 1:00}   {Network.Stations[editing.Path[i]].Short}", i == focus ? Gold : White, 15);
+            int bit = 1 << i, y = 150 + i % CallRows * 24;
+            Label(652, y, 126, 22, $"{i + 1:00}   {Network.Stations[editing.Path[i]].Short}", i == focus ? Gold : White, 14);
             for (int k = 1; k <= 2; k++)
             {
                 int kind = k, x = k == 1 ? 780 : 862;
-                if (i == 0 || i == n - 1) Label(x, y, 70, 29, "停", Dim, 14, TextAlignmentOptions.Midline);
+                if (i == 0 || i == n - 1) Label(x, y, 70, 22, "停", Dim, 14, TextAlignmentOptions.Midline);
                 else
                 {
                     bool calls = editing.Calls(i, k);
-                    Button(x, y, 70, 29, calls ? "停" : "过", () =>
+                    Button(x, y, 70, 22, calls ? "停" : "过", () =>
                     {
                         if (kind == 1) editing.Express ^= bit;
                         else editing.Limited ^= bit;

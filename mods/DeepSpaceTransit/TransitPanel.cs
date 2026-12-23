@@ -346,7 +346,7 @@ public sealed partial class TransitPanel : MonoBehaviour
         Label(432, 180, 190, 23, $"商业 {traffic.Retail}   维护 {traffic.Maintenance}", Gold, 15);
         Label(428, 157, 194, 23, $"票款 {traffic.Revenue}   航运 {traffic.Expenses + traffic.FleetCost}", White, 14);
         Label(432, 203, 190, 23, $"运输净额   {Signed(traffic.Net)}", traffic.Net < 0 ? Coral : Teal);
-        Label(16, 240, 600, 30, "拥堵位置     /     流失人数前四位，点击处理", Gold);
+        Label(16, 240, 600, 30, "拥堵位置     /     按流失人数排列，点击查看详情", Gold);
         int rank = 0;
         var blocks = new System.Collections.Generic.List<(int lost, int id, bool stop)>();
         for (int i = 0; i < traffic.Lines.Length; i++)
@@ -356,18 +356,21 @@ public sealed partial class TransitPanel : MonoBehaviour
         blocks.Sort((a, b) => b.lost.CompareTo(a.lost));
         foreach (var block in blocks)
         {
-            if (rank == 4) break;
+            if (rank == 10) break;
             int id = block.id;
-            string target = block.stop ? Network.Stations[id].Name : $"{id + 1:00}    {Network.Routes[id].Name}";
-            string hint = block.stop ? "航站已满" : "班次满载";
-            Button(12, 274 + rank++ * 36, 614, 32, $"{target}      {hint}      流失 {block.lost} 人",
-                () => { if (block.stop) SelectStation(id); else SelectRoute(id); }, Tile, White);
+            int x = 12 + rank / 5 * 310, y = 270 + rank % 5 * 29;
+            string target = block.stop ? Network.Stations[id].Short + "站" : $"{id + 1:00}  {Network.Routes[id].Name}";
+            Button(x, y, 304, 26, "", () => { if (block.stop) SelectStation(id); else SelectRoute(id); });
+            Label(x + 8, y, 33, 26, $"#{++rank}", Gold, 13);
+            Label(x + 42, y, 147, 26, target, White, 14);
+            Label(x + 190, y, 104, 26, $"流失 {block.lost}", Coral, 14, TextAlignmentOptions.MidlineRight);
         }
         if (rank == 0)
             Label(18, 286, 590, 42, traffic.Demand == 0 ? "开通航线后，这里会显示沿线需求。" : "当前班次能满足全部可达需求。", Dim);
         Label(16, 416, 610, 24, $"普通转快车 {traffic.LocalToFast} 次    /    仅统计已连通站点，换乘分段购票。", Dim, 14);
     }
 
+    private const int AssetRows = 12, AssetsPerPage = AssetRows * 2;
     private int assetPage, cityPage, landPage;
 
     private void Pager(int x, int y, int current, int pages, Action<int> select)
@@ -384,28 +387,28 @@ public sealed partial class TransitPanel : MonoBehaviour
         int value = Infrastructure.Value(ledger);
         Label(162, 50, 156, 34, $"估值 {value:N0}", Gold, 15);
         void Sort(int x, string label, Ranking mode) =>
-            Button(x, 52, 96, 30, label, () => { ranking = mode; Draw(); },
+            Button(x, 52, 96, 30, label, () => { ranking = mode; assetPage = 0; Draw(); },
                 ranking == mode ? Teal : Tile, ranking == mode ? Ink : White, 15);
         Sort(320, "今日试算", Ranking.Forecast);
         Sort(424, "近七日", Ranking.Week);
         Sort(528, "历史累计", Ranking.Lifetime);
-        string hint = ranking == Ranking.Forecast ? (traffic.Dispatch || active == 0 ? "按计划净额排序，点击航线调整班次" : "计划亏损，今日停班。以下为试算净额") :
+        string hint = ranking == Ranking.Forecast ? (traffic.Dispatch || active == 0 ? "按计划净额排序，点航段查看详情" : "计划亏损，今日停班。以下为试算净额") :
             ranking == Ranking.Week ? (ledger.History.Latest == null ? "首次结算后显示" : $"截至第 {ledger.History.Latest.Day} 天的七日实收净额") :
             $"全线累计净额 {Signed(earnings)}，含旧档";
-        Pager(500, 85, assetPage, (count + 15) / 16, p => { assetPage = p; Draw(); });
+        Pager(500, 85, assetPage, (count + AssetsPerPage - 1) / AssetsPerPage, p => { assetPage = p; Draw(); });
         Label(16, 86, 480, 24, hint + (value > 0 ? $"    /    预计日回报率 {100.0 * traffic.Payout / value:F2}%" : ""), Dim, 14);
         if (count == 0) Label(20, 170, 600, 60, "尚未持有航线。返回星图，点编号查看建设报价。", Dim);
         int index = 0;
         foreach (var item in ledger.History.Rank(ledger, traffic, ranking))
         {
-            if (index / 16 != assetPage) { index++; continue; }
-            int id = item.id, x = 14 + index % 16 / 8 * 309, y = 114 + index % 8 * 40;
+            if (index / AssetsPerPage != assetPage) { index++; continue; }
+            int id = item.id, x = 14 + index % AssetsPerPage / AssetRows * 309, y = 115 + index % AssetRows * 27;
             string amount = item.included ? Signed(item.net) : ranking == Ranking.Forecast ? "停运" : "暂无";
             int color = !item.included || item.net == 0 ? Dim : item.net < 0 ? Coral : Teal;
-            Button(x, y, 302, 35, "", () => SelectRoute(id), id == route ? Blue : Tile);
-            Label(x + 9, y, 32, 35, item.included ? $"#{index + 1}" : "—", id == route ? Ink : Gold, 14);
-            Label(x + 46, y, 174, 35, $"{id + 1:00}   {Network.Routes[id].Name}", id == route ? Ink : White, 15);
-            Label(x + 204, y, 90, 35, amount, id == route ? Ink : color, 15, TextAlignmentOptions.MidlineRight);
+            Button(x, y, 302, 25, "", () => SelectRoute(id), id == route ? Blue : Tile);
+            Label(x + 9, y, 32, 25, item.included ? $"#{index + 1}" : "—", id == route ? Ink : Gold, 14);
+            Label(x + 46, y, 174, 25, $"{id + 1:00}   {Network.Routes[id].Name}", id == route ? Ink : White, 14);
+            Label(x + 204, y, 90, 25, amount, id == route ? Ink : color, 14, TextAlignmentOptions.MidlineRight);
             index++;
         }
     }

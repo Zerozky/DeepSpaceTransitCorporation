@@ -67,10 +67,12 @@ public sealed partial class TransitPanel
         return true;
     }
 
+    private const int DistrictColumns = 6, DistrictsPerPage = DistrictColumns * 3;
+
     private void SelectDistrict(int id)
     {
         station = id;
-        landPage = id / 8;
+        landPage = id / DistrictsPerPage;
         route = -1;
         parcel = 0;
         page = Page.Land;
@@ -83,7 +85,7 @@ public sealed partial class TransitPanel
         var area = traffic.Areas[station];
         if (parcel >= Estate.Count(station)) parcel = 0;
         int owned = 0;
-        Pager(506, 54, landPage, (Network.Stations.Length + 7) / 8, p => { landPage = p; Draw(); });
+        Pager(506, 54, landPage, (Network.Stations.Length + DistrictsPerPage - 1) / DistrictsPerPage, p => { landPage = p; Draw(); });
         Label(506, 86, 124, 28, $"本站 {Estate.Count(station)} 宗地", Gold, 15, TMPro.TextAlignmentOptions.Midline);
         for (int i = 0; i < Network.Stations.Length; i++)
         {
@@ -91,10 +93,10 @@ public sealed partial class TransitPanel
             for (int j = 0; j < Estate.Count(i); j++)
                 if (land.Plots[Estate.PlotId(i, j)].Owned) local++;
             owned += local;
-            if (i / 8 != landPage) continue;
+            if (i / DistrictsPerPage != landPage) continue;
             string label = Network.Stations[i].Short + (local > 0 ? $"  {local}" : "");
-            Button(12 + i % 4 * 123, 50 + i % 8 / 4 * 35, 118, 30, label, () => SelectDistrict(id),
-                   i == station ? Blue : Tile, i == station ? Ink : local > 0 ? Teal : White);
+            Button(12 + i % DistrictColumns * 82, 50 + i % DistrictsPerPage / DistrictColumns * 24, 79, 22, label, () => SelectDistrict(id),
+                   i == station ? Blue : Tile, i == station ? Ink : local > 0 ? Teal : White, 13);
         }
         Label(14, 122, 610, 28, $"地价 {land.LandPrice(station)}   指数 {land.Index[station]}    人口 {area.Population:N0}    岗位 {area.Jobs:N0}    繁荣 {area.Prosperity}", White);
         DrawParcels(false);
