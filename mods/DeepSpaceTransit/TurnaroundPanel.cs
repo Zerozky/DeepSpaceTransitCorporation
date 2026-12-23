@@ -13,7 +13,9 @@ public sealed partial class TransitPanel
     private int anchor = -1, patternPage, previewKind;
     private bool choosingPattern;
 
-    private void StartTurns()
+    private void StartTurns() => StartTurns(null);
+
+    private void StartTurns(ServiceSpan? suggested)
     {
         var span = targetSpan ?? default;
         if (fleetPage == FleetPage.Routes)
@@ -21,7 +23,7 @@ public sealed partial class TransitPanel
             var active = ledger.Fleet.Ships.Find(s => s.Line == fleetLine && !s.Span.Full);
             span = active?.Span ?? default;
         }
-        turns = new Turnaround(ledger.Fleet, fleetLine, span);
+        turns = new Turnaround(ledger.Fleet, fleetLine, suggested ?? span);
         anchor = -1;
         patternPage = 0;
         previewKind = fleetKind;
@@ -55,7 +57,7 @@ public sealed partial class TransitPanel
         }
         bool adjust = fleetPage == FleetPage.Routes;
         Label(16, 53, 340, 33, line.Name + "    /    大小交路", Fleet.Color(line.Color), 18);
-        Button(854, 55, 78, 30, "返回", ClosePicker, Tile, White, 14);
+        IconButton(TransitGlyph.Back, 854, 55, 78, 30, "返回", ClosePicker);
         Label(16, 448, 926, 30, notice.Length > 0 ? notice :
             "双向运营，区间两端必停，中途沿用本线停站表。按编号选择同一段，环线以起点为折返点。", notice.Length > 0 ? Gold : Dim, 14);
 
@@ -181,6 +183,7 @@ public sealed partial class TransitPanel
             turns = null;
             targetSpan = selected;
             fleetKind = previewKind;
+            analysisOpen = false;
             fleetPage = FleetPage.Shop;
             compareModels = false;
             Draw();

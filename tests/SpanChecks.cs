@@ -32,6 +32,25 @@ internal static partial class Program
         Check(service.Lines[line.Edge(0)].Departures == service.Runs.Where(r => r.Ship.Span.Full).Sum(r => r.Departures) &&
               service.Lines[line.Edge(1)].Departures == service.Runs.Sum(r => r.Departures),
               "only covered segments receive short-turn departures");
+        var traced = new Traffic(state, 1, analyze: true);
+        var analysis = new LineOperations(line, traced);
+        Check(analysis.Segments.Select((segment, i) => segment.Riders == traced.Lines[line.Edge(i)].Riders &&
+              segment.Seats == traced.Lines[line.Edge(i)].Capacity).All(match => match) &&
+              analysis.Activity.Transfers.Sum() == traced.Transfers && analysis.Boardings == traced.Trips + traced.Transfers &&
+              analysis.Activity.Boarded.Sum() == analysis.Activity.Alighted.Sum(),
+              "mixed long and short services use original segment positions and deduplicate same-line transfers");
+        for (int i = 0; i < analysis.Segments.Length; i++)
+        {
+            analysis.Segments[i].Seats = 100;
+            analysis.Segments[i].Riders = i >= 1 && i <= 3 ? 70 : 69;
+        }
+        Check(analysis.BusySpan(line, 2).Equals(shortTurn) &&
+              analysis.BusySpan(line, 4).Equals(ServiceSpan.Between(line, 4, 5)),
+              "preselect only contiguous high-load stretches or a manually selected quiet segment");
+        var ring = new Itinerary { Path = new[] { 1, 2, 3, 4, 1 } };
+        Check(ServiceSpan.Between(ring, 0, 2).Service(ring).Path.SequenceEqual(new[] { 1, 2, 3 }) &&
+              ServiceSpan.Between(ring, 2, 4).Service(ring).Path.SequenceEqual(new[] { 3, 4, 1 }),
+              "turnarounds on a ring distinguish its two terminus visits");
         var encoded = state.Encode();
         Check(encoded.StartsWith("12|") && Ledger.Decode(1, encoded).Encode() == encoded, "short turns round trip");
         bool Rejected(Action action)

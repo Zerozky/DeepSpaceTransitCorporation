@@ -334,11 +334,10 @@ public sealed partial class TransitPanel
         {
             // A convoy shares the same path and stopping pattern. Bound the
             // animation work without affecting any vessel's simulated seats.
-            var shown = new Dictionary<(int line, int kind, int start, int end, int length), int>();
+            var shown = new Dictionary<(int line, int kind, ServiceSpan span), int>();
             foreach (var run in traffic.Runs)
             {
-                var path = run.Route.Path;
-                var key = (run.Route.Id, run.Ship.Class, path[0], path[path.Length - 1], path.Length);
+                var key = (run.Route.Id, run.Ship.Class, run.Ship.Span);
                 shown.TryGetValue(key, out int count);
                 if (count >= 4) continue;
                 shown[key] = count + 1;

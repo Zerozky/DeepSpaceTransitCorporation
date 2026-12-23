@@ -31,6 +31,12 @@ public sealed partial class TransitPanel
             DrawTurnaround(notice);
             return;
         }
+        if (analysisOpen && fleetLine > 0 && proposal == null)
+        {
+            DrawLineAnalysis(fleet.Route(fleetLine), () => { analysisOpen = false; Draw(); });
+            Label(16, 450, 928, 30, "点选热力条后可直接调度。相邻占用率达到 70% 的航段一起预选，确认前可更换端点。", Dim, 14);
+            return;
+        }
         if (proposal == null && draft == null && fleetPage == FleetPage.Shop && purchaseModel >= 0)
         {
             DrawPurchase(notice);
@@ -119,8 +125,9 @@ public sealed partial class TransitPanel
         if (fleetLine != 0)
         {
             var active = fleet.Route(fleetLine);
+            IconButton(TransitGlyph.Riders, 312, 342, 151, 36, "运营分析", () => { analysisOpen = true; Draw(); }, Blue, Ink, 15);
             if (active.Path.Length > 2)
-                Button(473, 342, 151, 36, "大小交路", StartTurns, Gold, Ink);
+                IconButton(TransitGlyph.Services, 473, 342, 151, 36, "大小交路", StartTurns, Gold, Ink, 15);
         }
         if (fleetLine == 0)
         {
@@ -155,7 +162,7 @@ public sealed partial class TransitPanel
             Label(796, y, 52, 26, trips.ToString());
             Label(867, y, 66, 26, seats == 0 ? "—" : $"{100 * used / seats}%", Teal);
         }
-        Button(654, 258, 135, 35, "调整停站", () => { draft = line.Copy(); Draw(); });
+        IconButton(TransitGlyph.Fast, 654, 258, 135, 35, "调整停站", () => { draft = line.Copy(); Draw(); });
         Button(798, 258, 135, 35, line.Paused ? "恢复运营" : "暂停线路", () =>
         {
             var edit = line.Copy();
@@ -163,7 +170,7 @@ public sealed partial class TransitPanel
             PreviewFleet(() => Investment.Configure(ledger, day, edit));
         });
         Button(654, 303, 135, 35, "调配飞船", () => { ShowFleetPage(FleetPage.Ships); }, Blue, Ink);
-        Button(798, 303, 135, 35, "采购配船", () => { ShowFleetPage(FleetPage.Shop); }, Teal, Ink);
+        IconButton(TransitGlyph.Shop, 798, 303, 135, 35, "采购配船", () => { ShowFleetPage(FleetPage.Shop); }, Teal, Ink);
         Button(654, 352, 279, 32, "撤销线路并让配船归港", () => PreviewFleet(() => Investment.Withdraw(ledger, day, line.Id)), Tile, Coral, 15);
         Label(654, 394, 278, 28, traffic.Dispatch ? "上座率按分配到的航段座位计算" : "当前未发车，以上为计划", Dim, 14);
     }
@@ -204,6 +211,7 @@ public sealed partial class TransitPanel
     private void ResetFleetSelection()
     {
         turns = null;
+        analysisOpen = false;
         targetSpan = null;
         fleetSelection.Clear();
         shipPage = 0;

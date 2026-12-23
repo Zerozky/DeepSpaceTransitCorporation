@@ -753,6 +753,8 @@ internal static partial class Program
         }
         Check(State() != null && Read().Lines.Take(15).All(l => l.Grade == 4), "1000 variable fare and track samples conserve flow without changing saved grades");
         CheckCities(Sleep, Save, Restore);
+        CheckCommuteMap();
+        CheckLineOperations();
         CheckFleet(Sleep, Save, Restore);
         Network.Stations[8] = shipyard;
         Network.Stations[9] = frontier;

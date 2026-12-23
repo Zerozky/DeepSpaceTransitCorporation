@@ -245,7 +245,7 @@ public sealed partial class TransitPanel : MonoBehaviour
         string forecast = ledger.Settled(day) ? "今日已结算" : $"今晚预计  +{traffic.Payout:N0}";
         Label(299, 8, 125, 34, forecast, traffic.Net < 0 ? Gold : Teal, 14);
         void Tab(int x, string title, Page target) =>
-            Button(x, 10, 64, 30, title, () => { ResetStationDetail(); draft = null; turns = null; page = target; reportOffset = 0; Draw(); },
+            Button(x, 10, 64, 30, title, () => { ResetStationDetail(); draft = null; turns = null; analysisOpen = false; page = target; reportOffset = 0; Draw(); },
                 page == target ? Teal : Tile, page == target ? Ink : White, 14);
         Tab(429, "航线星图", Page.Map);
         Tab(497, "客流预测", Page.Flow);

@@ -34,6 +34,20 @@ internal sealed class LineOperations
 
     internal static int Load(long riders, long seats) => seats == 0 ? 0 : (int)(100 * riders / seats);
 
+    // Start with the selected segment and include its contiguous high-load
+    // neighbours. Never widen a manually chosen quiet segment.
+    internal ServiceSpan BusySpan(Itinerary line, int segment)
+    {
+        int first = segment, last = segment;
+        if (Segments[segment].Percent >= 70)
+        {
+            while (first > 0 && Segments[first - 1].Percent >= 70) first--;
+            while (last + 1 < Segments.Length && Segments[last + 1].Percent >= 70) last++;
+        }
+        if (first == 0 && last == Segments.Length - 1) first = last = segment;
+        return ServiceSpan.Between(line, first, last + 1);
+    }
+
     internal LineOperations(Itinerary line, Traffic traffic)
     {
         Activity = traffic.Operations?.Get(line.Id) ?? new RouteActivity();
