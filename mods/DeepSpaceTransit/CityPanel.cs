@@ -91,7 +91,9 @@ public sealed partial class TransitPanel
             Number(225, 80, $"{area.Jobs:N0}", White);
             Number(322, 76, history ? Signed(delta) : "—", delta < 0 ? Coral : delta > 0 ? Teal : Dim);
             Number(415, 53, area.Prosperity.ToString(), Gold);
-            Label(500, y, 118, 21, Speciality(id), selected ? Ink : Dim, 14);
+            var glyph = DistrictGlyph(id, area.Focus);
+            Glyph(glyph, 500, y + 4, 13, selected ? Ink : DistrictTint(glyph));
+            Label(517, y, 101, 21, Speciality(id), selected ? Ink : Dim, 14);
         }
     }
 
@@ -107,16 +109,18 @@ public sealed partial class TransitPanel
         string state = ledger.Levels[id] == 0 ? "新区待接通" : change.population < 0 ? "人口流失" : change.population > 0 ? "人口增长" :
             region.Week.Count == 0 ? "待结算" : "平稳";
         string title = $"{stationInfo.Short}   Lv.{area.Level}   {Cities.Titles[area.Level]}";
-        Label(652, 55, 286, 30, embedded ? title + "  ·  " + Speciality(id) : title, White, embedded ? 16 : 19);
+        var glyph = DistrictGlyph(id, area.Focus);
+        Glyph(glyph, 652, 59, 22, DistrictTint(glyph));
+        Label(682, 55, 256, 30, embedded ? title + "  ·  " + Speciality(id) : title, White, embedded ? 15 : 19);
         string industry = area.Focus == Use.Land ? stationInfo.Industry : stationInfo.Industry + " / " + Speciality(id);
         Label(652, 85, 286, 25, embedded ? $"人口 {area.Population:N0}   岗位 {area.Jobs:N0}   繁荣 {area.Prosperity}" :
             $"{stationInfo.Zone} · {industry}   {state}", change.population < 0 ? Coral : Gold, 14);
-        void Detail(int x, string name, CityDetail mode) =>
-            Button(x, 116, 90, 30, name, () => { if (cityDetail != mode) { cityDetail = mode; refreshDetails(); } }, cityDetail == mode ? Teal : Tile,
-                cityDetail == mode ? Ink : White, 15);
-        Detail(652, "发展分析", CityDetail.Analysis);
-        Detail(748, "民间建设", CityDetail.Construction);
-        Detail(844, "人口趋势", CityDetail.Migration);
+        void Detail(int x, TransitGlyph icon, string name, CityDetail mode) =>
+            IconButton(icon, x, 116, 90, 30, name, () => { if (cityDetail != mode) { cityDetail = mode; refreshDetails(); } },
+                cityDetail == mode ? Teal : Tile, cityDetail == mode ? Ink : White);
+        Detail(652, TransitGlyph.Riders, "发展分析", CityDetail.Analysis);
+        Detail(748, TransitGlyph.Office, "民间建设", CityDetail.Construction);
+        Detail(844, TransitGlyph.Population, "人口趋势", CityDetail.Migration);
         void Row(int y, string text, int color = White) => Label(652, y, 286, 24, text, color, 15);
         if (cityDetail == CityDetail.Migration) DrawMigration(id);
         else if (cityDetail == CityDetail.Construction)
@@ -157,13 +161,18 @@ public sealed partial class TransitPanel
         }
         if (embedded)
         {
-            Button(652, 394, 137, 34, "返回车站", BackToStation);
-            Button(798, 394, 137, 34, "开发地产", () => OpenEstateDetail(id), Tile, Teal);
+            IconButton(TransitGlyph.Back, 652, 394, 137, 34, "返回车站", BackToStation);
+            IconButton(TransitGlyph.Land, 798, 394, 137, 34, "开发地产", () => OpenEstateDetail(id), Tile, Teal);
         }
         else
         {
-            Button(652, 394, 137, 34, "查看星图", () => { layer = Layer.Cities; SelectStation(id); });
-            Button(798, 394, 137, 34, "开发地产", () => SelectDistrict(id), Tile, Teal);
+            IconButton(TransitGlyph.Network, 652, 394, 137, 34, "查看星图", () =>
+            {
+                layer = Layer.Cities;
+                mapOffset = FocusMap(id);
+                SelectStation(id);
+            });
+            IconButton(TransitGlyph.Land, 798, 394, 137, 34, "开发地产", () => SelectDistrict(id), Tile, Teal);
         }
     }
 
@@ -200,33 +209,4 @@ public sealed partial class TransitPanel
         }
     }
 
-    // Low towers on both sides leave the parcel silhouettes in the middle.
-    private void CitySkyline(int id)
-    {
-        var town = ledger.Land.Region.Towns[id];
-        var area = traffic.Areas[id];
-        var s = Network.Stations[id];
-        bool dim = ledger.Land.Region.Trend(id).population < 0 || town.Disconnected > 3;
-        bool industry = area.Focus == Use.Land && (id == 1 || id == 7 || id == 8);
-        bool resort = area.Focus == Use.Hotel || (id == 6 && area.Focus == Use.Land);
-        int accent = dim ? Planned : resort ? Gold : industry ? Coral : area.Focus == Use.Mall || id == 3 ? Teal : Blue;
-        int count = Math.Min(6, area.Level + town.Buildings / 6);
-        for (int k = 0; k < count; k++)
-        {
-            int height = Math.Min(19, 3 + area.Level + (id * 3 + k * 5) % 6 + area.Prosperity / 30);
-            int x = s.X + (k % 2 == 0 ? -29 - k / 2 * 8 : 22 + k / 2 * 8);
-            int y = MapTop + s.Y - 18 - height;
-            var tower = Box(x, y, 7, height, dim ? Grid : Planned).rectTransform;
-            void Trim(int left, int top, int w, int h, int color) =>
-                Box(left, top, w, h, color).rectTransform.SetParent(tower, false);
-            Trim(0, 0, 7, 2, accent);
-            if (industry) Trim(1, -4, 2, 4, accent);
-            if (resort) Trim(2, -3, 3, 3, White);
-            for (int floor = 4; floor < height - 1; floor += 4)
-                Trim(2, floor, 3, 1, dim ? Planned : floor % 8 == 0 ? White : accent);
-            tower.pivot = new Vector2(0.5f, 0);
-            tower.anchoredPosition -= new Vector2(0, height / 2f);
-            towers.Add((tower, k * 0.065f));
-        }
-    }
 }

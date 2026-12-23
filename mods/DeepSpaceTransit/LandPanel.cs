@@ -50,7 +50,7 @@ public sealed partial class TransitPanel
             return true;
         }
         Label(650, 55, 199, 28, $"{Network.Stations[station].Short} · {Estate.Count(station)} 宗地", White, 18);
-        Button(856, 55, 82, 28, "返回车站", BackToStation, Tile, Blue, 14);
+        IconButton(TransitGlyph.Back, 856, 55, 82, 28, "返回车站", BackToStation, Tile, Blue, 13);
         DrawParcels(true);
 
         // A quote belongs to this rendered selection. Clicking another parcel,
@@ -103,7 +103,11 @@ public sealed partial class TransitPanel
         Label(14, 386, 610, 26, $"全公司   持有 {owned} 块    上次净租 +{land.LastRent}    累计净租 +{land.TotalRent:N0}", Teal);
         Label(14, 414, 610, 24, Network.Stations[station].Hub ? "枢纽商圈  /  办公楼、商业综合体、酒店需求旺，同类竞争弱。" : "郊区社区  /  住宅、社区商铺需求旺，同类竞争弱。", Dim, 15);
         DrawProperty(false, order, accept, (text, action) => Draw(order: text, accept: action));
-        Button(654, 388, 280, 36, "查看本站航线", () => SelectStation(station));
+        IconButton(TransitGlyph.Network, 654, 388, 280, 36, "查看本站航线", () =>
+        {
+            mapOffset = FocusMap(station);
+            SelectStation(station);
+        });
     }
 
     private void DrawParcels(bool compact)
@@ -120,8 +124,10 @@ public sealed partial class TransitPanel
             Box(left, cy + d - 1, width * 5, 2, Planned);
         }
         Box(left + width * 2 + 3, top + height + 4, width - 6, height - 8, Teal);
-        Label(left + width * 2, top + height, width, height,
-            compact ? "车站" : Network.Stations[station].Short + "站", Ink, compact ? 15 : 18, TMPro.TextAlignmentOptions.Midline);
+        int stationX = left + width * 2, stationY = top + height;
+        Glyph(TransitGlyph.Services, stationX + (width - 20) / 2f, stationY + (compact ? 12 : 10), 20, Ink);
+        if (!compact)
+            Label(stationX, stationY + 30, width, 34, Network.Stations[station].Short + "站", Ink, 18, TMPro.TextAlignmentOptions.Midline);
         for (int j = 0; j < Estate.Count(station); j++)
         {
             int slot = j, id = Estate.PlotId(station, j), cell = Estate.Cell(station, j);
@@ -141,8 +147,9 @@ public sealed partial class TransitPanel
             } : plot.Project.Name;
             string status = plot.Remaining > 0 ? $"余{plot.Remaining}晚" : !plot.Owned ? $"售{land.Value(id)}" :
                 plot.Complete ? $"租+{plot.Rent}" : "自有";
-            Label(x + 2, y + 3, width - 4, compact ? 20 : 24, $"{(char)('A' + j)} {name}",
-                White, compact ? 13 : 15, TMPro.TextAlignmentOptions.Midline);
+            Glyph(PropertyGlyph(plot.Use), x + 6, y + 7, compact ? 11 : 16, tint);
+            Label(x + (compact ? 19 : 24), y + 3, width - (compact ? 21 : 28), compact ? 20 : 24, $"{(char)('A' + j)} {name}",
+                White, compact ? 12 : 15, TMPro.TextAlignmentOptions.MidlineLeft);
             Label(x + 2, y + (compact ? 22 : 28), width - 4, 20, status, tint,
                 compact ? 13 : 15, TMPro.TextAlignmentOptions.Midline);
             if (!compact)
@@ -198,7 +205,7 @@ public sealed partial class TransitPanel
                 var use = (Use)i;
                 var project = Estate.Catalog[i];
                 string name = $"{project.Name}    {project.Cost} 点    {project.Nights} 晚";
-                Button(654 + (i - 1) % 2 * 143, y + 35 * ((i - 1) / 2), 137, 31, $"{project.Name}  {project.Cost}点",
+                IconButton(PropertyGlyph(use), 654 + (i - 1) % 2 * 143, y + 35 * ((i - 1) / 2), 137, 31, $"{project.Name}  {project.Cost}点",
                     () => review(name + "\n满租  " + Effect(use, 100) + $"\n日租 {project.Rent}    维护 {project.Upkeep}",
                         () => Ledger.Develop(selected, use)), Tile, White, 14);
             }
