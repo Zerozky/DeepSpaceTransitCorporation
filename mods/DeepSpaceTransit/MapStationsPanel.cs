@@ -26,6 +26,21 @@ public sealed partial class TransitPanel
         _ => Blue
     };
 
+    // Each bar represents one developed lot. Split the strip around the
+    // junction glyph and leave room for the route number between stations.
+    private void DrawLotStrip(int id, int x, int y)
+    {
+        int count = Estate.Count(id);
+        for (int i = 0; i < count; i++)
+        {
+            var plot = ledger.Land.Plots[Estate.PlotId(id, i)];
+            if (plot.Use == Use.Land) continue;
+            int height = plot.Complete ? 6 + plot.Occupancy / 10 : 4;
+            int left = i < count / 2 ? x - 12 - (count / 2 - i) * 5 : x + 12 + (i - count / 2) * 5;
+            Box(left, y - 18 - height, 4, height, !plot.Complete ? Gold : plot.Owned ? Teal : Planned);
+        }
+    }
+
     private void DrawMapStation(int id)
     {
         var location = Network.Stations[id];
@@ -41,6 +56,7 @@ public sealed partial class TransitPanel
         Mark(frame.rectTransform, .09f);
         var marker = Button(x - 45, y - 16, 90, 32, location.Short, () => SelectStation(id), Panel, White, 15);
         var glyph = DistrictGlyph(id, area.Focus);
+        if (layer == Layer.Network || layer == Layer.Price) DrawLotStrip(id, x, y);
         if (layer == Layer.Cities)
         {
             var skyline = area.Level >= 5 ? TransitGlyph.Metropolis : area.Level >= 3 ? TransitGlyph.Town : TransitGlyph.Outpost;

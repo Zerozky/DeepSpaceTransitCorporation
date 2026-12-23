@@ -432,7 +432,7 @@ public sealed partial class TransitPanel
         {
             Layer.Cities => "常住人口   绿 <2 万   黄 2–5 万   红 ≥5 万     楼群随城市升级，灰色表示人口回落",
             Layer.Services => "运营线路按颜色区分    /    船窗 1 普通    2 急行    3 特急",
-            Layer.Price => "每块地价    /    绿 80 以下    黄 80–149    红 150 起    ·    线中为编号",
+            Layer.Price => "每块地价   绿 <80   黄 80–149   红 ≥150     站顶黄柱施工中，竣工后柱高表示出租率",
             Layer.Riders => "预计站点吞吐与航线载客    /    按使用率着色    黄 ≥70%    红 ≥95%",
             Layer.Congestion => "预计各处流失人数    /    绿 无流失    黄 1–29    红 30 起",
             _ => ""

@@ -337,7 +337,7 @@ public sealed partial class TransitPanel
         if (DrawLineMenu(true)) return;
         Label(654, 60, 278, 36, "目标线路", White, 19);
         DrawTarget(104, true);
-        if (fleetLine != 0)
+        if (fleetLine != 0 && ledger.Fleet.Route(fleetLine).Path.Length > 2)
             Button(654, 183, 278, 29, "交路    " + (targetSpan ?? default).Title(ledger.Fleet.Route(fleetLine)) + "   ▾", StartTurns, Tile, Blue, 14);
         Label(654, 215, 278, 69, "点选船型后填写采购数量，\n确认前可更改配属并查看试算。\n归港或停航不收维护费。", Dim, 15);
         if (fleetLine != 0)
@@ -643,7 +643,7 @@ public sealed partial class TransitPanel
                 () => PreviewFleet(() => Investment.AssignMany(ledger, day, fleetSelection, line, kind, targetSpan)), Teal, Ink);
             Button(796, 282, 136, 35, "换购船型", () => { chooseModel = true; Draw(); }, Gold, Ink);
         }
-        if (fleetLine > 0 && !keepLines && fleetSelection.Count > 0)
+        if (fleetLine > 0 && !keepLines && fleetSelection.Count > 0 && fleet.Route(fleetLine).Path.Length > 2)
             Button(654, 323, 278, 29, targetSpan.HasValue ? "交路    " + targetSpan.Value.Title(fleet.Route(fleetLine)) + "   ▾" : "选择交路 · 同线默认保留   ▾", StartTurns, Tile, Blue, 14);
         if (fleetLine > 0 && !keepLines && !keepKinds && !targetSpan.HasValue)
             Button(654, 357, 278, 28, "自动选船  /  从闲置船中试算",
