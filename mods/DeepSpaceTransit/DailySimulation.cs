@@ -17,7 +17,7 @@ internal static class DailySimulation
         {
             Service line = current.Lines[i];
             if (line.Remaining > 0 && --line.Remaining == 0) line.Grade++;
-            if (!traffic.Dispatch || !line.Running) continue;
+            if (report.Lines[i] == null) continue;
             var flow = traffic.Lines[i];
             line.Last = day;
             line.Count++;

@@ -92,7 +92,7 @@ public sealed partial class TransitPanel
         }
     }
 
-    private void DrawCityDetails(int id, Action refreshDetails)
+    private void DrawCityDetails(int id, Action refreshDetails, bool embedded = false)
     {
         var region = ledger.Land.Region;
         var town = region.Towns[id];
@@ -103,9 +103,11 @@ public sealed partial class TransitPanel
         var stop = traffic.Stops[id];
         string state = ledger.Levels[id] == 0 ? "新区待接通" : change.population < 0 ? "人口流失" : change.population > 0 ? "人口增长" :
             region.Week.Count == 0 ? "待结算" : "平稳";
-        Label(652, 55, 286, 30, $"{stationInfo.Short}   Lv.{area.Level}   {Cities.Titles[area.Level]}", White, 19);
+        string title = $"{stationInfo.Short}   Lv.{area.Level}   {Cities.Titles[area.Level]}";
+        Label(652, 55, 286, 30, embedded ? title + "  ·  " + Speciality(id) : title, White, embedded ? 16 : 19);
         string industry = area.Focus == Use.Land ? stationInfo.Industry : stationInfo.Industry + " / " + Speciality(id);
-        Label(652, 85, 286, 25, $"{stationInfo.Zone} · {industry}   {state}", change.population < 0 ? Coral : Gold, 14);
+        Label(652, 85, 286, 25, embedded ? $"人口 {area.Population:N0}   岗位 {area.Jobs:N0}   繁荣 {area.Prosperity}" :
+            $"{stationInfo.Zone} · {industry}   {state}", change.population < 0 ? Coral : Gold, 14);
         void Detail(int x, string name, CityDetail mode) =>
             Button(x, 116, 90, 30, name, () => { if (cityDetail != mode) { cityDetail = mode; refreshDetails(); } }, cityDetail == mode ? Teal : Tile,
                 cityDetail == mode ? Ink : White, 15);
@@ -150,8 +152,16 @@ public sealed partial class TransitPanel
             Row(340, next <= 6 ? $"下一级   {Cities.Titles[next]}" : "已达到最高城市等级", Teal);
             if (next <= 6) Row(364, $"人口 {Cities.People[next]}   岗位 {Cities.Employment[next]}   繁荣 {Cities.Wealth[next]}", Dim);
         }
-        Button(652, 394, 137, 34, "查看星图", () => { layer = Layer.Cities; SelectStation(id); });
-        Button(798, 394, 137, 34, "开发地产", () => SelectDistrict(id), Tile, Teal);
+        if (embedded)
+        {
+            Button(652, 394, 137, 34, "返回车站", BackToStation);
+            Button(798, 394, 137, 34, "开发地产", () => OpenEstateDetail(id), Tile, Teal);
+        }
+        else
+        {
+            Button(652, 394, 137, 34, "查看星图", () => { layer = Layer.Cities; SelectStation(id); });
+            Button(798, 394, 137, 34, "开发地产", () => SelectDistrict(id), Tile, Teal);
+        }
     }
 
     private void DrawMigration(int id)
@@ -187,7 +197,7 @@ public sealed partial class TransitPanel
         }
     }
 
-    // Low towers on both sides leave the eight parcel silhouettes in the middle.
+    // Low towers on both sides leave the parcel silhouettes in the middle.
     private void CitySkyline(int id)
     {
         var town = ledger.Land.Region.Towns[id];

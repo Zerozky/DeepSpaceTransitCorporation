@@ -24,7 +24,7 @@ internal sealed partial class Cities
         }
     }
 
-    internal void Read(string record, int lastDay, int count)
+    internal void Read(string record, int lastDay, int count, int version)
     {
         if (record == "C0") return;
         var rows = record.Split(';');
@@ -79,10 +79,14 @@ internal sealed partial class Cities
             for (int i = 0; i < count; i++)
             {
                 int k = 1 + i * 4;
-                d.Population[i] = Signed(k, count == 10 ? 1400 : 2400);
-                d.Internal[i] = Signed(k + 1, count == 10 ? 1400 : 2400);
-                d.Jobs[i] = Signed(k + 2, count == 10 ? 18000 : 36000);
-                d.Prosperity[i] = Signed(k + 3, count == 10 ? 150 : 300);
+                // Preserve old limits. Each extra parcel can open in the same
+                // night, contributing up to 180 move-ins, 4200 jobs or 33 vitality.
+                int extra = version < 11 ? 0 : Estate.Count(i) - 8;
+                int moves = count == 10 ? 1400 : 2400 + extra * 180;
+                d.Population[i] = Signed(k, moves);
+                d.Internal[i] = Signed(k + 1, moves);
+                d.Jobs[i] = Signed(k + 2, count == 10 ? 18000 : 36000 + extra * 4200);
+                d.Prosperity[i] = Signed(k + 3, count == 10 ? 150 : 300 + extra * 33);
                 if (d.Internal[i] < Math.Min(0, d.Population[i]) || d.Internal[i] > Math.Max(0, d.Population[i]))
                     throw Ledger.Invalid();
                 balance += d.Internal[i];

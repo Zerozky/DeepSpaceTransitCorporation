@@ -58,7 +58,7 @@ internal sealed class Itinerary
 
     internal void Validate(Ledger ledger)
     {
-        if (Id < 1 || (uint)Color >= Fleet.Colors.Length || Path.Length < 2 || Path.Length > MaxStops ||
+        if (Id < 1 || !Fleet.ValidColor(Color) || Path.Length < 2 || Path.Length > MaxStops ||
             string.IsNullOrWhiteSpace(Name) || Name.Length > 10) throw Ledger.Invalid();
         foreach (char c in Name)
             if (!char.IsLetterOrDigit(c) && c != ' ' && c != '-' && c != '·') throw Ledger.Invalid();
@@ -79,10 +79,13 @@ internal sealed class Itinerary
 
 internal sealed class Fleet
 {
-    internal const int MaxShips = 32, MaxLines = 12, LargestHull = 320;
+    internal const int LegacyMaxShips = 32, MaxLines = 12, LargestHull = 320;
     internal static readonly string[] Classes = { "普通", "急行", "特急" };
     internal static readonly int[] Multipliers = { 100, 120, 160 };
-    internal static readonly int[] Colors = { 0x5EE4C7, 0xFFC75E, 0xFF897C, 0x86C5FF, 0xD99EFF, 0xBADA65 };
+    internal static readonly int[] Colors = { 0x5EE4C7, 0xFFC75E, 0xFF897C, 0x86C5FF, 0xD99EFF, 0xBADA65,
+        0xFF688E, 0x65D8FF, 0xFA9452, 0x7D8FFF, 0xF76CE0, 0x72EE92, 0xE6F46A, 0xC49977, 0xFAFCFF };
+    internal static bool ValidColor(int color) => (uint)color < Colors.Length || (color >> 24) == 1;
+    internal static int Color(int color) => color < Colors.Length ? Colors[color] : color & 0xFFFFFF;
     internal static readonly Hull[] Models =
     {
         new("小型接驳船", 40, 90, 80, 2), new("标准通勤船", 80, 100, 180, 4),
@@ -106,12 +109,12 @@ internal sealed class Fleet
 
     internal void Validate(Ledger ledger, int day, int version = Ledger.CurrentVersion)
     {
-        if (NextShip < 1 || NextLine < 1 || Ships.Count > MaxShips || Routes.Count > MaxLines) throw Ledger.Invalid();
+        if (NextShip < 1 || NextLine < 1 || (version < 11 && Ships.Count > LegacyMaxShips) || Routes.Count > MaxLines) throw Ledger.Invalid();
         int last = 0;
         foreach (var route in Routes)
         {
             route.Validate(ledger);
-            if (version < 10 && route.Closed) throw Ledger.Invalid();
+            if ((version < 10 && route.Closed) || (version < 11 && route.Color >= 6)) throw Ledger.Invalid();
             if (route.Id <= last || route.Id >= NextLine) throw Ledger.Invalid();
             last = route.Id;
         }
@@ -143,7 +146,7 @@ internal sealed class Fleet
     internal void Read(string data, Ledger ledger, int day, int version)
     {
         var rows = data.Split(';');
-        if (rows.Length > 1 + MaxLines + MaxShips) throw Ledger.Invalid();
+        if (version < 11 && rows.Length > 1 + MaxLines + LegacyMaxShips) throw Ledger.Invalid();
         for (int i = 0; i < rows.Length; i++)
         {
             if (rows[i].Length < 2) throw Ledger.Invalid();
@@ -175,7 +178,7 @@ internal sealed class Fleet
         if (!traffic.Dispatch) return;
         foreach (var run in traffic.Runs)
         {
-            var ship = Ship(run.Ship.Id);
+            var ship = run.Ship;
             ship.Days++;
             ship.Riders += run.Boardings;
             ship.Earnings += run.Net;

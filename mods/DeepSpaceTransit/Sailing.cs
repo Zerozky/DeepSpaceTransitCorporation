@@ -133,6 +133,11 @@ internal sealed partial class Traffic
     private void Schedule(Fleet fleet)
     {
         var active = new List<(Vessel ship, Itinerary route)>();
+        // An explicit request to retain local service also works on newly
+        // laid track. A competing active takeover still wins below.
+        foreach (var line in fleet.Routes)
+            if (!line.Replace && !line.Paused)
+                for (int i = 0; i + 1 < line.Path.Length; i++) Lines[line.Edge(i)].Manual = false;
         foreach (var ship in fleet.Ships)
         {
             if (ship.Line == 0) continue;
@@ -174,7 +179,7 @@ internal sealed partial class Traffic
             if (flow.Manual)
             {
                 flow.Capacity = 0;
-                flow.Cost = ManualCost(edge, flow.Grade);
+                flow.Cost = flow.Departures == 0 ? 0 : ManualCost(edge, flow.Grade);
             }
             else
             {
@@ -184,22 +189,38 @@ internal sealed partial class Traffic
             }
             Expenses += flow.Cost;
         }
+        // Once even a single seat can round down to zero, carry that fraction
+        // forward on the same edge. A crowded corridor must not lose all seats.
+        var remainder = new int[Lines.Length];
         foreach (var run in Runs)
             for (int k = 0; k < run.Edges.Length; k++)
             {
-                var flow = Lines[run.Edges[k]];
+                int edge = run.Edges[k];
+                var flow = Lines[edge];
                 int slots = Slots(flow.Grade);
                 if (flow.Departures > slots)
-                    run.Quota[k] = run.Quota[k] * slots / flow.Departures;
+                {
+                    int scaled = run.Quota[k] * slots;
+                    if (scaled < flow.Departures)
+                    {
+                        scaled += remainder[edge];
+                        remainder[edge] = scaled % flow.Departures;
+                    }
+                    run.Quota[k] = scaled / flow.Departures;
+                }
                 flow.Capacity += run.Quota[k];
             }
         // Passengers can board the next ship of the same stopping pattern.
+        var serviceCounts = new Dictionary<(int line, int kind), int>();
         foreach (var run in Runs)
         {
-            int departures = 0;
-            foreach (var other in Runs)
-                if (run.Route.Id == other.Route.Id && run.Ship.Class == other.Ship.Class)
-                    departures += other.Departures;
+            var key = (run.Route.Id, run.Ship.Class);
+            serviceCounts.TryGetValue(key, out int count);
+            serviceCounts[key] = count + run.Departures;
+        }
+        foreach (var run in Runs)
+        {
+            int departures = serviceCounts[(run.Route.Id, run.Ship.Class)];
             run.Wait = Math.Max(2, (12 + departures - 1) / departures);
             run.AddRides(rides);
         }

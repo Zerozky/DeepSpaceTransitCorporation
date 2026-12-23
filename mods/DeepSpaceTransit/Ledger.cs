@@ -6,6 +6,8 @@ namespace DeepSpaceTransit;
 
 internal sealed class Service
 {
+    // v11 reserves frequency 3 for physical track without automatic shuttles.
+    internal const int FleetOnly = 3;
     internal int Opened, Last, Count;
     internal long Earnings;
     internal int Frequency = 1, Grade = 1, Fare = 2, Remaining;
@@ -18,7 +20,7 @@ internal sealed class Service
 
 internal sealed class Ledger
 {
-    internal const int CurrentVersion = 10;
+    internal const int CurrentVersion = 11;
     internal const string ModId = "zeroz_deep_space_transit";
     internal const string Key = "company";
     internal readonly Estate Land;
@@ -97,7 +99,7 @@ internal sealed class Ledger
             return ledger;
         }
         int version = Number(parts[0]);
-        if (parts[0].Length != (version == 10 ? 2 : 1)) throw Invalid();
+        if (parts[0].Length != (version >= 10 ? 2 : 1)) throw Invalid();
         int stations = version < 10 ? 10 : ledger.Levels.Length;
         if (version < 2 || version > CurrentVersion) throw Invalid();
         if (parts.Length < (version >= 4 ? 4 : 3) ||
@@ -116,7 +118,7 @@ internal sealed class Ledger
         if (version >= 4)
         {
             if (iPart + 1 >= parts.Length) throw Invalid();
-            ledger.Land.Read(parts[iPart], parts[iPart + 1], day, stations);
+            ledger.Land.Read(parts[iPart], parts[iPart + 1], day, stations, version);
             for (iPart += 2; iPart < parts.Length; iPart++)
             {
                 if (!parts[iPart].StartsWith("P", StringComparison.Ordinal)) break;
@@ -138,7 +140,7 @@ internal sealed class Ledger
             if (version >= 8)
             {
                 if (iPart >= parts.Length) throw Invalid();
-                ledger.Land.Region.Read(parts[iPart++], ledger.Land.LastDay, stations);
+                ledger.Land.Region.Read(parts[iPart++], ledger.Land.LastDay, stations, version);
             }
             if (version >= 5) ledger.History.Read(parts, iPart, ledger, version);
             else if (iPart != parts.Length) throw Invalid();
@@ -178,7 +180,7 @@ internal sealed class Ledger
         int day = GameAccount.Day;
         Ledger current = Load(day);
         if (current.Lines[id].Built) return;
-        Invest(Investment.Construct(current, day, id));
+        Invest(Investment.Construct(current, day, id, shuttle: true));
     }
 
     internal void OpenLine(int id, int day)

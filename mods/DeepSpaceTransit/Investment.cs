@@ -67,11 +67,15 @@ internal sealed partial class Investment
         return best;
     }
 
-    internal static Investment Construct(Ledger source, int day, int id)
+    internal static Investment Construct(Ledger source, int day, int id, bool shuttle = false)
     {
         if (source.Lines[id].Built) throw Ledger.Invalid();
-        return new Investment(source, day, "建设航线", "含缺少的简易站，常规班次", Network.Routes[id].Cost,
-            l => l.OpenLine(id, day));
+        return new Investment(source, day, "建设航线", shuttle ? "含简易站及接驳" : "含简易站，须另行配船", Network.Routes[id].Cost,
+            l =>
+            {
+                l.OpenLine(id, day);
+                if (!shuttle) l.Lines[id].Frequency = Service.FleetOnly;
+            });
     }
 
     internal static Investment Expand(Ledger source, int day, int id)
@@ -118,19 +122,7 @@ internal sealed partial class Investment
         int level = source.Levels[id];
         if (level == 0) return options;
         var mask = source.Equipment[id];
-        if (source.CanUpgrade(id))
-        {
-            var expansion = Expand(source, day, id);
-            options.Add(expansion);
-            for (int i = 0; i < source.Lines.Length; i++)
-            {
-                int route = i;
-                var line = source.Lines[i];
-                if (!line.Running || line.Frequency == 2 || Network.Routes[i].Other(id) < 0) continue;
-                options.Add(new Investment(source, day, $"扩站 + {i + 1:00} 加班", expansion.Detail, expansion.Cost,
-                    l => { l.Levels[id]++; l.Lines[route].Frequency = 2; }));
-            }
-        }
+        if (source.CanUpgrade(id)) options.Add(Expand(source, day, id));
         foreach (var item in Infrastructure.Facilities)
         {
             bool remove = (mask & item.Kind) != 0;

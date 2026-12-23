@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace DeepSpaceTransit;
 
-// Municipal stock excludes the eight player-developable parcels. Only the
+// Municipal stock excludes player-developable parcels. Only the
 // resident count includes tenants of those parcels, including migrated saves.
 internal sealed class City
 {

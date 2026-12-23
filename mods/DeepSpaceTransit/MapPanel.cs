@@ -5,6 +5,13 @@ using UnityEngine.EventSystems;
 
 namespace DeepSpaceTransit;
 
+public sealed class RailwayHint : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+{
+    internal System.Action<bool> Show;
+    public void OnPointerEnter(PointerEventData e) => Show(true);
+    public void OnPointerExit(PointerEventData e) => Show(false);
+}
+
 // ScrollRect still handles drag, inertia and clipping. Only the wheel changes scale.
 public sealed class RailwayScroll : ScrollRect
 {
@@ -31,7 +38,10 @@ public sealed partial class TransitPanel
     private void ClearMotion()
     {
         mapScroll = null;
+        hintBox = null;
+        hintLabel = null;
         stationButtons.Clear();
+        symbols.Clear();
         routeFrames.Clear();
         ships.Clear();
         fleetIcons.Clear();
@@ -49,7 +59,7 @@ public sealed partial class TransitPanel
             float phase = Mathf.Repeat(now / item.period + item.route * 0.37f, 2);
             float t = phase <= 1 ? phase : 2 - phase;
             item.ship.anchoredPosition = new Vector2(Mathf.Lerp(a.X, b.X, t), -MapTop - Mathf.Lerp(a.Y, b.Y, t));
-            item.ship.localScale = new Vector3(phase <= 1 ? 1 : -1, 1, 1);
+            item.ship.localScale = new Vector3(phase <= 1 ? 1 : -1, 1, 1) * MarkerScale(.38f);
         }
         foreach (var item in fleetIcons)
         {
@@ -66,7 +76,7 @@ public sealed partial class TransitPanel
                 float t = elapsed / run.Minutes[i];
                 item.icon.anchoredPosition = new Vector2(Mathf.Lerp(a.X, b.X, t), -MapTop - Mathf.Lerp(a.Y, b.Y, t));
                 item.icon.localRotation = Quaternion.Euler(0, 0, -Mathf.Atan2(b.Y - a.Y, b.X - a.X) * Mathf.Rad2Deg);
-                item.icon.localScale = new Vector3(reverse ? -1 : 1, 1, 1);
+                item.icon.localScale = new Vector3(reverse ? -1 : 1, 1, 1) * MarkerScale(.38f);
                 break;
             }
         }
@@ -97,7 +107,7 @@ public sealed partial class TransitPanel
         int model = run.Ship.Model;
         int width = model switch { 0 => 18, 1 => 20, 2 => 23, 3 => 22, 4 => 26, _ => 30 };
         int height = model == 5 ? 16 : model == 2 ? 14 : 10;
-        int color = Fleet.Colors[run.Route.Color];
+        int color = Fleet.Color(run.Route.Color);
         var icon = Place("Fleet", 0, 0, width, height);
         void Part(int x, int y, int w, int h, int rgb)
         {
@@ -122,12 +132,12 @@ public sealed partial class TransitPanel
     private void SkylineAtStation(int id)
     {
         var s = Network.Stations[id];
-        for (int k = 0; k < Estate.PerStation; k++)
+        for (int k = 0; k < Estate.Count(id); k++)
         {
-            var p = ledger.Land.Plots[id * Estate.PerStation + k];
+            var p = ledger.Land.Plots[Estate.PlotId(id, k)];
             if (p.Use == Use.Land) continue;
             int h = p.Complete ? 6 + p.Occupancy / 10 : 4;
-            var tower = Box(s.X - 20 + k * 5, MapTop + s.Y - 18 - h, 4, h,
+            var tower = Box(s.X - Estate.Count(id) * 1.75f + k * 3.5f, MapTop + s.Y - 18 - h, 3, h,
                 !p.Complete ? Gold : p.Owned ? Teal : Planned).rectTransform;
             tower.pivot = new Vector2(0.5f, 0);
             tower.anchoredPosition -= new Vector2(0, h / 2f);
@@ -163,10 +173,39 @@ public sealed partial class TransitPanel
     private const float Overview = ViewHeight / MapHeight;
     private readonly List<(Image background, TMPro.TMP_Text text)> stationButtons = new();
     private readonly List<Image> routeFrames = new();
-    private System.Action<int> refreshSelection;
+    private System.Action refreshSelection;
     private RailwayScroll mapScroll;
+    private Image hintBox;
+    private TMPro.TMP_Text hintLabel;
+    private void Hint(Image target, string caption)
+    {
+        var scroll = mapScroll;
+        target.gameObject.AddComponent<RailwayHint>().Show = visible =>
+        {
+            if (mapScroll != scroll || hintBox == null) return;
+            bool show = visible && mapZoom < .8f;
+            hintBox.enabled = hintLabel.enabled = show;
+            if (!show) return;
+            hintLabel.text = caption;
+            // Opposite side of the viewport. Neither graphic accepts clicks.
+            float x = target.rectTransform.position.x > scroll.viewport.position.x ? 141 : 499;
+            hintBox.rectTransform.anchoredPosition = hintLabel.rectTransform.anchoredPosition = new Vector2(x, -104);
+        };
+    }
     private float mapZoom = 1;
     private Vector2 mapOffset;
+
+    // Slightly counter-scale markers as the map shrinks. Keep route and
+    // station targets separate even on the shortest stretches.
+    private readonly List<(RectTransform rect, float extra)> symbols = new();
+
+    private void Mark(RectTransform rect, float extra)
+    {
+        symbols.Add((rect, extra));
+        rect.localScale = Vector3.one * MarkerScale(extra);
+    }
+
+    private float MarkerScale(float extra) => 1 + extra * Mathf.Clamp01((1 - mapZoom) * 1.7f);
 
     private Vector2 FocusMap(int id)
     {
@@ -184,7 +223,13 @@ public sealed partial class TransitPanel
     {
         mapScroll.StopMovement();
         float ratio = zoom / mapZoom;
-        mapZoom = zoom;
+        if (mapZoom != zoom)
+        {
+            if (hintBox != null) hintBox.enabled = hintLabel.enabled = false;
+            mapZoom = zoom;
+            foreach (var symbol in symbols)
+                symbol.rect.localScale = Vector3.one * MarkerScale(symbol.extra);
+        }
         mapOffset = new Vector2(
             MapPosition(offset.x, cursor.x, ratio, MapWidth * zoom, ViewWidth),
             MapPosition(offset.y, cursor.y, ratio, MapHeight * zoom, ViewHeight));
@@ -209,7 +254,7 @@ public sealed partial class TransitPanel
         for (int i = 0; i < routeFrames.Count; i++) routeFrames[i].enabled = route == i;
     }
 
-    private void DrawMap(System.Action redraw)
+    private void DrawViewport(System.Action draw)
     {
         Box(10, MapTop, 620, 390, 0x0B202F);
         var parent = board;
@@ -229,9 +274,17 @@ public sealed partial class TransitPanel
             content.anchoredPosition, cursor);
         scroll.onValueChanged.AddListener(_ => { if (scroll == mapScroll) mapOffset = content.anchoredPosition; });
         board = content;
-        try { DrawRailway(); }
+        try { draw(); }
         finally { board = parent; }
+        hintBox = Box(0, 0, 240, 32, Ink);
+        hintLabel = Label(0, 0, 236, 32, "", White, 16, TMPro.TextAlignmentOptions.Midline);
+        hintBox.enabled = hintLabel.enabled = false;
         Button(526, 52, 96, 26, "回到中央", () => PositionMap(1, FocusMap(2)), Tile, Blue, 14);
+    }
+
+    private void DrawMap(System.Action redraw)
+    {
+        DrawViewport(DrawRailway);
         DrawLegend(redraw);
     }
 
@@ -270,7 +323,7 @@ public sealed partial class TransitPanel
                 var colors = new List<int>();
                 foreach (var l in ledger.Fleet.Routes)
                     if (traffic.Runs.Exists(r => r.Route.Id == l.Id && System.Array.IndexOf(r.Edges, i) >= 0))
-                        colors.Add(Fleet.Colors[l.Color]);
+                        colors.Add(Fleet.Color(l.Color));
                 tint = colors.Count == 0 ? Planned : colors[0];
                 if (colors.Count == 0) Rail(0, 2, Planned);
                 else
@@ -294,18 +347,34 @@ public sealed partial class TransitPanel
             string label = !line.Built ? $"+{id + 1}" : layer == Layer.Riders ? traffic.Lines[i].Riders.ToString() :
                 layer == Layer.Congestion ? traffic.Lines[i].Blocked.ToString() : $"{id + 1:00}";
             routeFrames.Add(Box(x - 20, y - 15, 40, 30, Blue));
-            Button(x - 17, y - 12, 34, 24, label, () => SelectRoute(id),
+            var marker = Button(x - 17, y - 12, 34, 24, label, () => SelectRoute(id),
                    tint, tint == Planned || tint == Grid ? White : Ink, label.Length > 3 ? 12 : 14);
+            Mark(routeFrames[id].rectTransform, .2f);
+            Mark(marker.background.rectTransform, .2f);
+            Mark(marker.text.rectTransform, .2f);
+            Hint(marker.background, $"{id + 1:00}  {edge.Name}  ·  {line.Status}");
         }
         if (traffic.Dispatch && (layer == Layer.Network || layer == Layer.Services))
-            foreach (var run in traffic.Runs) FleetIcon(run);
+        {
+            // A convoy shares the same path and stopping pattern. Bound the
+            // animation work without affecting any vessel's simulated seats.
+            var shown = new Dictionary<(int, int), int>();
+            foreach (var run in traffic.Runs)
+            {
+                var key = (run.Route.Id, run.Ship.Class);
+                shown.TryGetValue(key, out int count);
+                if (count >= 4) continue;
+                shown[key] = count + 1;
+                FleetIcon(run);
+            }
+        }
         for (int i = 0; i < Network.Stations.Length; i++)
         {
             int id = i;
             var s = Network.Stations[i];
             int color = LayerColor(i, true);
             if (layer == Layer.Network && s.Zone == "副中心" && ledger.Levels[i] == 0) color = Gold;
-            Box(s.X - 47, MapTop + s.Y - 18, 94, 36, color);
+            Mark(Box(s.X - 47, MapTop + s.Y - 18, 94, 36, color).rectTransform, .09f);
             string metric = layer switch
             {
                 Layer.Cities => " L" + traffic.Areas[i].Level,
@@ -316,11 +385,88 @@ public sealed partial class TransitPanel
             };
             stationButtons.Add(Button(s.X - 45, MapTop + s.Y - 16, 90, 32, (s.Zone == "副中心" ? "◆" : "") + s.Short + metric, () => SelectStation(id),
                    Panel, White, layer == Layer.Network ? 16 : metric.Length > 4 ? 12 : 14));
+            Mark(stationButtons[id].background.rectTransform, .09f);
+            Mark(stationButtons[id].text.rectTransform, .19f);
+            Hint(stationButtons[id].background, $"{s.Name}  ·  {s.Zone}");
             for (int k = 0; k < ledger.Levels[i]; k++)
                 Box(s.X - 39 + k * 10, MapTop + s.Y + 14, 7, 4, Teal);
         }
         HighlightSelection();
         AnimateMap();
+    }
+
+    private void DrawJumps()
+    {
+        Button(18, 52, 92, 26, "全图 · 滚轮缩放", () => PositionMap(Overview, Vector2.zero), Tile, Blue, 12);
+        void Jump(int x, string name, int id) =>
+            Button(x, 52, 76, 26, name, () => FocusStation(id), Tile, Teal, 14);
+        Jump(116, "西北", 14);
+        Jump(198, "正北", 24);
+        Jump(280, "东部", 35);
+        Jump(362, "东南", 44);
+        Jump(444, "西南", 54);
+    }
+
+    private System.Action DrawPlanningMap(Itinerary editing, System.Action<int> select)
+    {
+        var rails = new Image[Network.Routes.Length];
+        var active = new bool[rails.Length];
+        void UpdatePath()
+        {
+            System.Array.Clear(active, 0, active.Length);
+            for (int i = 1; i < editing.Path.Length; i++) active[editing.Edge(i - 1)] = true;
+            for (int i = 0; i < rails.Length; i++)
+            {
+                rails[i].enabled = active[i];
+                rails[i].color = Tint(Fleet.Color(editing.Color));
+            }
+            for (int i = 0; i < stationButtons.Count; i++)
+            {
+                int index = System.Array.IndexOf(editing.Path, i);
+                var button = stationButtons[i];
+                button.background.color = Tint(index < 0 ? Panel : index == 0 ? Gold : Blue);
+                button.text.color = Tint(index < 0 ? White : Ink);
+                button.text.text = (index < 0 ? "" : $"{index + 1} ") + Network.Stations[i].Short;
+            }
+        }
+        DrawViewport(() =>
+        {
+            for (int i = 0; i < rails.Length; i++)
+            {
+                var edge = Network.Routes[i];
+                var a = Network.Stations[edge.A];
+                var b = Network.Stations[edge.B];
+                int dx = b.X - a.X, dy = b.Y - a.Y;
+                float length = Mathf.Sqrt(dx * dx + dy * dy);
+                Image Rail(int thickness, int color)
+                {
+                    var image = Box((a.X + b.X - length) / 2, MapTop + (a.Y + b.Y - thickness) / 2f, length, thickness, color);
+                    image.rectTransform.localRotation = Quaternion.Euler(0, 0, -Mathf.Atan2(dy, dx) * Mathf.Rad2Deg);
+                    return image;
+                }
+                Rail(12, ledger.Lines[i].Built ? Teal : Planned);
+                rails[i] = Rail(6, Blue);
+            }
+            for (int i = 0; i < Network.Stations.Length; i++)
+            {
+                int id = i;
+                var s = Network.Stations[id];
+                Mark(Box(s.X - 48, MapTop + s.Y - 19, 96, 38, ledger.Levels[id] > 0 ? Teal : Planned).rectTransform, .22f);
+                var marker = Button(s.X - 45, MapTop + s.Y - 16, 90, 32, s.Short, () => select(id), Panel, White, 15);
+                Mark(marker.background.rectTransform, .22f);
+                Mark(marker.text.rectTransform, .25f);
+                Hint(marker.background, $"{s.Name}  ·  {s.Zone}");
+                stationButtons.Add(marker);
+            }
+            UpdatePath();
+        });
+        DrawJumps();
+        Box(26, 411, 27, 7, Teal);
+        Label(61, 400, 90, 29, "已建设", White, 15);
+        Box(159, 411, 27, 7, Planned);
+        Label(194, 400, 90, 29, "待建设", White, 15);
+        Label(294, 400, 318, 29, "黄色为起点  ·  编号为经停顺序", Gold, 15);
+        return UpdatePath;
     }
 
     private void DrawLegend(System.Action redraw)
@@ -334,17 +480,7 @@ public sealed partial class TransitPanel
             Layer.Congestion => "预计各处流失人数    /    绿 无流失    黄 1–29    红 30 起",
             _ => ""
         };
-        if (layer == Layer.Network)
-        {
-            Button(18, 52, 92, 26, "全图 · 滚轮缩放", () => PositionMap(Overview, Vector2.zero), Tile, Blue, 12);
-            void Jump(int x, string name, int id) =>
-                Button(x, 52, 76, 26, name, () => FocusStation(id), Tile, Teal, 14);
-            Jump(116, "西北", 14);
-            Jump(198, "正北", 24);
-            Jump(280, "东部", 35);
-            Jump(362, "东南", 44);
-            Jump(444, "西南", 54);
-        }
+        if (layer == Layer.Network) DrawJumps();
         else Label(18, 52, 504, 28, !traffic.Dispatch && traffic.Expenses > 0 ? "停班前计划 · " + legend : legend, Dim, 14);
         void Toggle(int x, string title, Layer target) =>
             Button(x, 398, 94, 34, title, () => { if (layer != target) { layer = target; redraw(); } },

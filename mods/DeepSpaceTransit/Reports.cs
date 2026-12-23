@@ -49,7 +49,7 @@ internal sealed class DailyReport
             report.Transfers -= plan.Through;
             report.Maintenance = plan.Maintenance;
             for (int i = 0; i < plan.Lines.Length; i++)
-                if (plan.Lines[i].Capacity > 0)
+                if (plan.Lines[i].Cost > 0)
                 {
                     var flow = plan.Lines[i];
                     report.Add(Ledger.CurrentVersion, i, flow.Frequency, flow.Riders, flow.Grade, flow.Fare, flow.Express, flow.Limited, flow.Manual);
@@ -81,7 +81,8 @@ internal sealed class DailyReport
         if (fields.Length < start || fields.Length > start + ledger.Lines.Length) throw Ledger.Invalid();
         int Field(int i) => Ledger.Number(fields[i]);
         var report = new DailyReport(Field(0), Field(1), Field(2), Field(3), Field(4));
-        int maxCost = 0, grade = version >= 6 ? 4 : 1;
+        long maxCost = 0;
+        int grade = version >= 6 ? 4 : 1;
         int stations = version < 10 ? 10 : ledger.Levels.Length;
         int maxLegs = (version < 10 ? 15 : ledger.Lines.Length) * HistoricalRules.Capacity(version, grade);
         if (version >= 6)
@@ -96,13 +97,17 @@ internal sealed class DailyReport
         {
             report.Through = Field(7);
             report.FleetCost = Field(8);
-            maxCost += Fleet.MaxShips * 22;
-            if (report.Through > maxLegs || report.FleetCost > Fleet.MaxShips * 22 ||
+            // Migrated reports were valid up to 32 ships independently of
+            // present IDs. Newer sales and trades retain the next ship ID.
+            long maxFleetCost = 22L * (version < 11 ? Fleet.LegacyMaxShips :
+                Math.Max(Fleet.LegacyMaxShips, ledger.Fleet.NextShip - 1));
+            maxCost += maxFleetCost;
+            if (report.Through > maxLegs || report.FleetCost > maxFleetCost ||
                 report.FleetCost == 1 || (report.Through > 0 && report.FleetCost == 0)) throw Ledger.Invalid();
         }
         maxCost += HistoricalRules.MaxOperatingCost(grade);
         if (report.Day <= previous || report.Day > ledger.Land.LastDay ||
-            report.Rent > (version < 10 ? 40 : ledger.Land.Plots.Length) * 14 || report.Trips > maxLegs ||
+            report.Rent > Estate.PlotCount(version) * 14 || report.Trips > maxLegs ||
             report.Missed > (version < 10 ? 100000 : 50000000) || report.Shortfall > maxCost) throw Ledger.Invalid();
         report.Transfers -= report.Through;
         for (int i = start; i < fields.Length; i++)

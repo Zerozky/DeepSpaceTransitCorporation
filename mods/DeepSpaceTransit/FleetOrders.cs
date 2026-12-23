@@ -1,29 +1,12 @@
 using System;
+using System.Collections.Generic;
 
 namespace DeepSpaceTransit;
 
 internal sealed partial class Investment
 {
-    internal static Investment Configure(Ledger source, int day, Itinerary draft)
-    {
-        var snapshot = draft.Copy();
-        bool create = snapshot.Id == 0;
-        if (create) snapshot.Id = source.Fleet.NextLine;
-        snapshot.Validate(source);
-        string detail = snapshot.Name + (snapshot.Paused ? " · 暂停" : snapshot.Replace ? " · 船队接管" : " · 保留接驳");
-        if (create) detail += " · 待配船";
-        return new Investment(source, day, create ? "开设线路" : "更新线路", detail, 0, ledger =>
-        {
-            var fleet = ledger.Fleet;
-            if (create)
-            {
-                if (fleet.Routes.Count >= Fleet.MaxLines) throw new InvalidOperationException("运营线路已满。");
-                fleet.NextLine = checked(fleet.NextLine + 1);
-                fleet.Routes.Add(snapshot.Copy());
-            }
-            else fleet.Routes[fleet.Routes.IndexOf(fleet.Route(snapshot.Id))] = snapshot.Copy();
-        });
-    }
+    internal static Investment Configure(Ledger source, int day, Itinerary draft) =>
+        QuoteItinerary(source, day, draft, false);
 
     internal static Investment Withdraw(Ledger source, int day, int id) =>
         new(source, day, "撤销线路", source.Fleet.Route(id).Name + " · 配船归港", 0, ledger =>
@@ -34,41 +17,106 @@ internal sealed partial class Investment
                 if (ship.Line == id) ship.Line = ship.Class = 0;
         });
 
-    internal static Investment Purchase(Ledger source, int day, int model, int line, int kind)
+    // Bound a single interactive forecast, never the size of the saved roster.
+    // A 31-stop route can generate 465 separate rides per new vessel.
+    internal const int PurchaseBatch = 512;
+
+    internal static Investment Purchase(Ledger source, int day, int model, int line, int kind, int count = 1)
     {
-        if ((uint)model >= Fleet.Models.Length) throw Ledger.Invalid();
+        if ((uint)model >= Fleet.Models.Length || count < 1) throw Ledger.Invalid();
         var spec = Fleet.Models[model];
-        return new Investment(source, day, "购入" + spec.Name, spec.Seats + " 座   /   " + Target(source, line, kind), spec.Price, ledger =>
-        {
-            var fleet = ledger.Fleet;
-            if (fleet.Ships.Count >= Fleet.MaxShips) throw new InvalidOperationException("船队已满，请先出售闲置船。");
-            fleet.Ships.Add(new Vessel { Id = fleet.NextShip, Model = model, Line = line, Class = kind });
-            fleet.NextShip = checked(fleet.NextShip + 1);
-            fleet.Validate(ledger, day);
-        });
+        if (count > PurchaseBatch)
+            throw new InvalidOperationException($"单次试算最多 {PurchaseBatch} 艘，请分批采购。船队总量不限。");
+        if (count > int.MaxValue - source.Fleet.NextShip)
+            throw new InvalidOperationException("船号超出范围。");
+        string target = Target(source, line, kind);
+        return new Investment(source, day, "购入" + spec.Name, $"{count} 艘 · 每艘 {spec.Seats} 座   /   {target}",
+            count * spec.Price, ledger =>
+            {
+                var fleet = ledger.Fleet;
+                for (int i = 0; i < count; i++)
+                    fleet.Ships.Add(new Vessel { Id = fleet.NextShip++, Model = model, Line = line, Class = kind });
+                fleet.Validate(ledger, day);
+            });
     }
 
     internal static Investment SellShip(Ledger source, int day, int id)
     {
         var ship = source.Fleet.Ship(id);
-        return new Investment(source, day, "出售" + ship.Spec.Name, "原价七折回收", -ship.Sale,
+        return new Investment(source, day, "出售" + ship.Spec.Name, $"#{id:00} · 原价七折回收", -ship.Sale,
             l => l.Fleet.Ships.Remove(l.Fleet.Ship(id)));
     }
 
     internal int AssignedShipId { get; private set; }
-
     internal static Investment Assign(Ledger source, int day, int id, int line, int kind) =>
-        new(source, day, line == 0 ? "归港闲置" : "调配飞船", $"#{id:00}  {source.Fleet.Ship(id).Spec.Name}   /   " + Target(source, line, kind), 0, ledger =>
+        AssignMany(source, day, new[] { id }, line, kind);
+
+    // Snapshot IDs at quote time. A subsequent edit to the UI selection must not alter an order.
+    private static HashSet<int> Selection(Fleet fleet, IEnumerable<int> ids)
+    {
+        var selected = new HashSet<int>();
+        foreach (int id in ids)
+            if (!selected.Add(id)) throw Ledger.Invalid();
+        int found = 0;
+        foreach (var ship in fleet.Ships) if (selected.Contains(ship.Id)) found++;
+        if (selected.Count == 0 || found != selected.Count)
+            throw new InvalidOperationException("请重新选择飞船。");
+        return selected;
+    }
+
+    // -1 keeps the individual value, 0 is an explicit return to port (line) or local (kind).
+    internal static Investment AssignMany(Ledger source, int day, IEnumerable<int> ids, int line, int kind)
+    {
+        var selected = Selection(source.Fleet, ids);
+        var first = source.Fleet.Ships.Find(v => selected.Contains(v.Id));
+        if (line < -1 || kind < -1 || kind > 2 || (line == 0 && kind > 0)) throw Ledger.Invalid();
+        if (line == -1 && source.Fleet.Ships.Exists(v => selected.Contains(v.Id) && v.Line == 0))
+            throw new InvalidOperationException("已选闲置船，请先指定目标线路。");
+        string target = line == 0 ? "归港闲置" :
+            (line == -1 ? "保留各自线路" : source.Fleet.Route(line).Name) + " · " +
+            (kind == -1 ? "保留各自种别" : Fleet.Classes[kind]);
+        string who = selected.Count == 1 ? $"#{first.Id:00}  {first.Spec.Name}" : $"已选 {selected.Count} 艘";
+        return new Investment(source, day, line == 0 ? "归港闲置" : "调配飞船", who + "   /   " + target, 0, ledger =>
         {
-            var v = ledger.Fleet.Ship(id);
-            v.Line = line;
-            v.Class = kind;
+            foreach (var v in ledger.Fleet.Ships)
+            {
+                if (!selected.Contains(v.Id)) continue;
+                if (line != -1) v.Line = line;
+                if (v.Line == 0) v.Class = 0;
+                else if (kind != -1) v.Class = kind;
+            }
             ledger.Fleet.Validate(ledger, day);
-        }) { AssignedShipId = id };
+        }) { AssignedShipId = selected.Count == 1 ? first.Id : 0 };
+    }
+
+    internal static Investment TradeIn(Ledger source, int day, IEnumerable<int> ids, int model)
+    {
+        if ((uint)model >= Fleet.Models.Length) throw Ledger.Invalid();
+        var selected = Selection(source.Fleet, ids);
+        var spec = Fleet.Models[model];
+        var orders = source.Fleet.Ships.FindAll(v => selected.Contains(v.Id) && v.Model != model);
+        if (orders.Count == 0) throw new InvalidOperationException("已选飞船均为该型号。");
+        int recovery = 0;
+        foreach (var ship in orders) recovery = checked(recovery + ship.Sale);
+        int total = checked(orders.Count * spec.Price);
+        string detail = $"{orders.Count} 艘换为{spec.Name} · 新船 {total} · 旧船抵 {recovery} · 保留配属";
+        return new Investment(source, day, "换购飞船", detail, total - recovery, ledger =>
+        {
+            var fleet = ledger.Fleet;
+            // A new hull gets a new ID and counters. Existing hulls retain their lifetime statistics.
+            var replacements = new List<Vessel>();
+            foreach (var ship in fleet.Ships)
+                if (selected.Contains(ship.Id) && ship.Model != model)
+                    replacements.Add(new Vessel { Id = checked(fleet.NextShip++), Model = model, Line = ship.Line, Class = ship.Class });
+            fleet.Ships.RemoveAll(v => selected.Contains(v.Id) && v.Model != model);
+            fleet.Ships.AddRange(replacements);
+            fleet.Validate(ledger, day);
+        }) { AssignedShipId = source.Fleet.NextShip };
+    }
 
     private static string Target(Ledger source, int line, int kind)
     {
-        if ((uint)kind > 2) throw Ledger.Invalid();
+        if ((uint)kind > 2 || (line == 0 && kind != 0)) throw Ledger.Invalid();
         return line == 0 ? "归港闲置" : source.Fleet.Route(line).Name + " · " + Fleet.Classes[kind];
     }
 

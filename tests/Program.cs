@@ -86,6 +86,7 @@ internal static partial class Program
               Network.Routes.Select(r => (Math.Min(r.A, r.B), Math.Max(r.A, r.B))).Distinct().Count() == 77,
               "72 stations, 77 unique valid routes");
         CheckRadial();
+        CheckLinePlanning();
         Reset(4, 99);
         Sleep();
         Check(Cash() == 99 && State() == null, "opt-in only");
@@ -109,7 +110,7 @@ internal static partial class Program
 
         var single = Today();
         Report("01 weekday", single);
-        Check(Cash() == 0 && State().StartsWith("10|11" + new string('0', 70) + "|0,4,1,0,0,0,1,-1,0,1,2,0|"), "exact funds and duplicate construction");
+        Check(Cash() == 0 && State().StartsWith(Ledger.CurrentVersion + "|11" + new string('0', 70) + "|0,4,1,0,0,0,1,-1,0,1,2,0|"), "exact funds and duplicate construction");
         Check(Balanced(single) && single.Net > 0 && single.Transfers == 0 && single.Trips == single.Lines[0].Riders &&
               single.Revenue == (single.Trips * 16 + 50) / 100 && single.Expenses == 6, "direct passengers and actual receipts");
         var weekend = new Traffic(Read(), 6);
@@ -182,8 +183,8 @@ internal static partial class Program
         ExpectBlocked(() => Ledger.Build(1), "full terminal blocks construction before charging");
         Ledger.Upgrade(0, 1);
         Ledger.Upgrade(0, 1);
-        Check(Cash() == 395 && State().StartsWith("10|21" + new string('0', 70) + "|0,1,1,1,1,10,1,-1,0,1,2,0|"), "migration and stale upgrade confirmation");
-        var quote = new Traffic(Read(), 2, 1);
+        Check(Cash() == 395 && State().StartsWith(Ledger.CurrentVersion + "|21" + new string('0', 70) + "|0,1,1,1,1,10,1,-1,0,1,2,0|"), "migration and stale upgrade confirmation");
+        var quote = new Traffic(Read(), 2, 1, 1);
         Check(!Read().Lines[1].Built && Read().Levels[2] == 0 && Cash() == 395, "preview cannot change ledger");
         Ledger.Build(1);
         var pair = Today();
@@ -236,7 +237,7 @@ internal static partial class Program
         Check(State() == "1|1|0|7|3" && Cash() == 100, "paused legacy slot remains untouched");
         Ledger.SetRunning(0, true);
         Sleep();
-        Check(State().StartsWith("10|11" + new string('0', 70) + "|0,1,1,7,3,30,1,-1,0,1,2,0|") && Cash() == 100, "legacy resume preserves paid day and earnings");
+        Check(State().StartsWith(Ledger.CurrentVersion + "|11" + new string('0', 70) + "|0,1,1,7,3,30,1,-1,0,1,2,0|") && Cash() == 100, "legacy resume preserves paid day and earnings");
 
         Reset(4, 259);
         const string old = "2|2110000000|0,1,1,3,3,30|1,3,1,3,1,14";
@@ -372,7 +373,7 @@ internal static partial class Program
         ModHelper.SetModData(id, "company", previous);
         Check(Today().Payout == 34 && Read().Land.Rent == 0 && State() == previous, "v0.3 read-only preview and no invented holdings");
         Ledger.Buy(0, 62);
-        Check(State().StartsWith("10|") && Cash() == 170 && Read().Levels[2] == 2 &&
+        Check(State().StartsWith(Ledger.CurrentVersion + "|") && Cash() == 170 && Read().Levels[2] == 2 &&
               Read().Lines[1].Frequency == 2 && Read().Lines.Sum(l => l.Earnings) == 82, "v0.3 migration preserves assets and earnings");
         Ledger.Buy(0, 62);
         Check(Cash() == 170 && Read().Land.Plots.Count(p => p.Owned) == 1, "duplicate buy cannot double charge");
@@ -532,7 +533,7 @@ internal static partial class Program
         Check(Read().History.Latest == null && Read().Land.TotalRent == 2 && Read().Lines[0].LastNet == 4 &&
               State() == legacy4, "v0.4 reduced timetable and property load without synthetic history");
         Ledger.SetFrequency(0, 1);
-        Check(Read().Lines[0].LastNet == 4 && Read().History.Latest == null && State().StartsWith("10|"),
+        Check(Read().Lines[0].LastNet == 4 && Read().History.Latest == null && State().StartsWith(Ledger.CurrentVersion + "|"),
               "v0.6 still accepts prior reduced cost on an unsettled migrated line");
         var migrated = Today();
         Sleep();
@@ -567,7 +568,7 @@ internal static partial class Program
               "three passenger price sensitivities and independent demand");
         Ledger.Invest(premium);
         ExpectBlocked(() => Ledger.Invest(cheap), "stale fare order");
-        Check(State().StartsWith("10|") && Today().Payout == premium.Result.Payout &&
+        Check(State().StartsWith(Ledger.CurrentVersion + "|") && Today().Payout == premium.Result.Payout &&
               Read().History.Latest.Lines[0].Rate == 16 && Cash() == 10000, "v0.5 fare history survives repricing");
         Sleep();
         Ledger.Invest(RouteOrder(0, "标准"));
@@ -583,15 +584,16 @@ internal static partial class Program
         }
 
         Reset(1, 10000);
-        Ledger.Invest(RouteOrder(0, "建设"));
+        Ledger.Invest(Investment.Construct(Read(), 1, 0, shuttle: true));
         Ledger.Upgrade(0, 1);
-        Ledger.Invest(RouteOrder(1, "建设"));
+        Ledger.Invest(Investment.Construct(Read(), 1, 1, shuttle: true));
+        Ledger.SetFrequency(1, 2);
         var startPair = Today();
         var plans = Investment.StationOptions(Read(), 1, 2);
-        var combo = StationOrder(2, "扩站 + 02");
-        Check(startPair.Payout == 29 && combo.Result.Trips == 245 && combo.Result.Payout == 34 &&
-              combo.Payback(startPair) == 12 && Investment.Recommend(plans, startPair, 60)?.Name == combo.Name &&
-              Investment.Recommend(plans, startPair, 59) == null, "affordable central expansion plus extra service pays back in twelve days");
+        var combo = plans.Single(o => o.Name == Infrastructure.Terminals[2]);
+        Check(plans.All(o => !o.Name.Contains("加班")) && combo.Result.Trips == 245 && combo.Result.Payout == 34 &&
+              combo.Payback(startPair) > 0 && Investment.Recommend(plans, startPair, 60)?.Name == combo.Name &&
+              Investment.Recommend(plans, startPair, 59) == null, "station expansion preserves existing schedule and respects budget");
         PlayerStore.Instance.playerCash = 59;
         ExpectBlocked(() => Ledger.Invest(combo), "insufficient funds cannot partially apply combined order");
         PlayerStore.Instance.playerCash = 350000;

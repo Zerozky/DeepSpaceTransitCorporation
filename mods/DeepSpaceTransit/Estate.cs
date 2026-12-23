@@ -64,7 +64,60 @@ internal sealed class District
 
 internal sealed class Estate
 {
-    internal const int PerStation = 8;
+    // A–H retain their v10 IDs. I–L are appended only for free middle-row
+    // cells, so track cells can never be bought or counted in the rent cap.
+    // Reserve the planned junction before any track is built: changing service
+    // or building another leg must never evict an existing property.
+    private const int OriginalSlots = 8;
+    private static readonly int[] ExtraStart = new int[Network.Stations.Length + 1];
+    private static readonly bool[] LeftBranch = new bool[Network.Stations.Length];
+    private static readonly int[] PlotStation;
+
+    static Estate()
+    {
+        ExtraStart[0] = Network.Stations.Length * OriginalSlots;
+        for (int i = 0; i < Network.Stations.Length; i++)
+        {
+            int branches = Math.Clamp(Network.Degree(i) - 2, 0, 2);
+            ExtraStart[i + 1] = ExtraStart[i] + 4 - 2 * branches;
+            if (branches != 1) continue;
+            // The main pair occupies the center column. For a T junction
+            // draw the third arm on the side of the most horizontal link.
+            var origin = Network.Stations[i];
+            int best = int.MinValue;
+            foreach (var route in Network.Routes)
+            {
+                int other = route.Other(i);
+                if (other < 0) continue;
+                var end = Network.Stations[other];
+                int score = Math.Abs(end.X - origin.X) - Math.Abs(end.Y - origin.Y);
+                if (score <= best) continue;
+                best = score;
+                LeftBranch[i] = end.X < origin.X;
+            }
+        }
+        PlotStation = new int[ExtraStart[Network.Stations.Length]];
+        for (int i = 0; i < Network.Stations.Length; i++)
+            for (int k = 0; k < Count(i); k++) PlotStation[PlotId(i, k)] = i;
+    }
+
+    internal static int PlotCount(int version) => version < 10 ? 40 : version == 10 ? ExtraStart[0] : PlotStation.Length;
+    internal static int Count(int station) => OriginalSlots + ExtraStart[station + 1] - ExtraStart[station];
+
+    internal static int PlotId(int station, int slot)
+    {
+        if ((uint)slot >= Count(station)) throw Ledger.Invalid();
+        return slot < OriginalSlots ? station * OriginalSlots + slot : ExtraStart[station] + slot - OriginalSlots;
+    }
+
+    // Row-major 5 × 3 grid. A–D are above, E–H below; I–L flank the station.
+    internal static int Cell(int station, int slot)
+    {
+        int row = slot < 4 ? 0 : slot < OriginalSlots ? 2 : 1;
+        int column = slot % 4;
+        if (row == 1 && LeftBranch[station]) column += 2;
+        return row * 5 + (column < 2 ? column : column + 1);
+    }
     internal static readonly Project[] Catalog =
     {
         new("空地", 0, 0, 0, 0),
@@ -74,7 +127,7 @@ internal sealed class Estate
         new("酒店", 120, 3, 19, 5),
         new("社区商铺", 38, 1, 7, 1)
     };
-    internal readonly Plot[] Plots = new Plot[Network.Stations.Length * PerStation];
+    internal readonly Plot[] Plots = new Plot[PlotStation.Length];
     internal readonly int[] Index = new int[Network.Stations.Length];
     internal Cities Region = new();
     internal int LastDay, LastRent;
@@ -102,7 +155,7 @@ internal sealed class Estate
     {
         var areas = new District[Index.Length];
         for (int i = 0; i < areas.Length; i++) areas[i] = new District(Network.Stations[i]);
-        for (int i = 0; i < Plots.Length; i++) areas[i / PerStation].Include(Plots[i]);
+        for (int i = 0; i < Plots.Length; i++) areas[PlotStation[i]].Include(Plots[i]);
         for (int i = 0; i < areas.Length; i++) Region.Towns[i].Apply(areas[i], i);
         return areas;
     }
@@ -112,7 +165,7 @@ internal sealed class Estate
     internal int Value(int id)
     {
         var p = Plots[id];
-        int land = LandPrice(id / PerStation);
+        int land = LandPrice(PlotStation[id]);
         return land + (p.Complete ? p.Project.Cost * (55 + p.Occupancy / 2) / 100 : 0);
     }
 
@@ -163,14 +216,14 @@ internal sealed class Estate
             int occupied = 0;
             int completed = 0;
             var supply = (int[])area.Supply.Clone();
-            for (int k = 0; k < PerStation; k++)
+            for (int k = 0; k < Count(i); k++)
             {
-                var plot = Plots[i * PerStation + k];
+                var plot = Plots[PlotId(i, k)];
                 if (plot.Remaining == 1) supply[(int)plot.Use]++;
             }
-            for (int k = 0; k < PerStation; k++)
+            for (int k = 0; k < Count(i); k++)
             {
-                Plot plot = Plots[i * PerStation + k];
+                Plot plot = Plots[PlotId(i, k)];
                 if (plot.Use == Use.Land) continue;
                 if (plot.Remaining > 0 && --plot.Remaining > 0) continue;
                 int draw = plot.Use switch
@@ -224,14 +277,14 @@ internal sealed class Estate
         }
     }
 
-    internal void Read(string totals, string prices, int day, int count)
+    internal void Read(string totals, string prices, int day, int count, int version)
     {
         var head = totals.Split(',');
         var indices = prices.Split(',');
         if (head.Length != 3 || indices.Length != count) throw Ledger.Invalid();
         LastDay = Ledger.Number(head[0]);
         LastRent = Ledger.Number(head[1]);
-        int maxRent = count * (count == 10 ? 4 : PerStation) * 14;
+        int maxRent = PlotCount(version) * 14;
         if (LastDay > day || LastRent > maxRent ||
             !long.TryParse(head[2], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out TotalRent) ||
             TotalRent < LastRent || TotalRent > (long)LastDay * maxRent)
@@ -248,12 +301,13 @@ internal sealed class Estate
         if (fields.Length != 5) throw Ledger.Invalid();
         int id = Ledger.Number(fields[0].Substring(1));
         int use = Ledger.Number(fields[2]);
+        if ((uint)id >= PlotCount(version)) throw Ledger.Invalid();
         if (version < 10)
         {
-            if (id >= 40 || use > 4) throw Ledger.Invalid();
-            id = id / 4 * PerStation + id % 4;
+            if (use > 4) throw Ledger.Invalid();
+            id = PlotId(id / 4, id % 4);
         }
-        if ((uint)id >= Plots.Length || use >= Catalog.Length || Plots[id].Owned || Plots[id].Complete)
+        if (use >= Catalog.Length || Plots[id].Owned || Plots[id].Complete)
             throw Ledger.Invalid();
         var p = Plots[id];
         p.Owned = fields[1] switch { "1" => true, "0" => false, _ => throw Ledger.Invalid() };

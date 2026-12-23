@@ -15,12 +15,11 @@ internal static class CapacityReplay
             throw new Exception("Company changed during migration");
         var today = new Traffic(initial, start);
         Console.WriteLine($"initial {today.Trips}/{today.Demand} capacity={today.Lines.Sum(a => a.Capacity)} net={today.Net}");
-        if (initial.Fleet.Ships.Count < Fleet.MaxShips)
-            foreach (var route in initial.Fleet.Routes)
-            {
-                var f = Investment.Purchase(initial, start, 5, route.Id, 0).Result;
-                Console.WriteLine($"line {route.Id} addedSeats={f.Lines.Sum(a => a.Capacity) - today.Lines.Sum(a => a.Capacity)} addedTrips={f.Trips - today.Trips} addedNet={f.Net - today.Net}");
-            }
+        foreach (var route in initial.Fleet.Routes)
+        {
+            var f = Investment.Purchase(initial, start, 5, route.Id, 0).Result;
+            Console.WriteLine($"line {route.Id} addedSeats={f.Lines.Sum(a => a.Capacity) - today.Lines.Sum(a => a.Capacity)} addedTrips={f.Trips - today.Trips} addedNet={f.Net - today.Net}");
+        }
         foreach (string strategy in new[] { "hold", "reinvest", "expanded", "fleet" })
         {
             var s = Ledger.Decode(start, raw);
@@ -49,7 +48,7 @@ internal static class CapacityReplay
                     }
                 }
                 // Once a week, try one additional giant liner on the existing routes.
-                if (strategy == "fleet" && (d - start) % 7 == 0 && s.Fleet.Ships.Count < Fleet.MaxShips &&
+                if (strategy == "fleet" && (d - start) % 7 == 0 &&
                     cash >= Fleet.Models[5].Price)
                 {
                     var todayPlan = new Traffic(s, d);

@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace DeepSpaceTransit;
 
-// Formats 1-10 do not store the paid rates. These parameters belong to the file
+// Formats 1-11 do not store the paid rates. These parameters belong to the file
 // format. New pricing requires a new format or explicit receipts in new reports.
 internal static class HistoricalRules
 {
@@ -102,7 +102,7 @@ internal static class HistoricalRules
         line.Frequency = Ledger.Number(fields[6]);
         line.LastRiders = fields[7] == "-1" ? -1 : Ledger.Number(fields[7]);
         int capacity = Capacity(version, line.Grade);
-        if (line.Frequency > 2 || line.LastRiders > capacity ||
+        if (line.Frequency > (version >= 11 ? Service.FleetOnly : 2) || line.LastRiders > capacity ||
             !int.TryParse(fields[8], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out line.LastNet))
             throw Ledger.Invalid();
         // A migrated line has no passenger count until the first v0.3 settlement.

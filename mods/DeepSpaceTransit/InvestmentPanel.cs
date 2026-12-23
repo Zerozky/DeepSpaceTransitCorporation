@@ -29,7 +29,7 @@ public sealed partial class TransitPanel
         else
         {
             var line = ledger.Lines[route];
-            subtitle = !line.Built ? "开通后按标准票价运营" :
+            subtitle = !line.Built ? "仅铺设航道，规划运营线路并配船后才有客流" :
                 $"{Infrastructure.Tracks[line.Grade]}    自营 {traffic.Lines[route].Departures}/{Traffic.Slots(line.Grade)} 班    {Infrastructure.Fares[line.Fare]}票  {Infrastructure.Rate(Network.Routes[route], line.Fare)} 点/百人" +
                 (line.Remaining > 0 ? $"    扩建还需 {line.Remaining} 晚" : "") + (line.Running ? "" : "    停运中，试算不复航");
         }

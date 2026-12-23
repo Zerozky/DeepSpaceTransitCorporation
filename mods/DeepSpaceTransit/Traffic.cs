@@ -85,7 +85,9 @@ internal sealed partial class Traffic
             var service = ledger.Lines[i];
             if (!service.Running && i != preview) { Lines[i] = new LineFlow(); continue; }
             int f = i == preview && frequency >= 0 ? frequency : service.Frequency;
-            var flow = Lines[i] = ServiceFlow(route, f, service.Grade, service.Fare);
+            bool fleetOnly = f == Service.FleetOnly || (!service.Built && i == preview && frequency < 0);
+            var flow = Lines[i] = ServiceFlow(route, fleetOnly ? 1 : f, service.Grade, service.Fare);
+            flow.Manual = fleetOnly;
             variableFares |= service.Fare != 2;
             if (Stops[route.A].Capacity == 0) Stops[route.A].Capacity = Throughput(1);
             if (Stops[route.B].Capacity == 0) Stops[route.B].Capacity = Throughput(1);

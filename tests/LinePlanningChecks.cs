@@ -1,0 +1,93 @@
+using System;
+using System.Linq;
+using DeepSpaceTransit;
+
+internal static partial class Program
+{
+    private static void CheckLinePlanning()
+    {
+        const int day = 1, budget = 280;
+        Reset(day, budget - 1);
+        Ledger Read() => Ledger.Load(day);
+        int Cash() => PlayerStore.Instance.GetCash();
+        void Reject(Action action, string label)
+        {
+            string before = Read().Encode();
+            int balance = Cash();
+            try { action(); }
+            catch (InvalidOperationException)
+            {
+                Check(before == Read().Encode() && balance == Cash(), label);
+                return;
+            }
+            throw new Exception("expected rejection: " + label);
+        }
+
+        var draft = new Itinerary { Name = "田园", Color = 0x1000000 | 0x1234AB, Replace = true };
+        LinePlanning.Extend(draft, 4);
+        LinePlanning.Extend(draft, 11);
+        Check(draft.Path.SequenceEqual(new[] { 4, 10, 11 }) && draft.Express == 2,
+            "map click fills intervening stops and initializes express calls");
+        var company = Read();
+        string original = company.Encode();
+        var works = new LineWorks(company, draft);
+        var quote = Investment.OpenItinerary(company, day, draft);
+        Check(company.Encode() == original && Read().Encode() == original && works.NewTracks == 2 &&
+            works.StationCost == 60 && works.TrackCost == 220 && quote.Cost == budget,
+            "route quote prices two missing tracks and one required upgrade without mutating state");
+        Reject(() => Ledger.Invest(quote), "insufficient funds leave all tracks, levels and services unchanged");
+        PlayerStore.Instance.playerCash = budget;
+        LinePlanning.Undo(draft);
+        draft.Color = 0;
+        Ledger.Invest(quote);
+        var built = Read();
+        var line = built.Fleet.Route(1);
+        var waiting = new Traffic(built, day);
+        Check(!waiting.Dispatch && waiting.Expenses == 0 && waiting.Trips == 0 &&
+            waiting.Lines[15].Manual && waiting.Lines[15].Capacity == 0,
+            "new takeover track has no free shuttle or charges before assignment");
+        var crowded = Investment.Purchase(built, day, 0, 1, 0, 200).Result;
+        Check(crowded.Lines[15].Capacity == 160 && crowded.Lines[16].Capacity == 160 &&
+            crowded.Runs.All(r => r.Used[0] <= r.Quota[0] && r.Used[1] <= r.Quota[1]),
+            "200 small ships share 160 seats instead of losing an entire corridor to rounding");
+        var withShuttle = line.Copy();
+        withShuttle.Replace = false;
+        var shuttle = Investment.OpenItinerary(built, day, withShuttle);
+        Check(shuttle.Result.Trips > 0 && !shuttle.Result.Lines[15].Manual && shuttle.Cost == 0,
+            "explicit shuttle opt-in can serve a new route without construction charges");
+        Check(Cash() == 0 && built.Levels[4] == 1 && built.Levels[10] == 2 && built.Levels[11] == 1 &&
+            built.Lines[15].Running && built.Lines[16].Running && line.Path.Length == 3 && line.Replace &&
+            line.Color == 0x11234AB && Fleet.Color(line.Color) == 0x1234AB &&
+            new Traffic(built, day).Payout == quote.Result.Payout,
+            "one payment opens the route with stops and custom RGB retained across reload");
+        Reject(() => Ledger.Invest(quote), "repeated construction confirmation cannot charge twice");
+        Check(Investment.OpenItinerary(built, day, line).Cost == 0,
+            "an unchanged route incurs no repeat infrastructure fees");
+
+        PlayerStore.Instance.playerCash = 1000;
+        Ledger.SetRunning(16, false);
+        var extend = line.Copy();
+        LinePlanning.Extend(extend, 12);
+        var extra = new LineWorks(Read(), extend);
+        var extended = Investment.OpenItinerary(Read(), day, extend);
+        Check(extra.NewTracks == 1 && extra.Resumed == 1 && extra.Expansions == 1 && extended.Cost == 170,
+            "an extension reuses existing tracks and budgets resumed slots before adding new ones");
+        Ledger.SetRunning(16, true);
+        Reject(() => Ledger.Invest(extended), "changing a quoted track invalidates the entire route order");
+        Ledger.SetRunning(16, false);
+        Ledger.Invest(Investment.OpenItinerary(Read(), day, extend));
+        Check(Read().Fleet.Routes.Count == 1 && Read().Fleet.Route(1).Path.Length == 4 &&
+            Read().Lines[16].Running && Read().Lines[17].Running && Cash() == 830,
+            "confirming an extension updates the same route and resumes paused links");
+
+        var loop = new Itinerary { Name = "小环" };
+        foreach (int id in new[] { 0, 4, 5, 2, 0 }) LinePlanning.Extend(loop, id);
+        var ring = Investment.OpenItinerary(Ledger.Decode(day, null), day, loop);
+        Check(loop.Closed && loop.Express != 0 && loop.Limited != 0 && ring.Cost == 790 &&
+            LinePlanning.Extend(loop, 3).Length > 0, "closing a ring counts the origin upgrade once and locks further edits");
+        LinePlanning.Undo(loop);
+        Check(!loop.Closed && loop.Path.Length == 4 && !loop.Calls(2, 1) && (loop.Express & 8) == 0 &&
+            LinePlanning.Extend(loop, 4).Length > 0 && loop.Path.Length == 4,
+            "undo trims the new endpoint mask and duplicate waypoints leave the path intact");
+    }
+}

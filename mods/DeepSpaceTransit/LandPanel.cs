@@ -5,12 +5,72 @@ namespace DeepSpaceTransit;
 public sealed partial class TransitPanel
 {
     private int parcel;
+    private enum StationDetail { Overview, City, Estate }
+    private StationDetail stationDetail;
+
+    private void ResetStationDetail()
+    {
+        stationDetail = StationDetail.Overview;
+        parcel = 0;
+    }
+
+    private void RefreshStationDetail()
+    {
+        if (refreshSelection != null) refreshSelection();
+        else Draw();
+    }
+
+    private void BackToStation()
+    {
+        ResetStationDetail();
+        RefreshStationDetail();
+    }
+
+    private void OpenCityDetail(int id)
+    {
+        station = id;
+        stationDetail = StationDetail.City;
+        RefreshStationDetail();
+    }
+
+    private void OpenEstateDetail(int id)
+    {
+        station = id;
+        stationDetail = StationDetail.Estate;
+        parcel = 0;
+        RefreshStationDetail();
+    }
+
+    private bool DrawStationDetail()
+    {
+        if (stationDetail == StationDetail.Overview) return false;
+        if (stationDetail == StationDetail.City)
+        {
+            DrawCityDetails(station, RefreshStationDetail, true);
+            return true;
+        }
+        Label(650, 55, 199, 28, $"{Network.Stations[station].Short} · {Estate.Count(station)} 宗地", White, 18);
+        Button(856, 55, 82, 28, "返回车站", BackToStation, Tile, Blue, 14);
+        DrawParcels(true);
+
+        // A quote belongs to this rendered selection. Clicking another parcel,
+        // station or tab discards it along with its confirmation button.
+        string order = "";
+        Action accept = null, refreshOffer = null;
+        void Review(string text, Action transaction)
+        {
+            order = text;
+            accept = transaction;
+            refreshOffer();
+        }
+        refreshOffer = CaptureRegion(() => DrawProperty(true, order, accept, Review));
+        return true;
+    }
 
     private void SelectDistrict(int id)
     {
         station = id;
         landPage = id / 8;
-        mapOffset = FocusMap(id);
         route = -1;
         parcel = 0;
         page = Page.Land;
@@ -21,15 +81,15 @@ public sealed partial class TransitPanel
     {
         var land = ledger.Land;
         var area = traffic.Areas[station];
+        if (parcel >= Estate.Count(station)) parcel = 0;
         int owned = 0;
         Pager(506, 54, landPage, (Network.Stations.Length + 7) / 8, p => { landPage = p; Draw(); });
-        Button(506, 86, 124, 28, parcel < 4 ? "查看 E–H 区" : "查看 A–D 区",
-            () => { parcel = parcel < 4 ? 4 : 0; Draw(); }, Tile, Gold, 15);
+        Label(506, 86, 124, 28, $"本站 {Estate.Count(station)} 宗地", Gold, 15, TMPro.TextAlignmentOptions.Midline);
         for (int i = 0; i < Network.Stations.Length; i++)
         {
             int id = i, local = 0;
-            for (int j = 0; j < Estate.PerStation; j++)
-                if (land.Plots[i * Estate.PerStation + j].Owned) local++;
+            for (int j = 0; j < Estate.Count(i); j++)
+                if (land.Plots[Estate.PlotId(i, j)].Owned) local++;
             owned += local;
             if (i / 8 != landPage) continue;
             string label = Network.Stations[i].Short + (local > 0 ? $"  {local}" : "");
@@ -37,59 +97,97 @@ public sealed partial class TransitPanel
                    i == station ? Blue : Tile, i == station ? Ink : local > 0 ? Teal : White);
         }
         Label(14, 122, 610, 28, $"地价 {land.LandPrice(station)}   指数 {land.Index[station]}    人口 {area.Population:N0}    岗位 {area.Jobs:N0}    繁荣 {area.Prosperity}", White);
-        Box(10, 155, 618, 228, Grid);
-        Box(316, 155, 6, 228, Planned);
-        Box(10, 266, 618, 6, Planned);
-        Box(310, 260, 18, 18, Blue);
-        Box(315, 265, 8, 8, Ink);
-        for (int j = 0; j < Estate.PerStation; j++)
-        {
-            if (j / 4 != parcel / 4) continue;
-            int slot = j, id = station * Estate.PerStation + j;
-            var plot = land.Plots[id];
-            int x = 18 + (j % 2) * 312, y = 162 + (j % 4 / 2) * 118;
-            int tint = plot.Remaining > 0 ? Gold : plot.Owned ? Teal : Dim;
-            Box(x, y, 290, 96, j == parcel ? Blue : Grid);
-            Button(x + 2, y + 2, 286, 92, "", () => { parcel = slot; Draw(); }, j == parcel ? Tile : Panel);
-            Skyline(x + 16, y + 18, plot, tint);
-            Label(x + 100, y + 9, 180, 26, $"{(char)('A' + j)} 区    {plot.Project.Name}", White, 18);
-            string title = !plot.Owned ? $"待售    {land.Value(id)} 点" :
-                plot.Remaining > 0 ? $"施工    剩 {plot.Remaining} 晚" : $"自有    估值 {land.Value(id)}";
-            Label(x + 100, y + 36, 180, 24, title, tint, 15);
-            string info = plot.Complete ? $"出租 {plot.Occupancy}%    净租 +{plot.Rent}" :
-                plot.Remaining > 0 ? "竣工次日起租" : plot.Owned ? "可选择开发项目" : "可提前购地";
-            Label(x + 100, y + 61, 180, 24, info, Dim, 14);
-        }
+        DrawParcels(false);
         Label(14, 386, 610, 26, $"全公司   持有 {owned} 块    上次净租 +{land.LastRent}    累计净租 +{land.TotalRent:N0}", Teal);
         Label(14, 414, 610, 24, Network.Stations[station].Hub ? "枢纽商圈  /  办公楼、商业综合体、酒店需求旺，同类竞争弱。" : "郊区社区  /  住宅、社区商铺需求旺，同类竞争弱。", Dim, 15);
+        DrawProperty(false, order, accept, (text, action) => Draw(order: text, accept: action));
+        Button(654, 388, 280, 36, "查看本站航线", () => SelectStation(station));
+    }
 
-        int selected = station * Estate.PerStation + parcel;
+    private void DrawParcels(bool compact)
+    {
+        int left = compact ? 649 : 10, top = compact ? 89 : 155;
+        int width = compact ? 58 : 124, height = compact ? 45 : 76;
+        var land = ledger.Land;
+        Box(left, top, width * 5, height * 3, Ink);
+        // The tracks are underneath the parcels. Only reserved cells show them.
+        int cx = left + width * 5 / 2, cy = top + height * 3 / 2;
+        for (int d = -3; d <= 3; d += 6)
+        {
+            Box(cx + d - 1, top, 2, height * 3, Planned);
+            Box(left, cy + d - 1, width * 5, 2, Planned);
+        }
+        Box(left + width * 2 + 3, top + height + 4, width - 6, height - 8, Teal);
+        Label(left + width * 2, top + height, width, height,
+            compact ? "车站" : Network.Stations[station].Short + "站", Ink, compact ? 15 : 18, TMPro.TextAlignmentOptions.Midline);
+        for (int j = 0; j < Estate.Count(station); j++)
+        {
+            int slot = j, id = Estate.PlotId(station, j), cell = Estate.Cell(station, j);
+            int x = left + cell % 5 * width, y = top + cell / 5 * height;
+            var plot = land.Plots[id];
+            int tint = plot.Remaining > 0 ? Gold : plot.Owned ? Teal : Dim;
+            Box(x, y, width, height, j == parcel ? Blue : Ink);
+            Button(x + 2, y + 2, width - 4, height - 4, "", () =>
+            {
+                parcel = slot;
+                if (compact) RefreshStationDetail();
+                else Draw();
+            }, j == parcel ? Tile : Panel);
+            string name = compact ? plot.Use switch
+            {
+                Use.Mall => "综合", Use.Shop => "商铺", Use.Office => "办公", _ => plot.Project.Name
+            } : plot.Project.Name;
+            string status = plot.Remaining > 0 ? $"余{plot.Remaining}晚" : !plot.Owned ? $"售{land.Value(id)}" :
+                plot.Complete ? $"租+{plot.Rent}" : "自有";
+            Label(x + 2, y + 3, width - 4, compact ? 20 : 24, $"{(char)('A' + j)} {name}",
+                White, compact ? 13 : 15, TMPro.TextAlignmentOptions.Midline);
+            Label(x + 2, y + (compact ? 22 : 28), width - 4, 20, status, tint,
+                compact ? 13 : 15, TMPro.TextAlignmentOptions.Midline);
+            if (!compact)
+                Label(x + 2, y + 49, width - 4, 20, plot.Complete ? $"出租 {plot.Occupancy}%" :
+                    plot.Remaining > 0 ? "施工中" : plot.Owned ? "可开发" : "可购入", Dim, 13, TMPro.TextAlignmentOptions.Midline);
+        }
+    }
+
+    private void DrawProperty(bool compact, string order, Action accept, Action<string, Action> review)
+    {
+        int selected = Estate.PlotId(station, parcel);
+        var land = ledger.Land;
         var p = land.Plots[selected];
         int price = land.Value(selected), sale = land.Sale(selected);
-        Label(654, 60, 280, 32, $"{Network.Stations[station].Name}    {(char)('A' + parcel)} 区", White, 20);
-        Label(654, 96, 280, 26, $"{p.Project.Name}    {(p.Owned ? "自有" : "待售")}    地价 {land.LandPrice(station)}", Gold);
-        Box(654, 130, 280, 1, Planned);
+        if (!compact)
+        {
+            Label(654, 60, 280, 32, Network.Stations[station].Name, White, 20);
+            Skyline(760, 304, p, p.Remaining > 0 ? Gold : p.Owned ? Teal : Dim);
+        }
+        int top = compact ? 228 : 96;
+        Label(654, top, 284, 26, $"{(char)('A' + parcel)}  {p.Project.Name}    {(p.Owned ? "自有" : "待售")}    地价 {land.LandPrice(station)}", Gold, 15);
+        int y = top + 31;
         if (accept != null)
         {
-            Label(654, 146, 280, 74, order, White);
-            Button(654, 236, 176, 38, "确认交易", () => Act(accept), Gold, Ink);
-            Button(838, 236, 96, 38, "取消", () => Draw());
+            int quotedCash = balance;
+            Label(654, y, 280, 80, order, White, 15);
+            Button(654, y + 90, 176, 36, "确认交易", () =>
+            {
+                if (balance != quotedCash) { Draw(notice: "余额已变化，请重新确认交易。"); return; }
+                Act(accept);
+            }, Gold, Ink);
+            Button(838, y + 90, 96, 36, "取消", () => review("", null));
             return;
         }
         if (p.Complete)
         {
-            Label(654, 143, 280, 26, $"出租率 {p.Occupancy}%    空置 {100 - p.Occupancy}%", Blue);
-            Box(654, 176, 280, 6, Tile);
-            Box(654, 176, p.Occupancy * 2.8f, 6, Teal);
-            Label(654, 194, 280, 26, $"租金 {p.Gross}    维护 {p.Project.Upkeep}    净租 +{p.Rent}");
-            Label(654, 224, 280, 26, Effect(p.Use, p.Occupancy), Dim);
-            Label(654, 254, 280, 26, $"含楼估值 {price} 信用点", Dim);
+            Label(654, y, 280, 26, $"出租率 {p.Occupancy}%    估值 {price} 信用点", Blue);
+            Box(654, y + 31, 280, 5, Tile);
+            Box(654, y + 31, p.Occupancy * 2.8f, 5, Teal);
+            Label(654, y + 40, 280, 26, $"租金 {p.Gross}    维护 {p.Project.Upkeep}    净租 +{p.Rent}");
+            Label(654, y + 69, 280, 26, Effect(p.Use, p.Occupancy), Dim);
         }
         else if (p.Remaining > 0)
         {
-            Label(654, 150, 280, 30, $"施工中    剩余 {p.Remaining} 晚", Gold, 18);
-            Label(654, 190, 280, 28, $"满租净额 +{p.Project.Rent - p.Project.Upkeep} / 日");
-            Label(654, 225, 280, 26, "施工期间无租金，不能转售。", Dim);
+            Label(654, y, 280, 30, $"施工中    剩余 {p.Remaining} 晚", Gold, 18);
+            Label(654, y + 34, 280, 28, $"满租净额 +{p.Project.Rent - p.Project.Upkeep} / 日");
+            Label(654, y + 66, 280, 26, "施工期间无租金，不能转售。", Dim);
         }
         else if (p.Owned)
         {
@@ -98,26 +196,25 @@ public sealed partial class TransitPanel
                 var use = (Use)i;
                 var project = Estate.Catalog[i];
                 string name = $"{project.Name}    {project.Cost} 点    {project.Nights} 晚";
-                Button(654, 136 + 35 * (i - 1), 280, 31, name,
-                    () => Draw(order: name + "\n满租  " + Effect(use, 100) + $"\n日租 {project.Rent}    维护 {project.Upkeep}",
-                               accept: () => Ledger.Develop(selected, use)));
+                Button(654 + (i - 1) % 2 * 143, y + 35 * ((i - 1) / 2), 137, 31, $"{project.Name}  {project.Cost}点",
+                    () => review(name + "\n满租  " + Effect(use, 100) + $"\n日租 {project.Rent}    维护 {project.Upkeep}",
+                        () => Ledger.Develop(selected, use)), Tile, White, 14);
             }
         }
         else
         {
-            Label(654, 146, 280, 28, "购地后可建设    工期 1 至 3 晚", Blue);
-            Label(654, 184, 280, 26, "住宅吸引迁入，办公楼增加岗位。", Dim, 15);
-            Label(654, 212, 280, 26, "商铺服务社区，综合体提供大量岗位。", Dim, 15);
+            Label(654, y + 4, 280, 28, "购地后可建设    工期 1 至 3 晚", Blue);
+            Label(654, y + 37, 280, 26, Network.Stations[station].Hub ?
+                "商圈优先办公、综合体与酒店。" : "郊区优先住宅与社区商铺。", Dim, 15);
         }
         if (!p.Owned)
-            Button(654, 316, 280, 36, $"购入  /  {price} 信用点",
-                () => Draw(order: $"购入{p.Project.Name}，扣除 {price} 信用点\n交易后余额 {balance - price:N0}",
-                           accept: () => Ledger.Buy(selected, price)), Teal, Ink);
+            Button(654, y + 110, 280, 36, $"购入  /  {price} 信用点",
+                () => review($"购入{p.Project.Name}，扣除 {price} 信用点\n交易后余额 {balance - price:N0}",
+                    () => Ledger.Buy(selected, price)), Teal, Ink);
         else if (p.Remaining == 0)
-            Button(654, 316, 280, 36, $"转售  /  到手 {sale} 信用点",
-                () => Draw(order: $"按估值的 85% 转售，入账 {sale} 点\n原有建筑保留，租金归新业主。",
-                           accept: () => Ledger.Sell(selected, sale)), Gold, Ink);
-        Button(654, 388, 280, 36, "查看本站航线", () => SelectStation(station));
+            Button(654, y + 110, 280, 36, $"转售  /  到手 {sale} 信用点",
+                () => review($"按估值的 85% 转售，入账 {sale} 点\n原有建筑保留，租金归新业主。",
+                    () => Ledger.Sell(selected, sale)), Gold, Ink);
     }
 
     private static string Effect(Use use, int occ) => use switch

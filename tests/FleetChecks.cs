@@ -36,7 +36,7 @@ internal static partial class Program
         var plan = Investment.Configure(Read(), 2, draft);
         draft.Path[2] = 9;
         Ledger.Invest(plan);
-        Check(Read().Fleet.Route(1).Path[2] == 2 && Today().Trips == auto.Trips && State().StartsWith("10|"),
+        Check(Read().Fleet.Route(1).Path[2] == 2 && Today().Trips == auto.Trips && State().StartsWith(Ledger.CurrentVersion + "|"),
             "creating a route snapshots its path and keeps the bundled service");
         Rejected(() => Ledger.Invest(plan), "stale route order rejected");
         Rejected(() => Investment.Configure(Read(), 2, draft), "disconnected segments rejected");
@@ -126,7 +126,7 @@ internal static partial class Program
         ModHelper.SetModData(Ledger.ModId, "company", pristine);
         foreach (string bad in new[] { pristine.Replace("东西干线", "坏|名"), pristine.Replace("东西干线,1.0.2", "东西干线,1.1.2"),
             pristine.Replace(";S1,1,2,0", ";S1,6,2,0"), pristine.Replace(";S1,1,2,0", ";S1,1,9,0"),
-            pristine.Replace(";L2,4", ";L2,8"), pristine.Replace("|V3,3", "|V1,3"), pristine.Replace(";S1,", ";S0,") })
+            pristine.Replace(";L2,4", ";L2,2147483647"), pristine.Replace("|V3,3", "|V1,3"), pristine.Replace(";S1,", ";S0,") })
         {
             if (bad == pristine) throw new Exception("missing broken fleet fixture");
             ModHelper.SetModData(Ledger.ModId, "company", bad);
@@ -216,9 +216,18 @@ internal static partial class Program
               "multiple ships on a stopping pattern pool departures and reduce waiting");
         while (Read().Fleet.Routes.Count < Fleet.MaxLines)
             Ledger.Invest(Investment.Configure(Read(), 37, new Itinerary { Name = "联运", Path = new[] { 4, 0, 2, 3, 9 } }));
-        while (Read().Fleet.Ships.Count < Fleet.MaxShips)
-            Ledger.Invest(Investment.Purchase(Read(), 37, 0, 3, 1));
-        Rejected(() => Investment.Purchase(Read(), 37, 0, 0, 0), "fleet roster capacity enforced");
+        int batchSize = 40 - Read().Fleet.Ships.Count;
+        var batch = Investment.Purchase(Read(), 37, 0, 3, 1, batchSize);
+        cash = Cash();
+        PlayerStore.Instance.playerCash = batch.Cost - 1;
+        Rejected(() => Ledger.Invest(batch), "unaffordable bulk order adds no ships");
+        PlayerStore.Instance.playerCash = cash;
+        Ledger.Invest(batch);
+        Check(Cash() == cash - batchSize * 80 && Today().Payout == batch.Result.Payout &&
+            Read().Fleet.Ships.Count == 40, "one bulk purchase crosses 32 and matches its quote");
+        Rejected(() => Ledger.Invest(batch), "replaying a bulk purchase is rejected");
+        Rejected(() => Investment.Purchase(Read(), 37, 0, 3, 1, 0), "empty order rejected");
+        Rejected(() => Investment.Purchase(Read(), 37, 0, 3, 1, int.MaxValue), "oversized order rejected before allocation");
         Rejected(() => Investment.Configure(Read(), 37, new Itinerary { Name = "超限", Path = new[] { 0, 1 } }), "route roster capacity enforced");
         StoreStation.Instance.dayCounter++;
         var saturated = Today();
@@ -226,9 +235,53 @@ internal static partial class Program
         sleep();
         save();
         restore();
-        Check(Cash() == cash + saturated.Payout && Read().Fleet.Ships.Count == 32 && Read().Fleet.Routes.Count == 12 &&
+        Check(Cash() == cash + saturated.Payout && Read().Fleet.Ships.Count == 40 && Read().Fleet.Routes.Count == 12 &&
             saturated.Runs.All(r => r.Quota.All(n => n > 0)) && Read().History.Latest.Paid == saturated.Payout,
-            "full roster with overlapping routes saves, reloads and stays capacity bounded");
+            "40 ships on overlapping routes save, reload and stay capacity bounded");
+
+        Reset(1, 20000);
+        Ledger.Build(0);
+        Ledger.Build(2);
+        Ledger.Invest(Investment.Configure(Read(), 1, new Itinerary { Name = "甲", Path = new[] { 0, 1 } }));
+        Ledger.Invest(Investment.Configure(Read(), 1, new Itinerary { Name = "乙", Path = new[] { 2, 3 } }));
+        Ledger.Invest(Investment.Purchase(Read(), 1, 1, 2, 2, 2));
+        Ledger.Invest(Investment.Purchase(Read(), 1, 0, 1, 1, 2));
+        Ledger.Invest(Investment.Purchase(Read(), 1, 5, 0, 0));
+        var ids = new[] { 1, 3 };
+        var dispatch = Investment.AssignMany(Read(), 1, ids, -1, 0);
+        ids[0] = 2;
+        Ledger.Invest(dispatch);
+        var fleet = Read().Fleet;
+        Check(fleet.Ship(1).Line == 2 && fleet.Ship(3).Line == 1 &&
+              fleet.Ship(1).Class == 0 && fleet.Ship(3).Class == 0 && fleet.Ship(2).Class == 2,
+              "bulk class change snapshots selection and preserves individual routes");
+        Ledger.Invest(Investment.AssignMany(Read(), 1, ids, 1, -1));
+        fleet = Read().Fleet;
+        Check(fleet.Ship(2).Line == 1 && fleet.Ship(2).Class == 2 && fleet.Ship(3).Class == 0,
+              "bulk route change preserves individual classes");
+        Rejected(() => Investment.AssignMany(Read(), 1, new[] { 2, 6 }, 1, 1), "missing ship rejects whole group");
+        Rejected(() => Investment.TradeIn(Read(), 1, new[] { 2, 2 }, 4), "duplicate trade-in cannot yield extra credit");
+        var trade = Investment.TradeIn(Read(), 1, new[] { 2, 3, 5 }, 5);
+        cash = Cash();
+        PlayerStore.Instance.playerCash = trade.Cost - 1;
+        Rejected(() => Ledger.Invest(trade), "unaffordable exchange retains the old ships");
+        PlayerStore.Instance.playerCash = cash;
+        Ledger.Invest(trade);
+        fleet = Read().Fleet;
+        Check(Cash() == cash - (3000 - 126 - 56) && fleet.Ships.Count == 5 && fleet.NextShip == 8 &&
+              fleet.Ship(5).Line == 0 && fleet.Ship(6).Class == 2 && fleet.Ship(7).Class == 0 &&
+              fleet.Ship(6).Line == 1 && fleet.Ship(7).Line == 1 && Today().Payout == trade.Result.Payout,
+              "trade-in skips matching models, credits resale once and preserves service");
+        Rejected(() => Ledger.Invest(trade), "trade-in cannot be replayed");
+        Check(TransitPanel.OrderedShips(fleet).Select(v => v.Id).SequenceEqual(new[] { 7, 4, 6, 1, 5 }) &&
+              fleet.Ships.Select(v => v.Id).SequenceEqual(new[] { 1, 4, 5, 6, 7 }),
+              "fleet view groups by route, class and model without mutating dispatch order");
+        PlayerStore.Instance.playerCash = 100000;
+        Ledger.Invest(Investment.Purchase(Read(), 1, 0, 0, 0, Investment.PurchaseBatch));
+        save();
+        restore();
+        Check(Read().Fleet.Ships.Count == Investment.PurchaseBatch + 5,
+              "single-order forecast guard is not a fleet size cap after reload");
 
         Reset(1, 5000);
         Ledger.Build(14);

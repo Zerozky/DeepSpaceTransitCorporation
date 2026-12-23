@@ -35,6 +35,7 @@ internal static partial class Program
             all.Lines[i].Grade = 3;
         }
         var stations = Network.Stations;
+        CheckStationLand();
         Check(stations.Max(s => s.Population) <= 1.15 * stations.Min(s => s.Population) &&
             stations.Max(s => s.Jobs) <= 1.2 * stations.Min(s => s.Jobs) &&
             Enumerable.Range(10, 62).Where(i => Network.Degree(i) == 3).SequenceEqual(new[] {14, 35, 54}) &&
@@ -69,9 +70,9 @@ internal static partial class Program
             var land = new Estate();
             foreach (var plot in land.Plots) { plot.Use = use; plot.Remaining = 1; plot.Owned = true; }
             land.AdvanceProperties(t, 1);
-            int Occupancy(int id) => land.Plots[id * Estate.PerStation].Occupancy;
+            int Occupancy(int id) => land.Plots[Estate.PlotId(id, 0)].Occupancy;
             int local = Occupancy(34), core = Occupancy(2), hub = Occupancy(35);
-            Console.WriteLine($"{use} eight lots: suburban={local} core={core} junction={hub}");
+            Console.WriteLine($"{use} full build: suburban={local} core={core} junction={hub}");
             Check(use == Use.Housing || use == Use.Shop ? local >= 80 && local > core + 40 :
                 core >= 80 && hub >= 80 && hub > local + 40, $"location advantage for {use}");
         }
@@ -84,7 +85,7 @@ internal static partial class Program
             if (all.Encode() != record || DailySimulation.Advance(all, day) != null) throw new Exception("radial reload");
         }
         Check(all.Fleet.Route(2).Closed && all.Fleet.Route(1).Path.SequenceEqual(path) && all.Land.Plots.All(p => p.Complete) &&
-            all.Lines.All(l => l.Count == 8), "77 corridors, 576 parcels and long fleet route survive daily reload");
+            all.Lines.All(l => l.Count == 8), "77 corridors, 828 parcels and long fleet route survive daily reload");
         int Grow(bool calls)
         {
             var trial = Ledger.Decode(1, null);
@@ -106,5 +107,60 @@ internal static partial class Program
         var migrated = Ledger.Decode(1, Ledger.Decode(1, old).Encode());
         Check(migrated.Land.Plots[9 * 8 + 3].Remaining == 1 && !migrated.Land.Plots[39].Owned,
             "old parcel 39 remains at station 9, parcel D");
+    }
+
+    private static void CheckStationLand()
+    {
+        int[] Cells(int station) => Enumerable.Range(0, Estate.Count(station)).Select(k => Estate.Cell(station, k)).ToArray();
+        Check(Cells(2).SequenceEqual(new[] { 0, 1, 3, 4, 10, 11, 13, 14 }) &&
+            Cells(0).Skip(8).SequenceEqual(new[] { 5, 6 }) && Estate.Count(10) == 12,
+            "Central reserves four arms, New Hope reserves the east arm, ordinary stations have twelve lots");
+        var land = new Estate();
+        var seen = new bool[land.Plots.Length];
+        for (int station = 0; station < Network.Stations.Length; station++)
+        {
+            var cells = Cells(station);
+            if (cells.Length != 12 - 2 * Math.Max(0, Network.Degree(station) - 2) ||
+                cells.Distinct().Count() != cells.Length || cells.Any(cell => (uint)cell >= 15 || cell % 5 == 2))
+                throw new Exception("invalid station footprint " + station);
+            for (int k = 0; k < cells.Length; k++)
+            {
+                int id = Estate.PlotId(station, k);
+                if (seen[id] || (k < 8 && id != station * 8 + k) || land.Value(id) != land.LandPrice(station))
+                    throw new Exception("duplicate or misplaced property " + id);
+                seen[id] = true;
+            }
+        }
+        Check(seen.Length == 828 && seen.All(v => v), "all 828 plots are unique, tradable and keep the 576 original IDs");
+
+        string v10 = "10|" + new string('0', 72) + "|0,0,0|" + string.Join(",", Enumerable.Repeat("100", 72)) +
+            "|P7,0,1,0,70|P575,1,3,1,0|F" + new string('A', 72) + "|V1,1|C0|H0";
+        var state = Ledger.Decode(1, Ledger.Decode(1, v10).Encode());
+        int extra = Estate.PlotId(10, 11);
+        Check(state.Land.Plots[Estate.PlotId(71, 7)].Remaining == 1 && state.Land.Plots[7].Occupancy == 70 &&
+            state.Land.Plots.Skip(576).All(p => !p.Owned && p.Use == Use.Land),
+            "v10 sale and construction survive migration without awarding new parcels");
+        try
+        {
+            Ledger.Decode(1, v10.Replace("P575,", "P576,"));
+            throw new Exception("v10 accepted an out-of-range parcel");
+        }
+        catch (InvalidOperationException) { Check(true, "v10 cannot reference future parcels"); }
+
+        var p = state.Land.Plots[extra];
+        p.Owned = true;
+        p.Use = Use.Housing;
+        p.Remaining = 1;
+        DailySimulation.Advance(state, 1);
+        var restored = Ledger.Decode(1, state.Encode());
+        Check(restored.Land.Snapshot()[10].Supply[(int)Use.Housing] == 1 && restored.Land.Plots[extra].Complete &&
+            restored.Land.Rent == state.Land.Rent && DailySimulation.Advance(restored, 1) == null,
+            "a new side parcel contributes to the right district and survives settlement replay");
+        var change = restored.Land.Region.Week.Single();
+        change.Jobs[10] = 12 * 4200;
+        change.Prosperity[11] = 12 * 33;
+        var peak = Ledger.Decode(1, restored.Encode()).Land.Region;
+        Check(peak.Trend(10).jobs == 50400 && peak.Trend(11).prosperity == 396,
+            "city reports support a full twelve-lot office or retail opening");
     }
 }
