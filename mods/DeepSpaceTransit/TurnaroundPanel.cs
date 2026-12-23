@@ -38,31 +38,31 @@ public sealed partial class TransitPanel
         foreach (var ship in ledger.Fleet.Ships)
             if (ship.Line == line.Id && !ship.Span.Full && !spans.Contains(ship.Span)) spans.Add(ship.Span);
         void ClosePicker() { turns = null; Draw(); }
-        Action refresh = null;
-        void Pick(ServiceSpan span)
-        {
-            anchor = -1;
-            choosingPattern = false;
-            turns = new Turnaround(ledger.Fleet, line.Id, span);
-            refresh();
-        }
-        void Choose(int index)
-        {
-            if (anchor < 0 || index == anchor)
-            {
-                anchor = anchor < 0 ? index : -1;
-                refresh();
-            }
-            else Pick(ServiceSpan.Between(line, anchor, index));
-        }
         bool adjust = fleetPage == FleetPage.Routes;
         Label(16, 53, 340, 33, line.Name + "    /    大小交路", Fleet.Color(line.Color), 18);
         IconButton(TransitGlyph.Back, 854, 55, 78, 30, "返回", ClosePicker);
         Label(16, 448, 926, 30, notice.Length > 0 ? notice :
             "双向运营，区间两端必停，中途沿用本线停站表。按编号选择同一段，环线以起点为折返点。", notice.Length > 0 ? Gold : Dim, 14);
 
-        refresh = CaptureRegion(() =>
+        CaptureRegion(refresh =>
         {
+            void Pick(ServiceSpan span)
+            {
+                anchor = -1;
+                choosingPattern = false;
+                turns = new Turnaround(ledger.Fleet, line.Id, span);
+                refresh();
+            }
+            void Choose(int index)
+            {
+                if (anchor < 0 || index == anchor)
+                {
+                    anchor = anchor < 0 ? index : -1;
+                    refresh();
+                }
+                else Pick(ServiceSpan.Between(line, anchor, index));
+            }
+
             var span = turns.Span;
             bool ready = anchor < 0 && !choosingPattern;
             if (spans.Count > 0)
@@ -137,7 +137,10 @@ public sealed partial class TransitPanel
 
     private void DrawMoves(Itinerary line, bool ready, Action refresh)
     {
-        Label(654, 97, 282, 25, "种别      全程     区间           调整艘数", Dim, 14);
+        Label(654, 97, 48, 25, "种别", Dim, 14);
+        Label(702, 97, 46, 25, "全程", Dim, 14);
+        Label(748, 97, 42, 25, "区间", Dim, 14);
+        Label(791, 97, 141, 25, "调整艘数", Dim, 14, TextAlignmentOptions.Midline);
         for (int k = 0; k < 3; k++)
         {
             int kind = k, y = 128 + k * 40;

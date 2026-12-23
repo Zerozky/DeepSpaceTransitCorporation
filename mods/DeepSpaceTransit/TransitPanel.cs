@@ -31,7 +31,11 @@ public sealed partial class TransitPanel : MonoBehaviour
 
     // Keep the outer board and unrelated controls alive. The transparent
     // container uses the same coordinates as the board and has no raycast target.
-    private Action CaptureRegion(Action render)
+    private Action CaptureRegion(Action render) => CaptureRegion(_ => render());
+
+    // The first render runs before CaptureRegion returns. Supply the bound
+    // refresh callback directly so child controls cannot capture a null action.
+    private Action CaptureRegion(Action<Action> render)
     {
         var parent = board;
         var region = Place("Region", 0, 0, Width, Height);
@@ -46,7 +50,7 @@ public sealed partial class TransitPanel : MonoBehaviour
             }
             var previous = board;
             board = region;
-            try { render(); }
+            try { render(Refresh); }
             finally { board = previous; }
         }
         Refresh();

@@ -239,13 +239,13 @@ public sealed partial class TransitPanel
         Label(654, 235, 278, 64, !next.Dispatch && next.Expenses > 0 ? $"停班保护，尚差 {-next.Net - next.Rent} 点。\n计划船队维护 {next.FleetCost} 点，未扣款。" :
             "按今日条件估算，实际客流随\n票价、班次和周末变化。", Dim, 15);
         if (plan.Cost <= balance)
-            Button(654, 316, 278, 42, "确认" + plan.Name, () => Act(() =>
+            Button(654, turns == null ? 316 : 367, 278, 42, "确认" + plan.Name, () => Act(() =>
             {
                 Ledger.Invest(plan);
                 AfterFleetOrder(plan);
             }), plan.Cost == 0 ? Teal : Gold, Ink);
         else Label(654, 316, 278, 42, $"还差 {plan.Cost - balance} 信用点", Coral);
-        Button(654, 374, 278, 40, "返回修改", () => Draw());
+        Button(654, turns == null ? 374 : 316, 278, 40, "返回修改", () => Draw());
         Label(16, 450, 920, 28, "座位按航段累加，送达按完整行程计。运输净额已扣维护，次日净租不计入静态回本期。", Dim, 15);
     }
 }

@@ -7,7 +7,7 @@ public sealed partial class TransitPanel
 {
     private bool analysisOpen;
     private const int AnalysisRows = 9;
-    private int analyzedLine, analysisSegmentPage, analysisStationPage, analysisSegment;
+    private int analyzedLine, analysisSegmentPage, analysisSegment;
 
     private static string AnalysisStation(int id) => Network.Stations[id].Short;
     private static int AnalysisHeat(SegmentLoad segment) => segment.Seats == 0 ? Planned :
@@ -20,11 +20,10 @@ public sealed partial class TransitPanel
         if (analyzedLine != line.Id)
         {
             analyzedLine = line.Id;
-            analysisSegmentPage = analysisStationPage = 0;
+            analysisSegmentPage = 0;
             analysisSegment = -1;
         }
         analysisSegmentPage = Math.Clamp(analysisSegmentPage, 0, (report.Segments.Length - 1) / AnalysisRows);
-        analysisStationPage = Math.Clamp(analysisStationPage, 0, (report.Stations.Length - 1) / AnalysisRows);
         if (analysisSegment >= report.Segments.Length) analysisSegment = -1;
 
         Label(16, 50, 356, 32, line.Name + "  ·  运营分析", Fleet.Color(line.Color), 19);
@@ -45,16 +44,14 @@ public sealed partial class TransitPanel
         Metric(482, "舱位流失", $"{report.SeatDenied:N0}", report.SeatDenied > 0 ? Coral : White);
         Metric(717, "航站流失", $"{report.StationDenied:N0}", report.StationDenied > 0 ? Coral : White);
 
-        Action refresh = null;
-        void SelectSegment(int index)
+        CaptureRegion(refresh =>
         {
-            analysisSegment = index;
-            analysisSegmentPage = index / AnalysisRows;
-            analysisStationPage = Array.IndexOf(report.Stations, report.Segments[index].From) / AnalysisRows;
-            refresh();
-        }
-        refresh = CaptureRegion(() =>
-        {
+            void SelectSegment(int index)
+            {
+                analysisSegment = index;
+                analysisSegmentPage = index / AnalysisRows;
+                refresh();
+            }
             if (line.Path.Length > 2)
             {
                 int segment = analysisSegment >= 0 ? analysisSegment : report.Peak;
@@ -80,8 +77,8 @@ public sealed partial class TransitPanel
                 Button(x, 158, right - x - 2, 13, "", () => SelectSegment(index), AnalysisHeat(segment));
                 if (index == analysisSegment) Box(x, 173, right - x - 2, 2, White);
             }
-            DrawSegments(report, SelectSegment, () => refresh());
-            DrawLineStations(report, () => refresh());
+            DrawSegments(report, SelectSegment, refresh);
+            DrawLineStations(report);
             DrawServiceOperations(report);
         });
     }
@@ -113,11 +110,25 @@ public sealed partial class TransitPanel
         Pager(291, 410, analysisSegmentPage, (report.Segments.Length + AnalysisRows - 1) / AnalysisRows, p =>
         {
             analysisSegmentPage = p;
+            analysisSegment = -1;
             refresh();
         });
     }
 
-    private void DrawLineStations(LineOperations report, Action refresh)
+    // Include the far endpoint of the last visible segment. On a ring the
+    // terminus is listed once per page, even when its two visits are visible.
+    internal static int[] AnalysisStations(LineOperations report, int page)
+    {
+        int first = page * AnalysisRows;
+        int count = Math.Min(AnalysisRows, report.Segments.Length - first);
+        bool wraps = report.Segments[first].From == report.Segments[first + count - 1].To;
+        var stations = new int[count + (wraps ? 0 : 1)];
+        for (int i = 0; i < count; i++) stations[i] = report.Segments[first + i].From;
+        if (!wraps) stations[count] = report.Segments[first + count - 1].To;
+        return stations;
+    }
+
+    private void DrawLineStations(LineOperations report)
     {
         Label(429, 181, 281, 26, "沿线航站", White, 17);
         void Count(int x, int y, string value, int color = Dim) =>
@@ -126,11 +137,11 @@ public sealed partial class TransitPanel
         Count(544, 209, "下船");
         Count(598, 209, "换乘");
         Count(652, 209, "流失");
-        int start = analysisStationPage * AnalysisRows;
+        var displayed = AnalysisStations(report, analysisSegmentPage);
         var activity = report.Activity;
-        for (int i = start; i < report.Stations.Length && i < start + AnalysisRows; i++)
+        for (int i = 0; i < displayed.Length; i++)
         {
-            int id = report.Stations[i], y = 229 + (i - start) * 19;
+            int id = displayed[i], y = 229 + i * 18;
             bool selected = analysisSegment >= 0 &&
                 (id == report.Segments[analysisSegment].From || id == report.Segments[analysisSegment].To);
             Box(425, y, 283, 18, selected ? Grid : Panel);
@@ -141,11 +152,6 @@ public sealed partial class TransitPanel
             Count(652, y, activity.StationDenied[id] == 0 ? "—" : $"{activity.StationDenied[id]:N0}",
                 activity.StationDenied[id] == 0 ? Dim : Coral);
         }
-        Pager(582, 410, analysisStationPage, (report.Stations.Length + AnalysisRows - 1) / AnalysisRows, p =>
-        {
-            analysisStationPage = p;
-            refresh();
-        });
     }
 
     private void DrawServiceOperations(LineOperations report)

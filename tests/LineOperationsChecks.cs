@@ -7,6 +7,15 @@ internal static partial class Program
     private static void CheckLineOperations()
     {
         var state = Ledger.Decode(1, null);
+        var empty = new Traffic(state, 1, analyze: true);
+        var path = new[] { 2, 5, 6, 3, 8, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49 };
+        var longLine = new LineOperations(new Itinerary { Path = path }, empty);
+        Check(TransitPanel.AnalysisStations(longLine, 0).SequenceEqual(path.Take(10)) &&
+            TransitPanel.AnalysisStations(longLine, 1).SequenceEqual(path.Skip(9)),
+            "two pages share both sides of the segment 9 to 10 boundary");
+        var ring = new LineOperations(new Itinerary { Path = new[] { 2, 0, 4, 5, 2 } }, empty);
+        Check(TransitPanel.AnalysisStations(ring, 0).SequenceEqual(new[] { 2, 0, 4, 5 }),
+            "one-page ring lists its terminus once");
         for (int i = 0; i < 3; i++) state.Levels[i] = 3;
         for (int i = 0; i < 2; i++)
         {
