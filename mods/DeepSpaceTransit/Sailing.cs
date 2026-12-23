@@ -141,7 +141,7 @@ internal sealed partial class Traffic
         foreach (var ship in fleet.Ships)
         {
             if (ship.Line == 0) continue;
-            var route = fleet.Route(ship.Line);
+            var route = ship.Span.Service(fleet.Route(ship.Line));
             if (route.Paused) continue;
             bool open = true;
             for (int k = 0; k < route.Path.Length - 1; k++) open &= Lines[route.Edge(k)].Capacity > 0;
@@ -211,16 +211,16 @@ internal sealed partial class Traffic
                 flow.Capacity += run.Quota[k];
             }
         // Passengers can board the next ship of the same stopping pattern.
-        var serviceCounts = new Dictionary<(int line, int kind), int>();
+        var serviceCounts = new Dictionary<(int line, int kind, ServiceSpan span), int>();
         foreach (var run in Runs)
         {
-            var key = (run.Route.Id, run.Ship.Class);
+            var key = (run.Route.Id, run.Ship.Class, run.Ship.Span);
             serviceCounts.TryGetValue(key, out int count);
             serviceCounts[key] = count + run.Departures;
         }
         foreach (var run in Runs)
         {
-            int departures = serviceCounts[(run.Route.Id, run.Ship.Class)];
+            int departures = serviceCounts[(run.Route.Id, run.Ship.Class, run.Ship.Span)];
             run.Wait = Math.Max(2, (12 + departures - 1) / departures);
             run.AddRides(rides);
         }

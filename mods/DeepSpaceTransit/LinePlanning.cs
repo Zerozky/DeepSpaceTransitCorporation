@@ -140,7 +140,13 @@ internal sealed partial class Investment
                 fleet.NextLine = checked(fleet.NextLine + 1);
                 fleet.Routes.Add(snapshot.Copy());
             }
-            else fleet.Routes[fleet.Routes.IndexOf(fleet.Route(snapshot.Id))] = snapshot.Copy();
+            else
+            {
+                var previous = fleet.Route(snapshot.Id);
+                foreach (var ship in fleet.Ships)
+                    if (ship.Line == snapshot.Id) ship.Span = ship.Span.Remap(previous, snapshot);
+                fleet.Routes[fleet.Routes.IndexOf(previous)] = snapshot.Copy();
+            }
         });
     }
 }

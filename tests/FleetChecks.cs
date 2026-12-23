@@ -37,6 +37,7 @@ internal static partial class Program
 
     private static void CheckFleet(Action sleep, Action save, Action restore)
     {
+        CheckSpans();
         CheckFleetPages();
         CheckFleetDecisions();
         Reset(2, 350000);
@@ -68,7 +69,7 @@ internal static partial class Program
         var plan = Investment.Configure(Read(), 2, draft);
         draft.Path[2] = 9;
         Ledger.Invest(plan);
-        Check(Read().Fleet.Route(1).Path[2] == 2 && Today().Trips == auto.Trips && State().StartsWith(Ledger.CurrentVersion + "|"),
+        Check(Read().Fleet.Route(1).Path[2] == 2 && Today().Trips == auto.Trips && State().StartsWith(Ledger.FullLineVersion + "|"),
             "creating a route snapshots its path and keeps the bundled service");
         Rejected(() => Ledger.Invest(plan), "stale route order rejected");
         Rejected(() => Investment.Configure(Read(), 2, draft), "disconnected segments rejected");

@@ -14,14 +14,18 @@ internal sealed partial class Investment
             var fleet = ledger.Fleet;
             fleet.Routes.Remove(fleet.Route(id));
             foreach (var ship in fleet.Ships)
-                if (ship.Line == id) ship.Line = ship.Class = 0;
+                if (ship.Line == id)
+                {
+                    ship.Line = ship.Class = 0;
+                    ship.Span = default;
+                }
         });
 
     // Bound a single interactive forecast, never the size of the saved roster.
     // A 31-stop route can generate 465 separate rides per new vessel.
     internal const int PurchaseBatch = 512;
 
-    internal static Investment Purchase(Ledger source, int day, int model, int line, int kind, int count = 1)
+    internal static Investment Purchase(Ledger source, int day, int model, int line, int kind, int count = 1, ServiceSpan span = default)
     {
         if ((uint)model >= Fleet.Models.Length || count < 1) throw Ledger.Invalid();
         var spec = Fleet.Models[model];
@@ -30,12 +34,13 @@ internal sealed partial class Investment
         if (count > int.MaxValue - source.Fleet.NextShip)
             throw new InvalidOperationException("船号超出范围。");
         string target = Target(source, line, kind);
+        if (!span.Full) target += " · " + span.Title(source.Fleet.Route(line));
         return new Investment(source, day, "购入" + spec.Name, $"{count} 艘 · 每艘 {spec.Seats} 座   /   {target}",
             count * spec.Price, ledger =>
             {
                 var fleet = ledger.Fleet;
                 for (int i = 0; i < count; i++)
-                    fleet.Ships.Add(new Vessel { Id = fleet.NextShip++, Model = model, Line = line, Class = kind });
+                    fleet.Ships.Add(new Vessel { Id = fleet.NextShip++, Model = model, Line = line, Class = kind, Span = span });
                 fleet.Validate(ledger, day);
             });
     }
@@ -65,7 +70,7 @@ internal sealed partial class Investment
     }
 
     // -1 keeps the individual value, 0 is an explicit return to port (line) or local (kind).
-    internal static Investment AssignMany(Ledger source, int day, IEnumerable<int> ids, int line, int kind)
+    internal static Investment AssignMany(Ledger source, int day, IEnumerable<int> ids, int line, int kind, ServiceSpan? span = null)
     {
         var selected = Selection(source.Fleet, ids);
         var first = source.Fleet.Ships.Find(v => selected.Contains(v.Id));
@@ -75,13 +80,23 @@ internal sealed partial class Investment
         string target = line == 0 ? "归港闲置" :
             (line == -1 ? "保留各自线路" : source.Fleet.Route(line).Name) + " · " +
             (kind == -1 ? "保留各自种别" : Fleet.Classes[kind]);
+        if (span.HasValue)
+        {
+            if (line <= 0) throw Ledger.Invalid();
+            target += " · " + span.Value.Title(source.Fleet.Route(line));
+        }
         string who = selected.Count == 1 ? $"#{first.Id:00}  {first.Spec.Name}" : $"已选 {selected.Count} 艘";
         return new Investment(source, day, line == 0 ? "归港闲置" : "调配飞船", who + "   /   " + target, 0, ledger =>
         {
             foreach (var v in ledger.Fleet.Ships)
             {
                 if (!selected.Contains(v.Id)) continue;
-                if (line != -1) v.Line = line;
+                if (line != -1)
+                {
+                    // An explicit range wins. Changing only the class preserves each short turn.
+                    v.Span = span ?? (v.Line == line ? v.Span : default);
+                    v.Line = line;
+                }
                 if (v.Line == 0) v.Class = 0;
                 else if (kind != -1) v.Class = kind;
             }
@@ -107,7 +122,7 @@ internal sealed partial class Investment
             var replacements = new List<Vessel>();
             foreach (var ship in fleet.Ships)
                 if (selected.Contains(ship.Id) && ship.Model != model)
-                    replacements.Add(new Vessel { Id = checked(fleet.NextShip++), Model = model, Line = ship.Line, Class = ship.Class });
+                    replacements.Add(new Vessel { Id = checked(fleet.NextShip++), Model = model, Line = ship.Line, Class = ship.Class, Span = ship.Span });
             fleet.Ships.RemoveAll(v => selected.Contains(v.Id) && v.Model != model);
             fleet.Ships.AddRange(replacements);
             fleet.Validate(ledger, day);

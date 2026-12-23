@@ -29,6 +29,7 @@ internal static partial class Program
     public static void Main(string[] args)
     {
         if (args.Length == 3) { CapacityReplay.Run(args[0], int.Parse(args[1]), int.Parse(args[2])); return; }
+        CheckSpans();
         CheckHistory();
         CheckTransactions();
         Ledger.Build(0);

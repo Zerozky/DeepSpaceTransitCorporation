@@ -23,6 +23,7 @@ internal sealed class Hull
 internal sealed class Vessel
 {
     internal int Id, Model, Line, Class, Days;
+    internal ServiceSpan Span;
     internal long Riders, Earnings;
     internal Hull Spec => Fleet.Models[Model];
     internal int Sale => Spec.Price * 7 / 10;
@@ -126,7 +127,13 @@ internal sealed class Fleet
                 (v.Line == 0 && v.Class != 0) || v.Days < 0 || v.Days > day || v.Riders < 0 ||
                 v.Riders > dailyLimit * v.Days || v.Earnings < -(long)v.Spec.Upkeep * v.Days ||
                 v.Earnings > dailyLimit * v.Days) throw Ledger.Invalid();
-            if (v.Line != 0) Route(v.Line);
+            if (v.Line != 0)
+            {
+                var line = Route(v.Line);
+                if (!v.Span.Full && (version < 12 || v.Span.Last >= line.Path.Length ||
+                    (v.Span.First == 0 && v.Span.Last == line.Path.Length - 1))) throw Ledger.Invalid();
+            }
+            else if (!v.Span.Full) throw Ledger.Invalid();
             last = v.Id;
         }
     }
@@ -140,7 +147,10 @@ internal sealed class Fleet
             buffer.Append(string.Join(".", l.Path));
         }
         foreach (var v in Ships)
+        {
             buffer.Append(FormattableString.Invariant($";S{v.Id},{v.Model},{v.Line},{v.Class},{v.Days},{v.Riders},{v.Earnings}"));
+            if (!v.Span.Full) buffer.Append(FormattableString.Invariant($",{v.Span.First},{v.Span.Last}"));
+        }
     }
 
     internal void Read(string data, Ledger ledger, int day, int version)
@@ -163,11 +173,12 @@ internal sealed class Fleet
                 Routes.Add(new Itinerary { Id = Num(0), Color = Num(1), Express = Num(2), Limited = Num(3),
                     Replace = Flag(4), Paused = Flag(5), Name = f[6], Path = path });
             }
-            else if (i > 0 && type == 'S' && f.Length == 7 &&
+            else if (i > 0 && type == 'S' && (f.Length == 7 || (version >= 12 && f.Length == 9)) &&
                 long.TryParse(f[5], NumberStyles.None, CultureInfo.InvariantCulture, out long riders) &&
                 long.TryParse(f[6], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long net))
                 Ships.Add(new Vessel { Id = Num(0), Model = Num(1), Line = Num(2), Class = Num(3),
-                    Days = Num(4), Riders = riders, Earnings = net });
+                    Days = Num(4), Riders = riders, Earnings = net,
+                    Span = f.Length == 7 ? default : ServiceSpan.Read(Route(Num(2)), Num(7), Num(8)) });
             else throw Ledger.Invalid();
         }
         Validate(ledger, day, version);

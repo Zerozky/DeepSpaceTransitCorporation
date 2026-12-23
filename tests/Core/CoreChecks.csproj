@@ -6,6 +6,6 @@
   <ItemGroup>
     <Compile Include="../../mods/DeepSpaceTransit/*.cs"
              Exclude="../../mods/DeepSpaceTransit/*Panel.cs;../../mods/DeepSpaceTransit/FleetEditor.cs;../../mods/DeepSpaceTransit/ModEntry.cs;../../mods/DeepSpaceTransit/GameAccount.cs" />
-    <Compile Include="../HistoryChecks.cs;../TransactionChecks.cs" />
+    <Compile Include="../SpanChecks.cs;../HistoryChecks.cs;../TransactionChecks.cs" />
   </ItemGroup>
 </Project>
