@@ -22,7 +22,7 @@ internal sealed class Forecast
         State = state;
         this.day = day;
         this.source = source;
-        Today = new Traffic(state, day);
+        Today = new Traffic(state, day, analyze: true);
     }
 
     internal static Forecast Read(Forecast previous, int day)

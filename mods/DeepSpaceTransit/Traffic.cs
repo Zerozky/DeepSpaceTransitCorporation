@@ -40,6 +40,8 @@ internal sealed partial class Traffic
     internal int Retail, Maintenance;
     internal int Net => Revenue + Retail - Expenses - Maintenance - FleetCost;
     internal readonly District[] Areas;
+    internal readonly List<(int Origin, int Destination, int Riders)> CommuteFlows = new();
+    internal readonly OperationsTrace Operations;
     internal readonly int Rent;
     internal bool Dispatch => Expenses > 0 && Net + Rent >= 0;
     internal int ChargedFleetCost => Dispatch ? FleetCost : 0;
@@ -71,7 +73,7 @@ internal sealed partial class Traffic
         Minutes = Infrastructure.Minutes(edge, grade) + (frequency switch { 0 => 12, 1 => 6, _ => 3 })
     };
 
-    internal Traffic(Ledger ledger, int day, int preview = -1, int frequency = -1)
+    internal Traffic(Ledger ledger, int day, int preview = -1, int frequency = -1, bool analyze = false)
     {
         Areas = ledger.Land.Snapshot();
         Rent = ledger.Land.Rent;
@@ -93,6 +95,7 @@ internal sealed partial class Traffic
             if (Stops[route.B].Capacity == 0) Stops[route.B].Capacity = Throughput(1);
         }
         Schedule(ledger.Fleet);
+        if (analyze) Operations = new OperationsTrace(Runs, Lines);
         variableFares |= Runs.Count > 0;
         if (Expenses == 0) return;
         for (int p = 0; p < 3; p++)
@@ -236,7 +239,7 @@ internal sealed partial class Traffic
 
     private sealed class Group
     {
-        internal int Origin, Destination, Purpose, Count, Budget;
+        internal int Origin, Destination, Purpose, Count, Budget, Served;
     }
 
     // Large cities have local trips too. Damp the intercity component once
@@ -300,6 +303,10 @@ internal sealed partial class Traffic
                 else
                     Board(group, preferred[group.Purpose]);
             }
+        if (Operations != null)
+            foreach (var group in groups)
+                if (group.Purpose == 0 && group.Served > 0)
+                    CommuteFlows.Add((group.Origin, group.Destination, group.Served));
     }
 
     private void Board(Group group, int[,] preferred)
@@ -309,12 +316,27 @@ internal sealed partial class Traffic
         dirty |= Full(a);
         bool diverted = false;
         bool fromLocal = false;
+        RouteActivity previous = null;
         while (a != b)
         {
             int id = first[group.Purpose][a, b];
             diverted |= id != preferred[a, b];
             var ride = rides[id];
             var run = ride.Run;
+            int next = ride.Other(a);
+            if (Operations != null)
+            {
+                var activity = Operations.Get(run);
+                if (activity != null)
+                {
+                    activity.Boarded[a]++;
+                    activity.Alighted[next]++;
+                    if (a != group.Origin) activity.Transfers[a]++;
+                }
+                // When both rides are on this line, count one interchange.
+                if (previous != null && previous != activity) previous.Transfers[a]++;
+                previous = activity;
+            }
             bool local = run.Ship == null || run.Ship.Class == 0;
             if (fromLocal && !local) LocalToFast++;
             fromLocal = local;
@@ -329,7 +351,7 @@ internal sealed partial class Traffic
                 run.Receipts += run.Fares[i];
                 dirty |= ++run.Used[i] == run.Quota[i];
             }
-            a = ride.Other(a);
+            a = next;
             if (a == b) Stops[a].Exits++;
             else
             {
@@ -339,7 +361,11 @@ internal sealed partial class Traffic
             dirty |= Full(a);
         }
         if (diverted) Diverted++;
-        if (group.Purpose == 0) Stops[b].Commuters++;
+        if (group.Purpose == 0)
+        {
+            Stops[b].Commuters++;
+            if (Operations != null) group.Served++;
+        }
         if (group.Purpose == 1) Stops[b].Shoppers++;
         if (group.Purpose == 2) Stops[b].Tourists++;
         Served[group.Purpose]++;
@@ -350,6 +376,7 @@ internal sealed partial class Traffic
     // their original itinerary. No partial boarding or revenue from a failed trip.
     private void RecordBlock(int a, int b, int[,] preferred)
     {
+        Sailing incoming = null;
         while (a != b && !Full(a))
         {
             var ride = rides[preferred[a, b]];
@@ -357,10 +384,20 @@ internal sealed partial class Traffic
             if (id >= 0)
             {
                 Lines[id].Blocked++;
+                var activity = Operations?.Get(ride.Run);
+                if (activity != null) activity.SeatDenied[id]++;
                 return;
             }
+            incoming = ride.Run;
             a = ride.Other(a);
         }
         Stops[a].Blocked++;
+        if (Operations != null)
+        {
+            // Assign a full transfer/origin station to the service waiting to
+            // board there, and a full final station to the incoming service.
+            var activity = Operations.Get(a == b ? incoming : rides[preferred[a, b]].Run);
+            if (activity != null) activity.StationDenied[a]++;
+        }
     }
 }
