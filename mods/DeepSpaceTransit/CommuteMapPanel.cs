@@ -55,21 +55,29 @@ public sealed partial class TransitPanel
                 var direction = (b - a).normalized;
                 // Reverse pairs use opposite sides of the axis. End arrows stop
                 // outside the station buttons even when the line is nearly horizontal.
-                var offset = new Vector2(-direction.y, direction.x) * 15;
-                float trim = Mathf.Min(48 / Mathf.Max(.01f, Mathf.Abs(direction.x)), 21 / Mathf.Max(.01f, Mathf.Abs(direction.y)));
-                a += direction * trim + offset;
-                b -= direction * (trim + 3) - offset;
+                var offset = new Vector2(-direction.y, direction.x) * 12;
+                float Trim(Vector2 travel) => Mathf.Min(
+                    (54 - Mathf.Sign(travel.x) * offset.x) / Mathf.Max(.001f, Mathf.Abs(travel.x)),
+                    (23 - Mathf.Sign(travel.y) * offset.y) / Mathf.Max(.001f, Mathf.Abs(travel.y)));
+                a += direction * Trim(direction) + offset;
+                b += offset - direction * Trim(-direction);
+                float available = Vector2.Dot(b - a, direction);
+                if (available < 6) continue;
+                float weight = Mathf.Sqrt((float)link.Riders / peak);
+                float size = Mathf.Min(14 + weight * 9, available * .65f);
+                float width = Mathf.Min(3 + 6 * weight, size * .45f);
+                // The arrow texture is centred, so move its tip to the end of
+                // the visible gap and stop the shaft inside its broad base.
+                var head = b - direction * (size / 2);
+                b -= direction * (size * .78f);
                 float length = (b - a).magnitude;
-                if (Vector2.Dot(b - a, direction) < 12) continue;
                 var center = (a + b) / 2;
-                float width = 3 + 11 * Mathf.Sqrt((float)link.Riders / peak);
                 bool related = link.Origin == displayedCommuteStation || link.Destination == displayedCommuteStation;
                 int color = related ? Gold : 0x6A9ABF;
                 var rotation = Quaternion.Euler(0, 0, -Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg);
                 Box(center.x - length / 2, center.y - width / 2, length, width, color)
                     .rectTransform.localRotation = rotation;
-                float size = 18 + width * 1.5f;
-                Glyph(TransitGlyph.Arrow, b.x - size / 2, b.y - size / 2, size, color)
+                Glyph(TransitGlyph.Arrow, head.x - size / 2, head.y - size / 2, size, color)
                     .rectTransform.localRotation = rotation;
             }
             var strongest = links[0];

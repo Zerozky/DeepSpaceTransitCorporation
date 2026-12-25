@@ -6,6 +6,19 @@ internal static partial class Program
 {
     private static void CheckRadial()
     {
+        var badges = MapLayout.Badges;
+        Check(badges.Length == Network.Routes.Length && badges.Select((badge, i) =>
+        {
+            var edge = Network.Routes[i];
+            var a = Network.Stations[edge.A];
+            var b = Network.Stations[edge.B];
+            double dx = b.X - a.X, dy = b.Y - a.Y;
+            return Math.Abs((badge.x - a.X) * dy - (badge.y - a.Y) * dx) >
+                Math.Abs(dx) * 15 + Math.Abs(dy) * 21 + 12 * Math.Sqrt(dx * dx + dy * dy);
+        }).All(ok => ok), "all route labels clear the animated ship lane at minimum zoom");
+        Check(badges.Select((p, i) => Network.Stations.All(s => Math.Abs(s.X - p.x) >= 72 || Math.Abs(s.Y - p.y) >= 35) &&
+            badges.Take(i).All(q => Math.Abs(q.x - p.x) >= 46 || Math.Abs(q.y - p.y) >= 34)).All(ok => ok),
+            "offset labels stay clear of station and peer hit boxes");
         float zoomed = TransitPanel.MapPosition(-400, 120, 1.25f, 4775, 620);
         Check(zoomed == -530 && TransitPanel.MapPosition(zoomed, 120, .8f, 3820, 620) == -400 &&
             TransitPanel.MapPosition(-400, 120, .11f, 420, 620) == 0 &&

@@ -169,7 +169,7 @@ internal static class TransitIcons
                 Line(7, 3, 11, 7); Line(7, 11, 11, 7);
                 break;
             case TransitGlyph.Arrow:
-                RightArrow(1, 7, 13);
+                for (int x = 0; x < Size; x++) Box(x, x / 2, 1, Size - x / 2 * 2);
                 break;
             case TransitGlyph.Back:
                 Box(3, 7, 11, 2); Line(2, 7, 6, 3); Line(2, 7, 6, 11);

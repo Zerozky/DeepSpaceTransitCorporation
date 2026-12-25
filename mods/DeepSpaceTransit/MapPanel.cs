@@ -273,7 +273,8 @@ public sealed partial class TransitPanel
 
     private void DrawRailway()
     {
-        if (layer == Layer.Commute) BeginCommuteOverlay();
+        bool separate = layer is Layer.Network or Layer.Services or Layer.Commute;
+        var colorsByEdge = new int[Network.Routes.Length];
         for (int i = 0; i < Network.Routes.Length; i++)
         {
             var edge = Network.Routes[i];
@@ -322,7 +323,33 @@ public sealed partial class TransitPanel
             }
             if (line.Remaining > 0) Rail(0, 2, Gold);
             if (traffic.Dispatch && line.Running && !traffic.Lines[i].Manual && layer == Layer.Network) Ship(i, heading);
+            colorsByEdge[i] = tint;
+        }
+        if (layer == Layer.Commute) BeginCommuteOverlay();
+        for (int i = 0; i < Network.Routes.Length; i++)
+        {
+            var edge = Network.Routes[i];
+            var a = Network.Stations[edge.A];
+            var b = Network.Stations[edge.B];
+            int x = (a.X + b.X) / 2, y = MapTop + (a.Y + b.Y) / 2;
+            int tint = colorsByEdge[i];
+            var line = ledger.Lines[i];
             int id = i;
+            if (separate)
+            {
+                // Retain the old midpoint hit target even when the badge moves off the rails.
+                var hit = Box(x - 18, y - 13, 36, 26, Ink);
+                hit.color = Color.clear;
+                hit.raycastTarget = true;
+                hit.gameObject.AddComponent<Button>().onClick.AddListener(() => SelectRoute(id));
+                var badge = MapLayout.Badges[i];
+                float sx = badge.x - x, sy = MapTop + badge.y - y;
+                float distance = Mathf.Sqrt(sx * sx + sy * sy);
+                Box(x + (sx - distance) / 2, y + sy / 2 - 1, distance, 2, tint)
+                    .rectTransform.localRotation = Quaternion.Euler(0, 0, -Mathf.Atan2(sy, sx) * Mathf.Rad2Deg);
+                x = badge.x;
+                y = MapTop + badge.y;
+            }
             string label = !line.Built ? $"+{id + 1}" : layer == Layer.Riders ? traffic.Lines[i].Riders.ToString() :
                 layer == Layer.Congestion ? traffic.Lines[i].Blocked.ToString() : $"{id + 1:00}";
             routeFrames.Add(Box(x - 20, y - 15, 40, 30, Blue));
