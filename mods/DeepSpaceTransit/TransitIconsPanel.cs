@@ -196,6 +196,15 @@ public sealed partial class TransitPanel
         Glyph(glyph, x + 7, y + (h - 15) / 2f, 15, foreground);
     }
 
+    private void PickerButton(int x, int y, int w, int h, string title, System.Action open, int size = 14)
+    {
+        var button = Button(x, y, w, h, title, open, Tile, Blue, size);
+        button.text.rectTransform.sizeDelta -= new Vector2(36, 0);
+        // The game font lacks the small down triangle. Reuse the map arrow.
+        var arrow = Glyph(TransitGlyph.Arrow, x + w - 16, y + (h - 10) / 2f, 10, Blue);
+        arrow.rectTransform.localRotation = Quaternion.Euler(0, 0, -90);
+    }
+
     private static TransitGlyph PropertyGlyph(Use use) => use switch
     {
         Use.Housing => TransitGlyph.Home,

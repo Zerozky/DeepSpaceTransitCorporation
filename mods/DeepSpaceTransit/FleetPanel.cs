@@ -286,7 +286,7 @@ public sealed partial class TransitPanel
     {
         bool stay = !shop && keepLines;
         string name = stay ? "保留各自线路" : fleetLine == 0 ? "归港闲置" : ledger.Fleet.Route(fleetLine).Name;
-        Button(654, y, 278, 33, name + "    ▾", () => { chooseLine = true; Draw(); }, Tile, Blue);
+        PickerButton(654, y, 278, 33, name, () => { chooseLine = true; Draw(); }, 16);
         if (!stay && fleetLine == 0) return;
         int width = shop ? 94 : 71;
         for (int i = 0; i < (shop ? 3 : 4); i++)
@@ -338,7 +338,7 @@ public sealed partial class TransitPanel
         Label(654, 60, 278, 36, "目标线路", White, 19);
         DrawTarget(104, true);
         if (fleetLine != 0 && ledger.Fleet.Route(fleetLine).Path.Length > 2)
-            Button(654, 183, 278, 29, "交路    " + (targetSpan ?? default).Title(ledger.Fleet.Route(fleetLine)) + "   ▾", StartTurns, Tile, Blue, 14);
+            PickerButton(654, 183, 278, 29, "交路    " + (targetSpan ?? default).Title(ledger.Fleet.Route(fleetLine)), StartTurns);
         Label(654, 215, 278, 69, "点选船型后填写采购数量，\n确认前可更改配属并查看试算。\n归港或停航不收维护费。", Dim, 15);
         if (fleetLine != 0)
             Button(654, 287, 278, 35, compareModels ? "查看船型参数" : "比较各船型的全网增量",
@@ -505,12 +505,12 @@ public sealed partial class TransitPanel
         var range = ShipRange(sorted.Count, shipPage);
         shipPage = range.page;
         string filter = shipFilter < 0 ? "全部船只" : shipFilter == 0 ? "归港闲置" : fleet.Route(shipFilter).Name;
-        Button(12, 405, 161, 30, filter + "  ▾", () =>
+        PickerButton(12, 405, 161, 30, filter, () =>
         {
             showFilters = true;
             chooseLine = chooseModel = false;
             Draw();
-        }, Tile, Blue, 13);
+        }, 13);
         var countLabel = Label(356, 405, 136, 30, "", Teal, 13, TextAlignmentOptions.Midline);
         Pager(499, 407, shipPage, range.pages, page => { shipPage = page; Draw(); });
 
@@ -644,7 +644,7 @@ public sealed partial class TransitPanel
             Button(796, 282, 136, 35, "换购船型", () => { chooseModel = true; Draw(); }, Gold, Ink);
         }
         if (fleetLine > 0 && !keepLines && fleetSelection.Count > 0 && fleet.Route(fleetLine).Path.Length > 2)
-            Button(654, 323, 278, 29, targetSpan.HasValue ? "交路    " + targetSpan.Value.Title(fleet.Route(fleetLine)) + "   ▾" : "选择交路 · 同线默认保留   ▾", StartTurns, Tile, Blue, 14);
+            PickerButton(654, 323, 278, 29, targetSpan.HasValue ? "交路    " + targetSpan.Value.Title(fleet.Route(fleetLine)) : "选择交路 · 同线默认保留", StartTurns);
         if (fleetLine > 0 && !keepLines && !keepKinds && !targetSpan.HasValue)
             Button(654, 357, 278, 28, "自动选船  /  从闲置船中试算",
                 () => PreviewFleet(() => Investment.AutoAssign(ledger, day, fleetLine, fleetKind)), Tile, Blue, 15);

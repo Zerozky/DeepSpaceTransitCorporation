@@ -65,9 +65,11 @@ public sealed partial class TransitPanel
 
             var span = turns.Span;
             bool ready = anchor < 0 && !choosingPattern;
-            if (spans.Count > 0)
-                Button(362, 55, 148, 30, choosingPattern ? "返回选站" : $"已有区间  {spans.Count}  ▾",
-                    () => { choosingPattern = !choosingPattern; refresh(); }, Tile, Blue, 14);
+            void ToggleList() { choosingPattern = !choosingPattern; refresh(); }
+            if (choosingPattern)
+                IconButton(TransitGlyph.Back, 362, 55, 148, 30, "返回选站", ToggleList, Tile, Blue);
+            else if (spans.Count > 0)
+                PickerButton(362, 55, 148, 30, $"已有区间  {spans.Count}", ToggleList);
             Button(519, 55, 104, 30, "全程", () => Pick(default), Tile, Teal, 14);
             if (choosingPattern)
             {
@@ -97,7 +99,9 @@ public sealed partial class TransitPanel
                 }
                 DrawSpanStops(line, span, Choose);
             }
-            Label(654, 54, 194, 32, span.Title(line), White, 17);
+            string title = choosingPattern ? "选择已有区间" : anchor >= 0 ?
+                $"{Network.Stations[line.Path[anchor]].Short} — 请选择终点" : span.Title(line);
+            Label(654, 54, 194, 32, title, White, 17);
             if (adjust)
                 DrawMoves(line, ready && !span.Full, refresh);
             else
@@ -145,7 +149,7 @@ public sealed partial class TransitPanel
         {
             int kind = k, y = 128 + k * 40;
             Label(654, y, 50, 32, Fleet.Classes[k], k == previewKind ? Teal : White, 15);
-            Label(702, y, 45, 32, (turns.Full[k] - turns.Change(k)).ToString(), White, 15);
+            Label(702, y, 45, 32, (turns.Full[k] - (ready ? turns.Change(k) : 0)).ToString(), White, 15);
             Label(748, y, 42, 32, ready ? (turns.Short[k] + turns.Change(k)).ToString() : "—", Gold, 15);
             void Move(int amount) { turns.Move(kind, amount); refresh(); }
             if (!ready) continue;
