@@ -48,10 +48,10 @@ public sealed partial class TransitPanel
             for (int i = links.Count - 1; i >= 0; i--)
             {
                 var link = links[i];
-                var from = Network.Stations[link.Origin];
-                var to = Network.Stations[link.Destination];
-                var a = new Vector2(from.X, MapTop + from.Y);
-                var b = new Vector2(to.X, MapTop + to.Y);
+                var from = MapLayout.Stations[link.Origin];
+                var to = MapLayout.Stations[link.Destination];
+                var a = new Vector2(from.x, from.y);
+                var b = new Vector2(to.x, to.y);
                 var direction = (b - a).normalized;
                 // Reverse pairs use opposite sides of the axis. End arrows stop
                 // outside the station buttons even when the line is nearly horizontal.

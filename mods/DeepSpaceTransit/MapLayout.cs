@@ -2,55 +2,60 @@ using System;
 
 namespace DeepSpaceTransit;
 
-// Cache world coordinates, independent of the current zoom and fleet.
 internal static class MapLayout
 {
-    internal static readonly (int x, int y)[] Badges = PlaceBadges();
+    private const int UnitsPerMinute = 26;
+    private const int PaddingX = 120, PaddingY = 90;
+    internal static readonly (int x, int y)[] Stations;
+    internal static readonly int Width, Height;
 
-    private static (int, int)[] PlaceBadges()
+    static MapLayout()
     {
-        var result = new (int x, int y)[Network.Routes.Length];
-        int[] along = { 0, 6, -6, 12, -12, 18, -18, 24, -24 };
-        for (int i = 0; i < result.Length; i++)
-        {
-            var edge = Network.Routes[i];
-            var a = Network.Stations[edge.A];
-            var b = Network.Stations[edge.B];
-            double mx = (a.X + b.X) * .5, my = (a.Y + b.Y) * .5;
-            double dx = b.X - a.X, dy = b.Y - a.Y;
-            double length = Math.Sqrt(dx * dx + dy * dy);
-            dx /= length;
-            dy /= length;
-            // Project the scaled label onto the track normal and allow for a moving ship.
-            double distance = Math.Ceiling(22 * Math.Abs(dy) + 16 * Math.Abs(dx)) + 17;
-            if (dy == 0 && my > Network.Stations[2].Y) distance = -distance;
-            result[i] = ((int)mx, (int)my);
-            foreach (int step in along)
-                if (TrySide(distance, step) || TrySide(-distance, step)) break;
+        Stations = new (int x, int y)[Network.Stations.Length];
 
-            bool TrySide(double offset, int step)
-            {
-                int x = (int)Math.Floor(mx - dy * offset + dx * step + .5);
-                int y = (int)Math.Floor(my + dx * offset + dy * step + .5);
-                foreach (var station in Network.Stations)
-                    if (Math.Abs(x - station.X) < 72 && Math.Abs(y - station.Y) < 35) return false;
-                for (int j = 0; j < i; j++)
-                    if (Math.Abs(x - result[j].x) < 46 && Math.Abs(y - result[j].y) < 34) return false;
-                foreach (var other in Network.Routes)
-                {
-                    var u = Network.Stations[other.A];
-                    var v = Network.Stations[other.B];
-                    double vx = v.X - u.X, vy = v.Y - u.Y;
-                    double size = Math.Sqrt(vx * vx + vy * vy);
-                    double px = x - u.X - vx / 2, py = y - u.Y - vy / 2;
-                    if (px * px + py * py < (size / 2 + 10) * (size / 2 + 10) &&
-                        Math.Abs(px * vy - py * vx) < Math.Abs(vx) * 14 + Math.Abs(vy) * 20 + 8 * size)
-                        return false;
-                }
-                result[i] = (x, y);
-                return true;
-            }
+        // Fit the closed inner ring and its links to the standard voyage times
+        // while keeping their geographic directions and room for the markers.
+        // Coordinates stay even so every midpoint lands exactly on a UI pixel.
+        (int x, int y)[] core =
+        {
+            (-424, -18), (-192, 136), (-144, 34), (196, -18), (-208, -136),
+            (78, -220), (424, -282), (62, 254), (384, 248), (502, 4)
+        };
+        core.CopyTo(Stations, 0);
+
+        // Each outer corridor adds a new station. Keep its original bearing
+        // and use the standard voyage time to determine its length.
+        foreach (var route in Network.Routes)
+        {
+            if (route.B < core.Length) continue;
+            var a = Network.Stations[route.A];
+            var b = Network.Stations[route.B];
+            int dx = b.X - a.X, dy = b.Y - a.Y;
+            double scale = UnitsPerMinute * route.Minutes / Math.Sqrt(dx * dx + dy * dy);
+            var start = Stations[route.A];
+            Stations[route.B] = (start.x + RoundEven(dx * scale), start.y + RoundEven(dy * scale));
         }
-        return result;
+
+        int left = int.MaxValue, top = int.MaxValue, right = int.MinValue, bottom = int.MinValue;
+        foreach (var (x, y) in Stations)
+        {
+            left = Math.Min(left, x);
+            top = Math.Min(top, y);
+            right = Math.Max(right, x);
+            bottom = Math.Max(bottom, y);
+        }
+        Width = right - left + 2 * PaddingX;
+        Height = bottom - top + 2 * PaddingY;
+        for (int i = 0; i < Stations.Length; i++)
+            Stations[i] = (Stations[i].x - left + PaddingX, Stations[i].y - top + PaddingY);
+    }
+
+    private static int RoundEven(double value) => 2 * (int)Math.Round(value / 2);
+
+    internal static (int x, int y) Midpoint(Route route)
+    {
+        var a = Stations[route.A];
+        var b = Stations[route.B];
+        return ((a.x + b.x) / 2, (a.y + b.y) / 2);
     }
 }

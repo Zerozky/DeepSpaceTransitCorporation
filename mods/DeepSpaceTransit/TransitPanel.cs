@@ -66,7 +66,7 @@ public sealed partial class TransitPanel : MonoBehaviour
         fleetPage = FleetPage.Routes;
         draft = null;
         station = parcel = reportOffset = cityPage = assetPage = landPage = pathPage = 0;
-        mapZoom = 1;
+        mapZoom = LocalZoom;
         mapOffset = FocusMap(2);
         citySort = CitySort.People;
         cityDetail = CityDetail.Analysis;
@@ -430,7 +430,7 @@ public sealed partial class TransitPanel : MonoBehaviour
         Label(654, 94, 280, 26, $"{zone}   繁荣 {area.Prosperity}   地价 {ledger.Land.LandPrice(id)}", Gold, 14);
         Label(654, 122, 280, 26, $"人口 {area.Population:N0}     岗位 {area.Jobs:N0}", Dim);
         Box(654, 158, 280, 1, Planned);
-        Label(654, 166, 280, 26, level == 0 ? "首条航线含简易站 · 125 人/日" :
+        Label(654, 166, 280, 26, level == 0 ? $"首条航线含简易站 · {Traffic.Throughput(1)} 人/日" :
               $"航站 Lv.{level}      运营席位 {ledger.At(id, true)} / {Network.Capacity(level)}", Teal);
         if (level > 0)
             Button(654, 200, 280, 32, $"扩站与设施   {Infrastructure.Used(ledger.Equipment[id])}/{Infrastructure.Slots(level)} 槽   ·   试算", () => Draw(-1), Teal, Ink);

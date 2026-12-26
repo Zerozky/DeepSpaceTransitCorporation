@@ -53,11 +53,11 @@ public sealed partial class TransitPanel
         foreach (var item in ships)
         {
             var edge = Network.Routes[item.route];
-            var a = Network.Stations[edge.A];
-            var b = Network.Stations[edge.B];
+            var a = MapLayout.Stations[edge.A];
+            var b = MapLayout.Stations[edge.B];
             float phase = Mathf.Repeat(now / item.period + item.route * 0.37f, 2);
             float t = phase <= 1 ? phase : 2 - phase;
-            item.ship.anchoredPosition = new Vector2(Mathf.Lerp(a.X, b.X, t), -MapTop - Mathf.Lerp(a.Y, b.Y, t));
+            item.ship.anchoredPosition = new Vector2(Mathf.Lerp(a.x, b.x, t), -Mathf.Lerp(a.y, b.y, t));
             item.ship.localScale = new Vector3(phase <= 1 ? 1 : -1, 1, 1) * MarkerScale(.38f);
         }
         foreach (var item in fleetIcons)
@@ -70,11 +70,11 @@ public sealed partial class TransitPanel
             {
                 if (i > 0 && run.Route.Calls(i, run.Ship.Class)) elapsed -= 2;
                 if (elapsed > run.Minutes[i] && i + 1 < run.Edges.Length) { elapsed -= run.Minutes[i]; continue; }
-                var a = Network.Stations[run.Route.Path[i]];
-                var b = Network.Stations[run.Route.Path[i + 1]];
+                var a = MapLayout.Stations[run.Route.Path[i]];
+                var b = MapLayout.Stations[run.Route.Path[i + 1]];
                 float t = elapsed / run.Minutes[i];
-                item.icon.anchoredPosition = new Vector2(Mathf.Lerp(a.X, b.X, t), -MapTop - Mathf.Lerp(a.Y, b.Y, t));
-                item.icon.localRotation = Quaternion.Euler(0, 0, -Mathf.Atan2(b.Y - a.Y, b.X - a.X) * Mathf.Rad2Deg);
+                item.icon.anchoredPosition = new Vector2(Mathf.Lerp(a.x, b.x, t), -Mathf.Lerp(a.y, b.y, t));
+                item.icon.localRotation = Quaternion.Euler(0, 0, -Mathf.Atan2(b.y - a.y, b.x - a.x) * Mathf.Rad2Deg);
                 item.icon.localScale = new Vector3(reverse ? -1 : 1, 1, 1) * MarkerScale(.38f);
                 break;
             }
@@ -149,8 +149,8 @@ public sealed partial class TransitPanel
         return stop ? blocked > 0 ? Coral : active ? Teal : Planned : ColorOf(id);
     }
 
-    private const float MapWidth = 3820, MapHeight = 2800, ViewWidth = 620, ViewHeight = 308;
-    private const float Overview = ViewHeight / MapHeight;
+    private const float LocalZoom = .72f, ViewWidth = 620, ViewHeight = 308;
+    private static readonly float Overview = Mathf.Min(ViewWidth / MapLayout.Width, ViewHeight / MapLayout.Height);
     private readonly List<(Image background, TMPro.TMP_Text text)> stationButtons = new();
     private readonly List<(Image frame, int color)> stationFrames = new();
     private readonly List<Image> routeFrames = new();
@@ -173,7 +173,7 @@ public sealed partial class TransitPanel
             hintBox.rectTransform.anchoredPosition = hintLabel.rectTransform.anchoredPosition = new Vector2(x, -104);
         };
     }
-    private float mapZoom = 1;
+    private float mapZoom = LocalZoom;
     private Vector2 mapOffset;
 
     // Slightly counter-scale markers as the map shrinks. Keep route and
@@ -186,12 +186,16 @@ public sealed partial class TransitPanel
         rect.localScale = Vector3.one * MarkerScale(extra);
     }
 
-    private float MarkerScale(float extra) => 1 + extra * Mathf.Clamp01((1 - mapZoom) * 1.7f);
+    private float MarkerScale(float extra)
+    {
+        float overviewBoost = 1 + .4f * Mathf.InverseLerp(LocalZoom, Overview, mapZoom);
+        return overviewBoost * (1 + extra * Mathf.Clamp01((1 - mapZoom) * 1.7f));
+    }
 
     private Vector2 FocusMap(int id)
     {
-        var s = Network.Stations[id];
-        return new Vector2(MapWidth / 2 - s.X, MapTop + s.Y - MapHeight / 2) * mapZoom;
+        var s = MapLayout.Stations[id];
+        return new Vector2(MapLayout.Width / 2f - s.x, s.y - MapLayout.Height / 2f) * mapZoom;
     }
 
     internal static float MapPosition(float offset, float cursor, float ratio, float scaledSize, float viewport)
@@ -212,15 +216,15 @@ public sealed partial class TransitPanel
                 symbol.rect.localScale = Vector3.one * MarkerScale(symbol.extra);
         }
         mapOffset = new Vector2(
-            MapPosition(offset.x, cursor.x, ratio, MapWidth * zoom, ViewWidth),
-            MapPosition(offset.y, cursor.y, ratio, MapHeight * zoom, ViewHeight));
+            MapPosition(offset.x, cursor.x, ratio, MapLayout.Width * zoom, ViewWidth),
+            MapPosition(offset.y, cursor.y, ratio, MapLayout.Height * zoom, ViewHeight));
         mapScroll.content.localScale = new Vector3(zoom, zoom, 1);
         mapScroll.content.anchoredPosition = mapOffset;
     }
 
     private void FocusStation(int id)
     {
-        PositionMap(mapZoom < 0.65f ? 1 : mapZoom, FocusMap(id));
+        PositionMap(Mathf.Max(LocalZoom, mapZoom), FocusMap(id));
     }
 
     private void HighlightSelection()
@@ -248,7 +252,7 @@ public sealed partial class TransitPanel
         scroll.viewport = viewport.rectTransform;
         scroll.movementType = ScrollRect.MovementType.Clamped;
         board = viewport.rectTransform;
-        var content = Place("Railway", 0, 0, MapWidth, MapHeight);
+        var content = Place("Railway", 0, 0, MapLayout.Width, MapLayout.Height);
         content.anchorMin = content.anchorMax = new Vector2(0.5f, 0.5f);
         scroll.content = content;
         PositionMap(mapZoom, mapOffset);
@@ -262,7 +266,7 @@ public sealed partial class TransitPanel
         hintBox = Box(0, 0, 250, 42, Ink);
         hintLabel = Label(0, 0, 244, 40, "", White, 13, TMPro.TextAlignmentOptions.Midline);
         hintBox.enabled = hintLabel.enabled = false;
-        Button(526, 52, 96, 26, "回到中央", () => PositionMap(1, FocusMap(2)), Tile, Blue, 14);
+        Button(526, 52, 96, 26, "回到中央", () => PositionMap(LocalZoom, FocusMap(2)), Tile, Blue, 14);
     }
 
     private void DrawMap(System.Action redraw)
@@ -273,15 +277,14 @@ public sealed partial class TransitPanel
 
     private void DrawRailway()
     {
-        bool separate = layer is Layer.Network or Layer.Services or Layer.Commute;
         var colorsByEdge = new int[Network.Routes.Length];
         for (int i = 0; i < Network.Routes.Length; i++)
         {
             var edge = Network.Routes[i];
-            var a = Network.Stations[edge.A];
-            var b = Network.Stations[edge.B];
-            int dx = b.X - a.X, dy = b.Y - a.Y;
-            int x = (a.X + b.X) / 2, y = MapTop + (a.Y + b.Y) / 2;
+            var a = MapLayout.Stations[edge.A];
+            var b = MapLayout.Stations[edge.B];
+            int dx = b.x - a.x, dy = b.y - a.y;
+            var (x, y) = MapLayout.Midpoint(edge);
             float length = Mathf.Sqrt(dx * dx + dy * dy);
             int tint = LayerColor(i, false);
             var line = ledger.Lines[i];
@@ -326,40 +329,6 @@ public sealed partial class TransitPanel
             colorsByEdge[i] = tint;
         }
         if (layer == Layer.Commute) BeginCommuteOverlay();
-        for (int i = 0; i < Network.Routes.Length; i++)
-        {
-            var edge = Network.Routes[i];
-            var a = Network.Stations[edge.A];
-            var b = Network.Stations[edge.B];
-            int x = (a.X + b.X) / 2, y = MapTop + (a.Y + b.Y) / 2;
-            int tint = colorsByEdge[i];
-            var line = ledger.Lines[i];
-            int id = i;
-            if (separate)
-            {
-                // Retain the old midpoint hit target even when the badge moves off the rails.
-                var hit = Box(x - 18, y - 13, 36, 26, Ink);
-                hit.color = Color.clear;
-                hit.raycastTarget = true;
-                hit.gameObject.AddComponent<Button>().onClick.AddListener(() => SelectRoute(id));
-                var badge = MapLayout.Badges[i];
-                float sx = badge.x - x, sy = MapTop + badge.y - y;
-                float distance = Mathf.Sqrt(sx * sx + sy * sy);
-                Box(x + (sx - distance) / 2, y + sy / 2 - 1, distance, 2, tint)
-                    .rectTransform.localRotation = Quaternion.Euler(0, 0, -Mathf.Atan2(sy, sx) * Mathf.Rad2Deg);
-                x = badge.x;
-                y = MapTop + badge.y;
-            }
-            string label = !line.Built ? $"+{id + 1}" : layer == Layer.Riders ? traffic.Lines[i].Riders.ToString() :
-                layer == Layer.Congestion ? traffic.Lines[i].Blocked.ToString() : $"{id + 1:00}";
-            routeFrames.Add(Box(x - 20, y - 15, 40, 30, Blue));
-            var marker = Button(x - 17, y - 12, 34, 24, label, () => SelectRoute(id),
-                   tint, tint == Planned || tint == Grid ? White : Ink, label.Length > 3 ? 12 : 14);
-            Mark(routeFrames[id].rectTransform, .2f);
-            Mark(marker.background.rectTransform, .2f);
-            Mark(marker.text.rectTransform, .2f);
-            Hint(marker.background, $"{id + 1:00}  {edge.Name}  ·  {line.Status}");
-        }
         if (traffic.Dispatch && (layer == Layer.Network || layer == Layer.Services))
         {
             // A convoy shares the same path and stopping pattern. Bound the
@@ -373,6 +342,25 @@ public sealed partial class TransitPanel
                 shown[key] = count + 1;
                 FleetIcon(run);
             }
+        }
+        // Track markers render after moving ships and commute arrows, so the
+        // marker remains readable and clickable as a ship crosses the midpoint.
+        for (int i = 0; i < Network.Routes.Length; i++)
+        {
+            var edge = Network.Routes[i];
+            var (x, y) = MapLayout.Midpoint(edge);
+            int tint = colorsByEdge[i];
+            var line = ledger.Lines[i];
+            int id = i;
+            string label = !line.Built ? $"+{id + 1}" : layer == Layer.Riders ? traffic.Lines[i].Riders.ToString() :
+                layer == Layer.Congestion ? traffic.Lines[i].Blocked.ToString() : $"{id + 1:00}";
+            routeFrames.Add(Box(x - 20, y - 15, 40, 30, Blue));
+            var marker = Button(x - 17, y - 12, 34, 24, label, () => SelectRoute(id),
+                   tint, tint == Planned || tint == Grid ? White : Ink, label.Length > 3 ? 12 : 14);
+            Mark(routeFrames[id].rectTransform, .2f);
+            Mark(marker.background.rectTransform, .2f);
+            Mark(marker.text.rectTransform, .2f);
+            Hint(marker.background, $"{id + 1:00}  {edge.Name}  ·  {line.Status}");
         }
         for (int i = 0; i < Network.Stations.Length; i++) DrawMapStation(i);
         HighlightSelection();
@@ -418,13 +406,14 @@ public sealed partial class TransitPanel
             for (int i = 0; i < rails.Length; i++)
             {
                 var edge = Network.Routes[i];
-                var a = Network.Stations[edge.A];
-                var b = Network.Stations[edge.B];
-                int dx = b.X - a.X, dy = b.Y - a.Y;
+                var a = MapLayout.Stations[edge.A];
+                var b = MapLayout.Stations[edge.B];
+                int dx = b.x - a.x, dy = b.y - a.y;
+                var (x, y) = MapLayout.Midpoint(edge);
                 float length = Mathf.Sqrt(dx * dx + dy * dy);
                 Image Rail(int thickness, int color)
                 {
-                    var image = Box((a.X + b.X - length) / 2, MapTop + (a.Y + b.Y - thickness) / 2f, length, thickness, color);
+                    var image = Box(x - length / 2, y - thickness / 2f, length, thickness, color);
                     image.rectTransform.localRotation = Quaternion.Euler(0, 0, -Mathf.Atan2(dy, dx) * Mathf.Rad2Deg);
                     return image;
                 }
@@ -435,8 +424,9 @@ public sealed partial class TransitPanel
             {
                 int id = i;
                 var s = Network.Stations[id];
-                Mark(Box(s.X - 48, MapTop + s.Y - 19, 96, 38, ledger.Levels[id] > 0 ? Teal : Planned).rectTransform, .22f);
-                var marker = Button(s.X - 45, MapTop + s.Y - 16, 90, 32, s.Short, () => select(id), Panel, White, 15);
+                var (x, y) = MapLayout.Stations[id];
+                Mark(Box(x - 48, y - 19, 96, 38, ledger.Levels[id] > 0 ? Teal : Planned).rectTransform, .22f);
+                var marker = Button(x - 45, y - 16, 90, 32, s.Short, () => select(id), Panel, White, 15);
                 Mark(marker.background.rectTransform, .22f);
                 Mark(marker.text.rectTransform, .25f);
                 Hint(marker.background, $"{s.Name}  ·  {s.Zone}");

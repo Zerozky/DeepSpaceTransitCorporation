@@ -46,7 +46,7 @@ public sealed partial class TransitPanel
         var location = Network.Stations[id];
         var area = traffic.Areas[id];
         var stop = traffic.Stops[id];
-        int x = location.X, y = MapTop + location.Y;
+        var (x, y) = MapLayout.Stations[id];
         bool subcenter = location.Zone == "副中心", core = location.Hub && !subcenter;
         int color = LayerColor(id, true);
         if (layer == Layer.Network && (subcenter || core) && stop.Blocked == 0)
