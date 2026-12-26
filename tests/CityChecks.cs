@@ -118,7 +118,7 @@ internal static partial class Program
                     d.Internal.Sum() != 0 || next.Sum(a => a.Population) > Cities.SystemLimit ||
                     t.Stops.Sum(s => s.Requests) != 2 * t.Demand || t.Stops.Sum(s => s.Tourists) != t.Served[2] ||
                     t.Stops.Sum(s => s.Commuters) != t.Served[0] || t.Stops.Sum(s => s.Shoppers) != t.Served[1] || t.Demand > 100000 ||
-                    after.Land.Index.Any(x => x < 75 || x > 190) || after.Land.Rent > 560)
+                    after.Land.Index.Any(x => x < 75 || x > 190) || after.Land.Rent > 40 * 71)
                     throw new Exception($"City accounting mismatch at {label} day {day}");
                 for (int i = 0; i < towns.Towns.Length; i++)
                 {

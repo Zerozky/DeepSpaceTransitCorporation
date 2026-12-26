@@ -20,7 +20,7 @@ internal sealed class Service
 
 internal sealed class Ledger
 {
-    internal const int FullLineVersion = 11, CurrentVersion = 12;
+    internal const int CurrentVersion = 13;
     internal const string ModId = "zeroz_deep_space_transit";
     internal const string Key = "company";
     internal readonly Estate Land;
@@ -50,8 +50,8 @@ internal sealed class Ledger
 
     internal string Encode()
     {
-        // The previous release can still read a company once all short turns are cleared.
-        int version = Fleet.Ships.Exists(s => !s.Span.Full) ? CurrentVersion : FullLineVersion;
+        // Larger ship and rental receipts need the v13 bounds even on full-length services.
+        const int version = CurrentVersion;
         var data = new StringBuilder().Append(version).Append('|');
         foreach (int level in Levels) data.Append((char)('0' + level));
         for (int i = 0; i < Lines.Length; i++)

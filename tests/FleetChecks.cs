@@ -69,7 +69,7 @@ internal static partial class Program
         var plan = Investment.Configure(Read(), 2, draft);
         draft.Path[2] = 9;
         Ledger.Invest(plan);
-        Check(Read().Fleet.Route(1).Path[2] == 2 && Today().Trips == auto.Trips && State().StartsWith(Ledger.FullLineVersion + "|"),
+        Check(Read().Fleet.Route(1).Path[2] == 2 && Today().Trips == auto.Trips && State().StartsWith(Ledger.CurrentVersion + "|"),
             "creating a route snapshots its path and keeps the bundled service");
         Rejected(() => Ledger.Invest(plan), "stale route order rejected");
         Rejected(() => Investment.Configure(Read(), 2, draft), "disconnected segments rejected");
@@ -80,7 +80,7 @@ internal static partial class Program
         Check(options.Length == Fleet.Models.Length && ReferenceEquals(options, forecast.PurchaseOptions(1, 0)) &&
               !ReferenceEquals(options, forecast.PurchaseOptions(1, 1)), "purchase comparison cache scoped to service");
         var buy = Investment.Purchase(Read(), 2, 1, 1, 0);
-        Check(buy.Result.Lines[0].Capacity == auto.Lines[0].Capacity + buy.Result.Runs[0].Departures * 80 &&
+        Check(buy.Result.Lines[0].Capacity == auto.Lines[0].Capacity + buy.Result.Runs[0].Departures * Fleet.Models[1].Seats &&
               options[5].Result.Lines[0].Capacity > buy.Result.Lines[0].Capacity,
               "private departures add seats independently and larger hulls carry more");
         int cash = Cash();
@@ -176,13 +176,17 @@ internal static partial class Program
             Color = 1, Express = 6, Limited = 4 }));
         for (int m = 0; m < 6; m++) Ledger.Invest(Investment.Purchase(Read(), 2, m, 3, m % 3));
         var busy = Today();
-        Check(busy.Runs.Count == 7 && busy.Lines[1].Departures > Traffic.Slots(1) && busy.Lines[1].Capacity <= Traffic.MaxCapacity(1) &&
+        Check(busy.Runs.Count == 7 && busy.Lines[1].Departures > 0 && busy.Lines[1].Capacity <= Traffic.MaxCapacity(1) &&
               busy.Runs.Sum(r => r.Quota[Array.IndexOf(r.Edges, 1)]) == busy.Lines[1].Capacity - (busy.Lines[1].Manual ? 0 : Traffic.Seats(busy.Lines[1].Frequency)) &&
               busy.Runs.All(r => r.Departures > 0) && busy.FleetCost == 65,
               "two lines and six hulls share one physical ceiling");
         Check(busy.Runs[1].Minutes[0] > busy.Runs[5].Minutes[0], "hull speed changes travel time");
         int reserve = Read().Fleet.NextShip;
-        for (int n = 0; n < 8; n++) Ledger.Invest(Investment.Purchase(Read(), 2, 5, 3, 0));
+        const int excess = 48;
+        Ledger.Invest(Investment.Purchase(Read(), 2, 5, 3, 0, excess));
+        var packed = Today();
+        Check(packed.Lines[1].Departures > Traffic.Slots(1) && packed.Lines[1].Capacity <= Traffic.MaxCapacity(1),
+              "oversubscribed mixed fleet respects the increased single-track ceiling");
         for (int d = 3; d <= 37; d++)
         {
             StoreStation.Instance.dayCounter = d;
@@ -191,7 +195,7 @@ internal static partial class Program
             if (d == 11)
             {
                 Check(Read().History.Days.Any(d => d.Shortfall > 0), "too many ships on limited capacity trigger loss protection");
-                for (int n = 0; n < 8; n++) Ledger.Invest(Investment.SellShip(Read(), d, reserve + n));
+                for (int n = 0; n < excess; n++) Ledger.Invest(Investment.SellShip(Read(), d, reserve + n));
                 foreach (int shipId in new[] { 6, 7, 8 }) Ledger.Invest(Investment.Assign(Read(), d, shipId, 0, 0));
             }
             if (d == 12) Ledger.Invest(Investment.SellShip(Read(), d, 4));
@@ -342,8 +346,8 @@ internal static partial class Program
         Investment Upgrade() => Investment.RouteOptions(Read(), 1, 0).Single(o => o.Nights > 0);
         var quote = Upgrade();
         var leg = quote.Result.Lines[0];
-        Check(leg.Capacity == 160 && leg.Cost == 4 && quote.Result.FleetCost == 2 &&
-              quote.Detail.Contains("排班 160 座") && quote.Detail.Contains("航段 4/日"),
+        Check(leg.Capacity == 256 && leg.Cost == 4 && quote.Result.FleetCost == 2 &&
+              quote.Detail.Contains("排班 256 座") && quote.Detail.Contains("航段 4/日"),
               "upgrade quote uses scheduled seats and corridor cost excluding vessel upkeep");
         Ledger.SetRunning(0, false);
         Check(Upgrade().Detail.Contains("停运"), "paused upgrade does not promise active service");

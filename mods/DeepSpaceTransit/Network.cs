@@ -120,7 +120,7 @@ internal static class Network
     internal static int Capacity(int level) => level switch { 0 => 0, 1 => 1, 2 => 2, _ => 4 };
     internal static int UpgradeCost(int level) => level switch
     {
-        1 => 60, 2 => 140, 3 => 2400, 4 => 96000, _ => throw Ledger.Invalid()
+        1 => 60, 2 => 140, 3 => 1600, 4 => 18000, _ => throw Ledger.Invalid()
     };
 
     internal static int Degree(int station)

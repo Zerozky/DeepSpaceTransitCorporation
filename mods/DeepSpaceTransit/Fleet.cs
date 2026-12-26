@@ -80,7 +80,7 @@ internal sealed class Itinerary
 
 internal sealed class Fleet
 {
-    internal const int LegacyMaxShips = 32, MaxLines = 12, LargestHull = 320;
+    internal const int LegacyMaxShips = 32, MaxLines = 12, LargestHull = 480;
     internal static readonly string[] Classes = { "普通", "急行", "特急" };
     internal static readonly int[] Multipliers = { 100, 120, 160 };
     internal static readonly int[] Colors = { 0x5EE4C7, 0xFFC75E, 0xFF897C, 0x86C5FF, 0xD99EFF, 0xBADA65,
@@ -89,9 +89,9 @@ internal sealed class Fleet
     internal static int Color(int color) => color < Colors.Length ? Colors[color] : color & 0xFFFFFF;
     internal static readonly Hull[] Models =
     {
-        new("小型接驳船", 40, 90, 80, 2), new("标准通勤船", 80, 100, 180, 4),
-        new("大型客运船", 160, 90, 360, 7), new("高速客运船", 100, 140, 520, 10),
-        new("豪华特急船", 80, 180, 900, 16), new("巨型星际客轮", LargestHull, 110, 1500, 22)
+        new("小型接驳船", 64, 90, 80, 2), new("标准通勤船", 120, 100, 180, 4),
+        new("大型客运船", 240, 90, 360, 7), new("高速客运船", 160, 140, 520, 10),
+        new("豪华特急船", 144, 180, 900, 16), new("巨型星际客轮", LargestHull, 110, 1500, 22)
     };
     internal readonly List<Itinerary> Routes = new();
     internal readonly List<Vessel> Ships = new();

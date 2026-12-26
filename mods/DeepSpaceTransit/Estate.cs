@@ -17,6 +17,9 @@ internal sealed class Project
         Rent = rent;
         Upkeep = upkeep;
     }
+
+    internal int GrossAt(int occupancy, int rate) => (Rent * occupancy * rate + 5000) / 10000;
+    internal int NetAt(int occupancy, int rate) => Math.Max(0, GrossAt(occupancy, rate) - Upkeep);
 }
 
 internal sealed class Plot
@@ -26,8 +29,6 @@ internal sealed class Plot
     internal int Remaining, Occupancy;
     internal Project Project => Estate.Catalog[(int)Use];
     internal bool Complete => Use != Use.Land && Remaining == 0;
-    internal int Gross => Complete ? (Project.Rent * Occupancy + 50) / 100 : 0;
-    internal int Rent => Math.Max(0, Gross - Project.Upkeep);
 }
 
 // Daily station inputs are derived from occupied buildings, including those
@@ -102,6 +103,8 @@ internal sealed class Estate
     }
 
     internal static int PlotCount(int version) => version < 10 ? 40 : version == 10 ? ExtraStart[0] : PlotStation.Length;
+    // In v13 a fully let hotel tops out at 19 × 400% - 5 = 71.
+    internal static int MaxDailyRent(int version) => PlotCount(version) * (version < 13 ? 14 : 71);
     internal static int Count(int station) => OriginalSlots + ExtraStart[station + 1] - ExtraStart[station];
 
     internal static int PlotId(int station, int slot)
@@ -171,13 +174,52 @@ internal sealed class Estate
 
     internal int Sale(int id) => Value(id) * 85 / 100;
 
+    internal const int BaseRentRate = 100;
+
+    internal static int MaxRentRate(int station)
+    {
+        var location = Network.Stations[station];
+        return BaseRentRate + (location.Zone switch
+        {
+            "内环" => Math.Min(300, 90 + location.LandPrice),
+            "副中心" => 140,
+            "近郊" => 95,
+            _ => 65
+        });
+    }
+
+    // Only actual local arrivals and departures build service history and strength.
+    // The city must also become more prosperous or attract more residents.
+    internal int RentRate(int station)
+    {
+        var location = Network.Stations[station];
+        var town = Region.Towns[station];
+        int maturity = Math.Clamp((town.ServiceDays - 7) * 2, 0, 100);
+        if (maturity == 0 || town.Strength == 0) return BaseRentRate;
+        int populationGrowth = Math.Max(0, town.Residents - location.Population) * 50 / location.Population;
+        int prosperityGrowth = Math.Max(0, town.Prosperity - location.Prosperity) * 2;
+        int growth = Math.Min(100, populationGrowth + prosperityGrowth);
+        return BaseRentRate + (MaxRentRate(station) - BaseRentRate) * maturity * growth * town.Strength / 1000000;
+    }
+
+    internal int DistrictRent(int station)
+    {
+        int value = 0;
+        int rate = RentRate(station);
+        for (int slot = 0; slot < Count(station); slot++)
+        {
+            var plot = Plots[PlotId(station, slot)];
+            if (plot.Owned && plot.Complete) value += plot.Project.NetAt(plot.Occupancy, rate);
+        }
+        return value;
+    }
+
     internal int Rent
     {
         get
         {
             int value = 0;
-            foreach (var plot in Plots)
-                if (plot.Owned) value += plot.Rent;
+            for (int station = 0; station < Index.Length; station++) value += DistrictRent(station);
             return value;
         }
     }
@@ -205,7 +247,7 @@ internal sealed class Estate
     internal void AdvanceProperties(Traffic traffic, int day)
     {
         LastDay = day;
-        LastRent = Rent;
+        LastRent = traffic.Rent;
         TotalRent = checked(TotalRent + LastRent);
         for (int i = 0; i < Index.Length; i++)
         {
@@ -284,7 +326,7 @@ internal sealed class Estate
         if (head.Length != 3 || indices.Length != count) throw Ledger.Invalid();
         LastDay = Ledger.Number(head[0]);
         LastRent = Ledger.Number(head[1]);
-        int maxRent = PlotCount(version) * 14;
+        int maxRent = MaxDailyRent(version);
         if (LastDay > day || LastRent > maxRent ||
             !long.TryParse(head[2], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out TotalRent) ||
             TotalRent < LastRent || TotalRent > (long)LastDay * maxRent)

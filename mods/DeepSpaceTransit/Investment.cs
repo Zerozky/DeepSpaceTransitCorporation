@@ -34,7 +34,7 @@ internal sealed partial class Investment
             Detail = flow.Capacity == 0 ? detail + " · 停运" :
                 $"{detail} · 排班 {flow.Capacity} 座 · 航段 {flow.Cost}/日";
         }
-        copy.Land.AdvanceProperties(Result, day);
+        copy.Land.Advance(Result, day);
         TomorrowRent = copy.Land.Rent;
     }
 

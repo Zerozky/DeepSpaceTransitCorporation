@@ -189,8 +189,8 @@ internal sealed partial class Traffic
             }
             Expenses += flow.Cost;
         }
-        // Once even a single seat can round down to zero, carry that fraction
-        // forward on the same edge. A crowded corridor must not lose all seats.
+        // Carry fractional seats on each edge, including quotas above one seat.
+        // The sum must equal floor(total scheduled seats * slots / departures).
         var remainder = new int[Lines.Length];
         foreach (var run in Runs)
             for (int k = 0; k < run.Edges.Length; k++)
@@ -200,13 +200,9 @@ internal sealed partial class Traffic
                 int slots = Slots(flow.Grade);
                 if (flow.Departures > slots)
                 {
-                    int scaled = run.Quota[k] * slots;
-                    if (scaled < flow.Departures)
-                    {
-                        scaled += remainder[edge];
-                        remainder[edge] = scaled % flow.Departures;
-                    }
-                    run.Quota[k] = scaled / flow.Departures;
+                    long scaled = (long)run.Quota[k] * slots + remainder[edge];
+                    remainder[edge] = (int)(scaled % flow.Departures);
+                    run.Quota[k] = (int)(scaled / flow.Departures);
                 }
                 flow.Capacity += run.Quota[k];
             }

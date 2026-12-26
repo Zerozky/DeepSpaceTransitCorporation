@@ -53,13 +53,13 @@ internal sealed partial class Traffic
     private readonly bool variableFares;
     private bool dirty;
 
-    internal static int Throughput(int level) => level switch { 1 => 125, 2 => 245, 3 => 650, 4 => 3000, 5 => 24000, _ => 0 };
+    internal static int Throughput(int level) => level switch { 1 => 360, 2 => 900, 3 => 2300, 4 => 6800, 5 => 24000, _ => 0 };
     internal static int Seats(int frequency, int grade = 1) =>
         ((frequency switch { 0 => 64, 1 => 112, _ => 176 }) *
         (grade switch { 2 => 180, 3 => 600, 4 => 4000, _ => 100 }) + 50) / 100;
 
     // Local shuttles have a reserved timetable. Additional slots serve private ships.
-    internal static int Slots(int grade) => grade switch { 1 => 4, 2 => 10, 3 => 24, 4 => 64, _ => 0 };
+    internal static int Slots(int grade) => grade switch { 1 => 10, 2 => 22, 3 => 42, 4 => 72, _ => 0 };
     internal static int MaxCapacity(int grade) => Seats(2, grade) + Slots(grade) * Fleet.LargestHull;
 
     internal static int OperatingCost(Route route, int frequency, int grade = 1) =>

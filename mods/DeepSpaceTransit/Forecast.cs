@@ -15,7 +15,6 @@ internal sealed class Forecast
     private (int line, int kind, ServiceSpan span) purchaseTarget;
     private Investment[] purchases;
     private Estate tomorrow;
-    private bool advanced;
 
     internal Forecast(Ledger state, int day, string source = null)
     {
@@ -62,26 +61,15 @@ internal sealed class Forecast
         return purchases = table;
     }
 
-    private Estate Properties()
+    internal int TomorrowRent => TomorrowLand().Rent;
+
+    internal Estate TomorrowLand()
     {
         if (tomorrow == null)
         {
             tomorrow = State.Land.Copy();
-            tomorrow.AdvanceProperties(Today, day);
+            tomorrow.Advance(Today, day);
         }
         return tomorrow;
-    }
-
-    internal int TomorrowRent => Properties().Rent;
-
-    internal Estate TomorrowLand()
-    {
-        var land = Properties();
-        if (!advanced)
-        {
-            land.Region.Advance(land, Today, day);
-            advanced = true;
-        }
-        return land;
     }
 }

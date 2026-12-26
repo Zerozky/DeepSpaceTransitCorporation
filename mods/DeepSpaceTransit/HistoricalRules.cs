@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace DeepSpaceTransit;
 
-// Formats 1-11 do not store the paid rates. These parameters belong to the file
+// Formats 1-13 do not store the paid rates. These parameters belong to the file
 // format. New pricing requires a new format or explicit receipts in new reports.
 internal static class HistoricalRules
 {
@@ -27,7 +27,14 @@ internal static class HistoricalRules
     {
         int legacy = Seats(fleet ? 2 : frequency, grade);
         if (version < 9) return legacy;
-        return System.Math.Max(legacy, fleet ? Traffic.MaxCapacity(grade) : Traffic.Seats(frequency, grade));
+        if (version < 13)
+        {
+            int shuttle = Premium(fleet ? 176 : frequency switch { 0 => 64, 1 => 112, _ => 176 },
+                grade switch { 2 => 180, 3 => 600, 4 => 4000, _ => 100 });
+            int slots = grade switch { 1 => 4, 2 => 10, 3 => 24, 4 => 64, _ => 0 };
+            return shuttle + (fleet ? slots * 320 : 0);
+        }
+        return fleet ? Traffic.MaxCapacity(grade) : Traffic.Seats(frequency, grade);
     }
 
     private static int Extra(int cost, int grade) =>

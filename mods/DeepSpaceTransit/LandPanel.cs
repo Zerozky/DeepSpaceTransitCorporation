@@ -49,7 +49,7 @@ public sealed partial class TransitPanel
             DrawCityDetails(station, RefreshStationDetail, true);
             return true;
         }
-        Label(650, 55, 199, 28, $"{Network.Stations[station].Short} · {Estate.Count(station)} 宗地", White, 18);
+        Label(650, 55, 199, 28, $"{Network.Stations[station].Short} · 区位租金 {ledger.Land.RentRate(station)}%", White, 16);
         IconButton(TransitGlyph.Back, 856, 55, 82, 28, "返回车站", BackToStation, Tile, Blue, 13);
         DrawParcels(true);
 
@@ -98,10 +98,10 @@ public sealed partial class TransitPanel
             Button(12 + i % DistrictColumns * 82, 50 + i % DistrictsPerPage / DistrictColumns * 24, 79, 22, label, () => SelectDistrict(id),
                    i == station ? Blue : Tile, i == station ? Ink : local > 0 ? Teal : White, 13);
         }
-        Label(14, 122, 610, 28, $"地价 {land.LandPrice(station)}   指数 {land.Index[station]}    人口 {area.Population:N0}    岗位 {area.Jobs:N0}    繁荣 {area.Prosperity}", White);
+        Label(14, 122, 610, 28, $"地价 {land.LandPrice(station)}    人口 {area.Population:N0}    岗位 {area.Jobs:N0}    繁荣 {area.Prosperity}    本区日净租 +{land.DistrictRent(station):N0}", White, 15);
         DrawParcels(false);
-        Label(14, 386, 610, 26, $"全公司   持有 {owned} 块    上次净租 +{land.LastRent}    累计净租 +{land.TotalRent:N0}", Teal);
-        Label(14, 414, 610, 24, Network.Stations[station].Hub ? "枢纽商圈  /  办公楼、商业综合体、酒店需求旺，同类竞争弱。" : "郊区社区  /  住宅、社区商铺需求旺，同类竞争弱。", Dim, 15);
+        Label(14, 386, 610, 26, $"全公司   持有 {owned} 块    今晚净租 +{traffic.Rent:N0}    累计净租 +{land.TotalRent:N0}", Teal);
+        Label(14, 414, 610, 24, $"区位租金 {land.RentRate(station)}% / 上限 {Estate.MaxRentRate(station)}%    持续到发、人口与繁荣增长可提高租金", Dim, 15);
         DrawProperty(false, order, accept, (text, action) => Draw(order: text, accept: action));
         IconButton(TransitGlyph.Network, 654, 388, 280, 36, "查看本站航线", () =>
         {
@@ -115,6 +115,7 @@ public sealed partial class TransitPanel
         int left = compact ? 649 : 10, top = compact ? 89 : 155;
         int width = compact ? 58 : 124, height = compact ? 45 : 76;
         var land = ledger.Land;
+        int rate = land.RentRate(station);
         Box(left, top, width * 5, height * 3, Ink);
         // The tracks are underneath the parcels. Only reserved cells show them.
         int cx = left + width * 5 / 2, cy = top + height * 3 / 2;
@@ -146,7 +147,7 @@ public sealed partial class TransitPanel
                 Use.Mall => "综合", Use.Shop => "商铺", Use.Office => "办公", _ => plot.Project.Name
             } : plot.Project.Name;
             string status = plot.Remaining > 0 ? $"余{plot.Remaining}晚" : !plot.Owned ? $"售{land.Value(id)}" :
-                plot.Complete ? $"租+{plot.Rent}" : "自有";
+                plot.Complete ? $"租+{plot.Project.NetAt(plot.Occupancy, rate)}" : "自有";
             Glyph(PropertyGlyph(plot.Use), x + 6, y + 7, compact ? 11 : 16, tint);
             Label(x + (compact ? 19 : 24), y + 3, width - (compact ? 21 : 28), compact ? 20 : 24, $"{(char)('A' + j)} {name}",
                 White, compact ? 12 : 15, TMPro.TextAlignmentOptions.MidlineLeft);
@@ -163,6 +164,7 @@ public sealed partial class TransitPanel
         int selected = Estate.PlotId(station, parcel);
         var land = ledger.Land;
         var p = land.Plots[selected];
+        int rate = land.RentRate(station);
         int price = land.Value(selected), sale = land.Sale(selected);
         if (!compact)
         {
@@ -189,13 +191,16 @@ public sealed partial class TransitPanel
             Label(654, y, 280, 26, $"出租率 {p.Occupancy}%    估值 {price} 信用点", Blue);
             Box(654, y + 31, 280, 5, Tile);
             Box(654, y + 31, p.Occupancy * 2.8f, 5, Teal);
-            Label(654, y + 40, 280, 26, $"租金 {p.Gross}    维护 {p.Project.Upkeep}    净租 +{p.Rent}");
-            Label(654, y + 69, 280, 26, Effect(p.Use, p.Occupancy), Dim);
+            int net = p.Project.NetAt(p.Occupancy, rate);
+            int bonus = net - p.Project.NetAt(p.Occupancy, Estate.BaseRentRate);
+            Label(654, y + 38, 280, 24, $"租金 {p.Project.GrossAt(p.Occupancy, rate)}    维护 {p.Project.Upkeep}    日净租 +{net}", Teal);
+            Label(654, y + 62, 280, 22, $"区位额外日净租 +{bonus}    上限 {Estate.MaxRentRate(station)}%", Gold, 15);
+            Label(654, y + 84, 280, 22, Effect(p.Use, p.Occupancy), Dim, 15);
         }
         else if (p.Remaining > 0)
         {
             Label(654, y, 280, 30, $"施工中    剩余 {p.Remaining} 晚", Gold, 18);
-            Label(654, y + 34, 280, 28, $"满租净额 +{p.Project.Rent - p.Project.Upkeep} / 日");
+            Label(654, y + 34, 280, 28, $"现区位满租净额 +{p.Project.NetAt(100, rate)} / 日");
             Label(654, y + 66, 280, 26, "施工期间无租金，不能转售。", Dim);
         }
         else if (p.Owned)
@@ -206,7 +211,8 @@ public sealed partial class TransitPanel
                 var project = Estate.Catalog[i];
                 string name = $"{project.Name}    {project.Cost} 点    {project.Nights} 晚";
                 IconButton(PropertyGlyph(use), 654 + (i - 1) % 2 * 143, y + 35 * ((i - 1) / 2), 137, 31, $"{project.Name}  {project.Cost}点",
-                    () => review(name + "\n满租  " + Effect(use, 100) + $"\n日租 {project.Rent}    维护 {project.Upkeep}",
+                    () => review(name + "\n满租  " + Effect(use, 100) +
+                        $"\n满租日净 +{project.NetAt(100, rate)}    区位租金 {rate}%",
                         () => Ledger.Develop(selected, use)), Tile, White, 14);
             }
         }
@@ -228,7 +234,7 @@ public sealed partial class TransitPanel
 
     private static string Effect(Use use, int occ) => use switch
     {
-        Use.Housing => $"住房容量 +3,200   出租 {occ}%",
+        Use.Housing => "住房容量 +3,200",
         Use.Office => $"岗位 +{42 * occ:N0}",
         Use.Shop => $"岗位 +{6 * occ:N0}    繁荣 +{occ / 7}",
         Use.Mall => $"岗位 +{32 * occ:N0}    繁荣 +{occ / 3}",

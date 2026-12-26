@@ -47,9 +47,9 @@ internal static partial class Program
             waiting.Lines[15].Manual && waiting.Lines[15].Capacity == 0,
             "new takeover track has no free shuttle or charges before assignment");
         var crowded = Investment.Purchase(built, day, 0, 1, 0, 200).Result;
-        Check(crowded.Lines[15].Capacity == 160 && crowded.Lines[16].Capacity == 160 &&
+        Check(crowded.Lines[15].Capacity == 640 && crowded.Lines[16].Capacity == 640 &&
             crowded.Runs.All(r => r.Used[0] <= r.Quota[0] && r.Used[1] <= r.Quota[1]),
-            "200 small ships share 160 seats instead of losing an entire corridor to rounding");
+            "200 small ships share all 640 seats even with fractional quotas above one");
         var withShuttle = line.Copy();
         withShuttle.Replace = false;
         var shuttle = Investment.OpenItinerary(built, day, withShuttle);

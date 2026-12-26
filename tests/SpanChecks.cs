@@ -52,7 +52,7 @@ internal static partial class Program
               ServiceSpan.Between(ring, 2, 4).Service(ring).Path.SequenceEqual(new[] { 3, 4, 1 }),
               "turnarounds on a ring distinguish its two terminus visits");
         var encoded = state.Encode();
-        Check(encoded.StartsWith("12|") && Ledger.Decode(1, encoded).Encode() == encoded, "short turns round trip");
+        Check(encoded.StartsWith("13|") && Ledger.Decode(1, "12" + encoded.Substring(2)).Encode() == encoded && Ledger.Decode(1, encoded).Encode() == encoded, "short turns round trip");
         bool Rejected(Action action)
         {
             try { action(); return false; }
@@ -97,6 +97,6 @@ internal static partial class Program
         Check(DailySimulation.Advance(reload, 1) == null && reload.Encode() == settled, "short turns survive settlement and reload once");
         Investment.AssignMany(state, 1, new[] { 4, 6 }, 1, -1, default(ServiceSpan)).Apply(state, false);
         Investment.Assign(state, 1, 7, 0, 0).Apply(state, false);
-        Check(state.Encode().StartsWith("11|") && state.Fleet.Ships.All(v => v.Span.Full), "clearing short turns restores old format");
+        Check(state.Encode().StartsWith("13|") && state.Fleet.Ships.All(v => v.Span.Full), "clearing short turns retains the new receipt bounds");
     }
 }

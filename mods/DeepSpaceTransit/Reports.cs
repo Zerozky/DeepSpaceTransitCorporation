@@ -107,7 +107,7 @@ internal sealed class DailyReport
         }
         maxCost += HistoricalRules.MaxOperatingCost(grade);
         if (report.Day <= previous || report.Day > ledger.Land.LastDay ||
-            report.Rent > Estate.PlotCount(version) * 14 || report.Trips > maxLegs ||
+            report.Rent > Estate.MaxDailyRent(version) || report.Trips > maxLegs ||
             report.Missed > (version < 10 ? 100000 : 50000000) || report.Shortfall > maxCost) throw Ledger.Invalid();
         report.Transfers -= report.Through;
         for (int i = start; i < fields.Length; i++)
