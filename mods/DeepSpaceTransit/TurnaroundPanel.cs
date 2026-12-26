@@ -17,6 +17,7 @@ public sealed partial class TransitPanel
 
     private void StartTurns(ServiceSpan? suggested)
     {
+        adviceView = null;
         var span = targetSpan ?? default;
         if (fleetPage == FleetPage.Routes)
         {
@@ -34,12 +35,15 @@ public sealed partial class TransitPanel
     private void DrawTurnaround(string notice)
     {
         var line = ledger.Fleet.Route(turns.Line);
+        if (adviceView?.Entry == turns) { DrawAdvice(line, notice); return; }
         var spans = new List<ServiceSpan>();
         foreach (var ship in ledger.Fleet.Ships)
             if (ship.Line == line.Id && !ship.Span.Full && !spans.Contains(ship.Span)) spans.Add(ship.Span);
         void ClosePicker() { turns = null; Draw(); }
         bool adjust = fleetPage == FleetPage.Routes;
-        Label(16, 53, 340, 33, line.Name + "    /    大小交路", Fleet.Color(line.Color), 18);
+        Label(16, 53, 294, 33, line.Name + " · 大小交路", Fleet.Color(line.Color), 18);
+        if (adjust)
+            Button(312, 55, 127, 30, "智能交路推荐", () => StartAdvice(turns.Span), Tile, Gold, 14);
         IconButton(TransitGlyph.Back, 854, 55, 78, 30, "返回", ClosePicker);
         Label(16, 448, 926, 30, notice.Length > 0 ? notice :
             "双向运营，区间两端必停，中途沿用本线停站表。按编号选择同一段，环线以起点为折返点。", notice.Length > 0 ? Gold : Dim, 14);
@@ -67,10 +71,10 @@ public sealed partial class TransitPanel
             bool ready = anchor < 0 && !choosingPattern;
             void ToggleList() { choosingPattern = !choosingPattern; refresh(); }
             if (choosingPattern)
-                IconButton(TransitGlyph.Back, 362, 55, 148, 30, "返回选站", ToggleList, Tile, Blue);
+                IconButton(TransitGlyph.Back, 447, 55, 110, 30, "返回选站", ToggleList, Tile, Blue);
             else if (spans.Count > 0)
-                PickerButton(362, 55, 148, 30, $"已有区间  {spans.Count}", ToggleList);
-            Button(519, 55, 104, 30, "全程", () => Pick(default), Tile, Teal, 14);
+                PickerButton(447, 55, 110, 30, $"小交路 {spans.Count}", ToggleList);
+            Button(565, 55, 82, 30, "大交路", () => Pick(default), Tile, Blue, 14);
             if (choosingPattern)
             {
                 Label(16, 94, 455, 26, "点击已有区间，查看或修改配船", Dim, 14);
@@ -99,9 +103,10 @@ public sealed partial class TransitPanel
                 }
                 DrawSpanStops(line, span, Choose);
             }
-            string title = choosingPattern ? "选择已有区间" : anchor >= 0 ?
-                $"{Network.Stations[line.Path[anchor]].Short} — 请选择终点" : span.Title(line);
-            Label(654, 54, 194, 32, title, White, 17);
+            string title = choosingPattern ? "选择小交路" : anchor >= 0 ?
+                $"{Network.Stations[line.Path[anchor]].Short} — 请选择终点" : span.Full ?
+                $"{AnalysisStation(line.Path[0])} — {AnalysisStation(line.Path[line.Path.Length - 1])} · 全程" : span.Title(line);
+            Label(654, 54, 194, 32, title, span.Full ? Blue : Teal, 15);
             if (adjust)
                 DrawMoves(line, ready && !span.Full, refresh);
             else
@@ -142,15 +147,15 @@ public sealed partial class TransitPanel
     private void DrawMoves(Itinerary line, bool ready, Action refresh)
     {
         Label(654, 97, 48, 25, "种别", Dim, 14);
-        Label(702, 97, 46, 25, "全程", Dim, 14);
-        Label(748, 97, 42, 25, "区间", Dim, 14);
+        Label(702, 97, 46, 25, "大交路", Blue, 13);
+        Label(748, 97, 42, 25, "小交路", Teal, 13);
         Label(791, 97, 141, 25, "调整艘数", Dim, 14, TextAlignmentOptions.Midline);
         for (int k = 0; k < 3; k++)
         {
             int kind = k, y = 128 + k * 40;
             Label(654, y, 50, 32, Fleet.Classes[k], k == previewKind ? Teal : White, 15);
-            Label(702, y, 45, 32, (turns.Full[k] - (ready ? turns.Change(k) : 0)).ToString(), White, 15);
-            Label(748, y, 42, 32, ready ? (turns.Short[k] + turns.Change(k)).ToString() : "—", Gold, 15);
+            Label(702, y, 45, 32, (turns.Full[k] - (ready ? turns.Change(k) : 0)).ToString(), Blue, 15);
+            Label(748, y, 42, 32, ready ? (turns.Short[k] + turns.Change(k)).ToString() : "—", Teal, 15);
             void Move(int amount) { turns.Move(kind, amount); refresh(); }
             if (!ready) continue;
             if (turns.Short[k] + turns.Change(k) > 0)
@@ -167,8 +172,8 @@ public sealed partial class TransitPanel
             }
         }
         Label(654, 246, 278, 47, ready ?
-            "＋ 从全程调入，− 调回全程。优先调新船，其他区间保持原样。" :
-            "请选择两个不同站点，或打开已有区间调整配船。", Dim, 14);
+            "＋ 大交路调入本区间，− 恢复全程。优先调新船。" :
+            "大交路跑全程。选两个折返点设置小交路。", Dim, 14);
         if (!ready) return;
         if (turns.Changed)
         {
@@ -179,7 +184,7 @@ public sealed partial class TransitPanel
             return;
         }
         if (Array.Exists(turns.Short, count => count > 0))
-            Button(654, 316, 278, 32, "本区间全部调回全程", () =>
+            Button(654, 316, 278, 32, "本区间全部调回大交路", () =>
             {
                 for (int k = 0; k < 3; k++) turns.Move(k, -turns.Short[k]);
                 refresh();

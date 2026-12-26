@@ -26,10 +26,10 @@ public sealed partial class TransitPanel
         analysisSegmentPage = Math.Clamp(analysisSegmentPage, 0, (report.Segments.Length - 1) / AnalysisRows);
         if (analysisSegment >= report.Segments.Length) analysisSegment = -1;
 
-        Label(16, 50, 356, 32, line.Name + "  ·  运营分析", Fleet.Color(line.Color), 19);
+        Label(16, 50, 338, 32, line.Name + "  ·  运营分析", Fleet.Color(line.Color), 19);
         string status = line.Paused ? "线路已暂停" : report.Peak < 0 ? "暂无有效排班" :
             traffic.Dispatch ? "今日预测 · 双向合计" : "停班保护 · 以下为计划值";
-        Label(565, 50, 253, 32, status, traffic.Dispatch ? Dim : Gold, 14, TextAlignmentOptions.MidlineRight);
+        Label(602, 50, 216, 32, status, traffic.Dispatch ? Dim : Gold, 14, TextAlignmentOptions.MidlineRight);
         IconButton(TransitGlyph.Back, 830, 52, 112, 28, "返回线路", back, Tile, Blue);
 
         void Metric(int x, string title, string value, int color)
@@ -55,11 +55,9 @@ public sealed partial class TransitPanel
             if (line.Path.Length > 2)
             {
                 int segment = analysisSegment >= 0 ? analysisSegment : report.Peak;
-                IconButton(TransitGlyph.Services, 381, 52, 175, 28,
-                    segment < 0 ? "调整交路" : analysisSegment < 0 ? "调度最忙区间" : "调度所选区间", () =>
-                    {
-                        StartTurns(segment >= 0 ? report.BusySpan(line, segment) : default);
-                    }, Gold, Ink);
+                var focus = segment >= 0 ? report.BusySpan(line, segment) : default;
+                Button(360, 52, 125, 28, "智能交路推荐", () => StartAdvice(analysisSegment >= 0 ? focus : default), Gold, Ink, 14);
+                Button(491, 52, 107, 28, segment < 0 ? "调整交路" : "调度区间", () => StartTurns(focus), Tile, Blue, 14);
             }
             Label(14, 132, 570, 22, "区间热力图  ·  灰色无班次，青色至红色表示占用率升高", Dim, 13);
             if (report.Peak >= 0)

@@ -56,6 +56,13 @@ internal static partial class Program
         var third = Route("共线特急", 2, 0, 0, 1);
         state.Fleet.Ships[0].Model = 0;
         state.Fleet.Ships[1].Model = 0;
+        for (int i = 0; i < 3; i++)
+        {
+            var city = state.Land.Region.Towns[i];
+            city.Residents = 80000;
+            city.Jobs = 50000;
+            city.Prosperity = 100;
+        }
         trace = new Traffic(state, 1, analyze: true);
         var reports = state.Fleet.Routes.Select(l => new LineOperations(l, trace)).ToArray();
         var onSharedEdge = new[] { reports[0], reports[2] };
@@ -83,5 +90,74 @@ internal static partial class Program
         Check(paused.Peak < 0 && paused.Boardings == 0 && paused.SeatDenied == 0 && paused.StationDenied == 0 &&
             paused.Classes.All(k => k.CorridorCost == 0 && k.Departures == 0),
             "paused companies do not inherit traffic or expenses from an active line on the same track");
+
+        CheckTurnaroundAdvice();
+    }
+
+    private static void CheckTurnaroundAdvice()
+    {
+        const int day = 1;
+        var state = Ledger.Decode(day, null);
+        Investment.OpenItinerary(state, day, new Itinerary { Name = "北段", Replace = true,
+            Path = new[] { 4, 10, 11, 12, 13 } }).Apply(state, false);
+        var line = state.Fleet.Route(1);
+        var focus = ServiceSpan.Between(line, 1, 3);
+        for (int k = 0; k < 4; k++) Investment.Purchase(state, day, 0, line.Id, 0).Apply(state, false);
+        Investment.Purchase(state, day, 1, line.Id, 1, span: ServiceSpan.Between(line, 0, 2)).Apply(state, false);
+        Investment.Purchase(state, day, 1, line.Id, 2, span: ServiceSpan.Between(line, 2, 4)).Apply(state, false);
+        string before = state.Encode();
+        var baseline = new Traffic(state, day, analyze: true);
+        var advice = new TurnaroundAdvice();
+        var steps = advice.Evaluate(state, day, baseline, line.Id, focus).ToArray();
+        Check(steps.SequenceEqual(Enumerable.Range(1, advice.Options.Count)) && advice.Options.Count == 7 && state.Encode() == before,
+            "turnaround comparison yields each quote individually and preserves the company baseline");
+
+        var manual = new Turnaround(state.Fleet, line.Id, focus);
+        manual.Move(0, 1);
+        var result = Investment.Roster(state, day, manual).Result;
+        int[] outside = { line.Edge(0), line.Edge(3) };
+        int Seats(Traffic quote, int edge) => quote.Dispatch ? quote.Lines[edge].Capacity : 0;
+        var first = advice.Options[0];
+        Check(first.Name == focus.Title(line) && first.Payout == result.Payout && first.Trips == (result.Dispatch ? result.Trips : 0) &&
+            first.SeatChange == outside.Sum(edge => Seats(result, edge) - Seats(baseline, edge)) &&
+            first.OuterChanges.All(change => outside.Contains(change.Edge)),
+            "turnaround rows report real company trips, income and corridor seats outside the selected run");
+        var best = advice.Options.Where(option => option.Dispatch && option.Payout > baseline.Payout && option.LostService == 0)
+            .OrderByDescending(option => option.Payout).ThenByDescending(option => option.Trips).FirstOrDefault();
+        Check(advice.Recommended == best && (best == null || advice.RecommendedOrder.Result.Payout == best.Payout),
+            "turnaround recommendation requires a positive daily gain and no loss of outer service, with trips breaking ties");
+        var busiest = advice.Options.Where(o => o.Dispatch && o.Trips > (baseline.Dispatch ? baseline.Trips : 0) && o.LostService == 0)
+            .OrderByDescending(o => o.Trips).ThenByDescending(o => o.Payout).FirstOrDefault();
+        Check(advice.MostTrips == busiest && (busiest == null || advice.MostTripsOrder.Result.Trips == busiest.Trips),
+            "rider priority requires more delivered passengers while preserving outer service");
+        var restored = Ledger.Decode(day, before);
+        advice.FullOrder.Apply(restored, false);
+        var onReload = new Traffic(Ledger.Decode(day, restored.Encode()), day);
+        Check(restored.Fleet.Ships.All(ship => ship.Span.Full) && state.Encode() == before &&
+            onReload.Payout == advice.Full.Payout && (onReload.Dispatch ? onReload.Trips : 0) == advice.Full.Trips,
+            "restoring different short runs reproduces the evaluated full schedule after reload");
+
+        var sparse = Ledger.Decode(day, before);
+        sparse.Fleet.Ships.RemoveAll(ship => ship.Id != 1);
+        for (int i = 0; i < line.Path.Length; i++)
+        {
+            int stop = line.Path[i];
+            var city = sparse.Land.Region.Towns[stop];
+            bool outer = i == 0 || i == line.Path.Length - 1;
+            city.Residents = outer ? 500 : 120000;
+            city.Jobs = outer ? 500 : 60000;
+            sparse.Levels[stop] = 3;
+        }
+        var sparseBaseline = new Traffic(sparse, day, analyze: true);
+        var sparseAdvice = new TurnaroundAdvice();
+        foreach (int _ in sparseAdvice.Evaluate(sparse, day, sparseBaseline, line.Id, focus)) { }
+        Check(sparseAdvice.Options.Any(option => option.Dispatch && option.Payout > sparseBaseline.Payout && option.LostService > 0) &&
+            sparseAdvice.Recommended == null, "a profitable short turn that zeros an outer corridor stays visible but is never recommended");
+
+        line.Paused = true;
+        var paused = new TurnaroundAdvice();
+        foreach (int _ in paused.Evaluate(state, day, new Traffic(state, day, analyze: true), line.Id, focus)) { }
+        Check(paused.Options.Count == 1 && paused.Recommended == null && paused.FullOrder != null,
+            "a paused line offers full restoration without recommending a zero-gain schedule");
     }
 }

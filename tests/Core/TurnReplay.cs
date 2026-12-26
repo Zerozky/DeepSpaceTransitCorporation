@@ -23,6 +23,21 @@ internal static class TurnReplay
             var stats = new LineOperations(line, forecast);
             if (stats.Peak < 0 || line.Path.Length < 3) continue;
             var span = stats.BusySpan(line, stats.Peak);
+            var advice = new TurnaroundAdvice();
+            int count = advice.Evaluate(original, day, forecast, line.Id, span).Count();
+            string Verify(TurnaroundAdvice.Option pick, Investment quote)
+            {
+                if (pick == null && quote == null) return "keep";
+                var trial = Ledger.Decode(day, raw);
+                quote.Apply(trial, false);
+                var actual = new Traffic(Ledger.Decode(day, trial.Encode()), day);
+                if (original.Encode() != canonical || pick.LostService != 0 || !actual.Dispatch ||
+                    actual.Trips != pick.Trips || actual.Payout != pick.Payout ||
+                    pick.OuterChanges.Any(c => actual.Lines[c.Edge].Capacity != c.After))
+                    throw new Exception("Recommendation did not match reload.");
+                return $"{pick.Name} ({pick.Payout - forecast.Payout}, {pick.Trips - forecast.Trips}, {pick.SeatChange})";
+            }
+            Console.WriteLine($"route={line.Id} candidates={count} payout={Verify(advice.Recommended, advice.RecommendedOrder)} riders={Verify(advice.MostTrips, advice.MostTripsOrder)}");
             var draft = new Turnaround(original.Fleet, line.Id, span);
             for (int k = 0; k < 3; k++) draft.Move(k, 1);
             if (!draft.Changed) continue;

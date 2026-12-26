@@ -68,11 +68,23 @@ internal sealed partial class Investment
         string detail = $"{line.Name} · {draft.Span.Title(line)}   ";
         for (int k = 0; k < 3; k++)
             if (draft.Change(k) != 0) detail += $" {Fleet.Classes[k]} {draft.Change(k):+0;-0}";
-        return new Investment(source, day, "调整交路", detail, 0, ledger =>
+        return Roster(source, day, detail, orders);
+    }
+
+    internal static Investment RestoreFullRoster(Ledger source, int day, Itinerary line)
+    {
+        var orders = new Dictionary<int, ServiceSpan>();
+        foreach (var ship in source.Fleet.Ships)
+            if (ship.Line == line.Id && !ship.Span.Full) orders.Add(ship.Id, default);
+        if (orders.Count == 0) throw Ledger.Invalid();
+        return Roster(source, day, $"{line.Name} · {orders.Count} 艘短程船恢复全程", orders);
+    }
+
+    private static Investment Roster(Ledger source, int day, string detail, Dictionary<int, ServiceSpan> orders) =>
+        new Investment(source, day, "调整交路", detail, 0, ledger =>
         {
             foreach (var ship in ledger.Fleet.Ships)
                 if (orders.TryGetValue(ship.Id, out var span)) ship.Span = span;
             ledger.Fleet.Validate(ledger, day);
         });
-    }
 }
