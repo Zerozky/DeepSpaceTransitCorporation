@@ -88,7 +88,7 @@ internal static partial class Program
         Check(migrated == Ledger.Decode(3, Corridor(9, 792, false)).Encode() && reloaded.Encode() == migrated &&
               reloaded.History.Latest.Paid == 107, "v8 migration preserves maximum-load history and earnings");
         Reject(Corridor(8, 793, true), "v8 retains its original corridor limit");
-        int shuttle = Traffic.Seats(2, 4), capacity = Traffic.MaxCapacity(4);
+        const int shuttle = 7040, capacity = shuttle + 64 * 320; // Fixed v9 limits, independent of current hulls.
         foreach (bool fleet in new[] { false, true })
         {
             int riders = fleet ? capacity : shuttle;
@@ -96,6 +96,8 @@ internal static partial class Program
             Check(riders > 792 && Ledger.Decode(3, Ledger.Decode(3, raw).Encode()).Lines[0].LastRiders == riders, $"v9 capacity boundary round trip, fleet={fleet}");
             Reject(Corridor(9, riders + 1, fleet), $"v9 rejects excess riders, fleet={fleet}");
         }
+        Check(HistoricalRules.Capacity(12, 4) == capacity && HistoricalRules.Capacity(13, 4) == shuttle + 72 * 480,
+            "v12 keeps historical track slots and v13 accepts the larger fleet");
         string Vessel(int version, long riders) => Corridor(version, 792, false)
             .Replace("|V1,1", $"|V2,1;S1,5,0,0,1,{riders},0");
         Reject(Vessel(8, 9 * 792 + 1), "v8 retains its original lifetime vessel limit");

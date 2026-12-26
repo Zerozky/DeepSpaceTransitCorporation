@@ -23,6 +23,18 @@ internal static partial class Program
             throw new Exception("expected rejection: " + label);
         }
 
+        var intro = new Itinerary { Name = "星际 01 线", Replace = true };
+        var edge = Network.Routes[0];
+        LinePlanning.Extend(intro, edge.A);
+        LinePlanning.Extend(intro, edge.B);
+        var trial = Read();
+        var start = Investment.OpenItinerary(trial, day, intro);
+        start.Apply(trial, false);
+        var firstShip = Investment.Purchase(trial, day, 0, trial.Fleet.Routes[0].Id, 0);
+        Check(start.Cost == edge.Cost && start.Cost + firstShip.Cost == 180 && firstShip.Result.Dispatch &&
+            firstShip.Result.Trips > 0 && firstShip.Result.Net > 0 && Cash() == budget - 1 && Read().Fleet.Routes.Count == 0,
+            "guide opens a profitable 180 credit starter route on a copy and previews do not spend cash");
+
         var draft = new Itinerary { Name = "田园", Color = 0x1000000 | 0x1234AB, Replace = true };
         LinePlanning.Extend(draft, 4);
         LinePlanning.Extend(draft, 11);

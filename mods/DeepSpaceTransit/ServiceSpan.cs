@@ -28,6 +28,8 @@ internal readonly struct ServiceSpan : IEquatable<ServiceSpan>
     internal string Title(Itinerary line) => Full ? "全程" :
         Network.Stations[line.Path[First]].Short + " — " + Network.Stations[line.Path[Last]].Short;
 
+    internal string Description(Itinerary line) => (Full ? "大交路 · " : "小交路 · ") + Title(line);
+
     internal Itinerary Service(Itinerary line)
     {
         if (Full) return line;

@@ -21,7 +21,7 @@ public sealed partial class TransitPanel : MonoBehaviour
     private ModLog log;
     private Ledger ledger;
     private int station, route = -1, balance, day;
-    private enum Page { Map, Flow, Land, Assets, Report, Fleet, Cities }
+    private enum Page { Map, Flow, Land, Assets, Report, Fleet, Cities, Guide }
     private Page page;
     private Ranking ranking;
     private Forecast view;
@@ -74,6 +74,7 @@ public sealed partial class TransitPanel : MonoBehaviour
         ranking = Ranking.Forecast;
         route = -1;
         page = Page.Map;
+        firstVisit = true;
     }
 
     internal void Close()
@@ -229,7 +230,8 @@ public sealed partial class TransitPanel : MonoBehaviour
         Box(0, 0, Width, 3, Teal);
         Label(14, 8, 120, 34, $"第 {day} 天   {((day - 1) % 7 >= 5 ? "周末" : "平日")}", Blue, 16);
         cash = Label(130, 8, 168, 34, BalanceText(), White, 14);
-        Button(908, 10, 42, 30, "关闭", Close, Tile, White, 14);
+        Button(908, 10, 42, 30, "指南", () => Navigate(Page.Guide), page == Page.Guide ? Gold : Tile,
+            page == Page.Guide ? Ink : Gold, 14);
         try
         {
             view = Forecast.Read(view, day);
@@ -246,11 +248,14 @@ public sealed partial class TransitPanel : MonoBehaviour
             if (line.Running) active++;
             earnings += line.Earnings;
         }
+        if (firstVisit && count == 0 && !ledger.Land.HasActivity && ledger.Fleet.Ships.Count == 0) page = Page.Guide;
+        firstVisit = false;
         string forecast = ledger.Settled(day) ? "今日已结算" : $"今晚预计  +{traffic.Payout:N0}";
         Label(299, 8, 125, 34, forecast, traffic.Net < 0 ? Gold : Teal, 14);
         void Tab(int x, string title, Page target) =>
-            Button(x, 10, 64, 30, title, () => { ResetStationDetail(); draft = null; turns = null; analysisOpen = false; page = target; reportOffset = 0; Draw(); },
+            Button(x, 10, 64, 30, title, () => Navigate(target),
                 page == target ? Teal : Tile, page == target ? Ink : White, 14);
+        if (page == Page.Guide) { DrawGuide(); return; }
         Tab(429, "航线星图", Page.Map);
         Tab(497, "客流预测", Page.Flow);
         Tab(565, "区域地产", Page.Land);
@@ -441,9 +446,9 @@ public sealed partial class TransitPanel : MonoBehaviour
             Label(654, 244, 280, 24, $"吞吐 {stop.Used}/{stop.Capacity}   换乘 {stop.Transfers}   流失 {stop.Blocked}", stop.Blocked > 0 ? Coral : Blue, 15);
             Label(654, 274, 280, 24, $"进站 {stop.Entries}    出站 {stop.Exits}", White, 15);
             if (ledger.CanUpgrade(id))
-                Label(654, 306, 280, 28, $"下一级  {Network.Capacity(level + 1)} 席   /   {Network.UpgradeCost(level)} 点", Gold, 15);
+                Label(654, 306, 280, 28, $"升级后吞吐 {Infrastructure.Capacity(level + 1, ledger.Equipment[id]):N0} 人   /   {Network.UpgradeCost(level):N0} 点", Gold, 14);
         }
-        Label(654, 344, 280, 28, $"可开发地块  {Estate.Count(id)} 宗", Dim, 15);
+        Label(654, 344, 280, 28, $"地块 {Estate.Count(id)} 宗   租金 {ledger.Land.RentRate(id)}%   日净租 +{ledger.Land.DistrictRent(id)}", Dim, 14);
         StartRouteHere(id);
     }
 
