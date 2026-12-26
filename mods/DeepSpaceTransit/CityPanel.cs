@@ -8,6 +8,7 @@ public sealed partial class TransitPanel
 {
     private enum CitySort { People, Jobs, Trend, Prosperity }
     private CitySort citySort;
+    private bool cityTable;
     private enum CityDetail { Analysis, Construction, Migration }
     private CityDetail cityDetail;
 
@@ -67,12 +68,16 @@ public sealed partial class TransitPanel
         void Sort(int x, int w, string name, CitySort mode) =>
             Button(x, 118, w, 26, name, () => { if (citySort != mode) { citySort = mode; cityPage = 0; refreshList(); } }, citySort == mode ? Teal : Tile,
                 citySort == mode ? Ink : White, 14);
-        Label(20, 118, 96, 26, "城市 / 等级", Dim, 14);
+        Button(12, 118, 110, 26, cityTable ? "切换到站景" : "切换到表格", () =>
+        {
+            cityTable = !cityTable;
+            refreshList();
+        }, Tile, Blue, 14);
         Sort(128, 92, "人口", CitySort.People);
         Sort(225, 92, "岗位", CitySort.Jobs);
         Sort(322, 88, "七日净增", CitySort.Trend);
         Sort(415, 67, "繁荣", CitySort.Prosperity);
-        Label(500, 118, 115, 26, "主导产业", Dim, 14);
+        Label(500, 118, 125, 26, cityTable ? "主导产业" : "点站景看发展", Dim, 14);
         Pager(500, 412, cityPage, (order.Length + CitiesPerPage - 1) / CitiesPerPage, p => { cityPage = p; refreshList(); });
         int start = cityPage * CitiesPerPage;
         for (int rank = start; rank < order.Length && rank < start + CitiesPerPage; rank++)
@@ -81,7 +86,22 @@ public sealed partial class TransitPanel
             var area = areas[id];
             int delta = region.Trend(id).population;
             bool selected = id == station;
-            Button(12, y, 613, 21, "", () => { station = id; route = -1; refreshList(); refreshDetails(); },
+            void Select() { station = id; route = -1; refreshList(); refreshDetails(); }
+            if (!cityTable)
+            {
+                int x = 12 + (rank - start) % 4 * 154;
+                y = 148 + (rank - start) / 4 * 87;
+                Link(Box(x, y, 150, 83, selected ? 0x205278 : Panel), Select);
+                if (selected) Glow(x + 75, y + 37, 156, 91, 0x418FB4);
+                StationScene(TransitArt.Station(id, area.Level), x + 75, y + 60, 166, 57);
+                Label(x + 5, y + 1, 32, 18, $"L{area.Level}", selected ? Gold : Blue, 12);
+                Label(x + 9, y + 61, 67, 20, Network.Stations[id].Short, White, 14);
+                string value = citySort == CitySort.Trend ? history ? Signed(delta) : "—" : Value(id).ToString("N0");
+                Label(x + 68, y + 61, 73, 20, value, citySort == CitySort.Trend && delta < 0 ? Coral : Teal, 14,
+                    TextAlignmentOptions.MidlineRight);
+                continue;
+            }
+            Button(12, y, 613, 21, "", Select,
                 selected ? Blue : rank % 2 == 0 ? Panel : Grid);
             int ink = selected ? Ink : White;
             Label(22, y, 98, 21, Network.Stations[id].Short + "  L" + area.Level, ink, 14);
@@ -126,13 +146,22 @@ public sealed partial class TransitPanel
         else if (cityDetail == CityDetail.Construction)
         {
             Row(155, $"民间楼宇  {town.Buildings} / {Cities.MaxBuildings}    公司地块另计", Blue);
-            Row(182, $"住宅 {town.Homes}    办公 {town.Offices}    商场 {town.Shops}    酒店 {town.Hotels}");
-            Row(209, town.Buildings == Cities.MaxBuildings ? "民间建设已达到上限" : town.Remaining > 0 ? $"{Estate.Catalog[(int)town.Construction].Name}施工中    还需 {town.Remaining} 晚" :
+            void Building(int x, Use use, string name, int count)
+            {
+                if (!Picture(TransitArt.Building(use), x, 177, 70))
+                    Glyph(PropertyGlyph(use), x + 15, 197, 40, Blue);
+                Label(x, 245, 70, 19, $"{name} {count}", count > 0 ? Teal : Dim, 13, TMPro.TextAlignmentOptions.Midline);
+            }
+            Building(652, Use.Housing, "住宅", town.Homes);
+            Building(723, Use.Office, "办公", town.Offices);
+            Building(794, Use.Mall, "商场", town.Shops);
+            Building(865, Use.Hotel, "酒店", town.Hotels);
+            Row(265, town.Buildings == Cities.MaxBuildings ? "民间建设已达到上限" : town.Remaining > 0 ? $"{Estate.Catalog[(int)town.Construction].Name}施工中    还需 {town.Remaining} 晚" :
                 $"评估新项目还需 {7 - town.ServiceDays % 7} 个通航日", Gold);
-            Row(240, $"住房使用   {area.Population:N0} / {area.Housing:N0}");
-            Row(267, $"今日地价 {ledger.Land.LandPrice(id)}   城市系数 {town.Premium(id)}%", Dim);
-            Row(294, $"旅游吸引力 {area.Visitors}    商业繁荣 {area.Prosperity}", Dim);
-            Label(652, 326, 282, 62, "民间项目不占用公司地块，也不付租金。\n同类建筑会分流租户。", Dim, 14);
+            Row(289, $"住房使用   {area.Population:N0} / {area.Housing:N0}");
+            Row(313, $"今日地价 {ledger.Land.LandPrice(id)}   城市系数 {town.Premium(id)}%", Dim);
+            Row(337, $"旅游吸引力 {area.Visitors}    商业繁荣 {area.Prosperity}", Dim);
+            Label(652, 362, 282, 24, "民间项目不占地、不付租，同类建筑分流租户。", Dim, 13);
         }
         else
         {

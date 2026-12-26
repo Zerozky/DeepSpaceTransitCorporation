@@ -147,13 +147,22 @@ public sealed partial class TransitPanel
         }
         if (fleetLine == 0)
         {
-            Label(26, 144, 575, 55, "开设第一条运营线路", White, 23);
-            Label(26, 209, 580, 90, "点击新建运营线路，在星图上选择站点并自动补齐路径。\n普通船沿途站站停，急行和特急可分别指定停站。\n同一条线路可同时配备三种服务。", Dim);
+            RouteScene(Network.Routes[0].A, Network.Routes[0].B, 18, 100, 600, 104, Planned, 0);
+            Label(26, 207, 575, 32, "开设第一条运营线路", White, 23);
+            Label(26, 240, 580, 90, "点击新建运营线路，在星图上选择站点并自动补齐路径。\n普通船沿途站站停，急行和特急可分别指定停站。\n同一条线路可同时配备三种服务。", Dim);
             Label(654, 72, 274, 32, "等待开线", Teal, 20);
             Label(654, 126, 270, 118, "在地图上设计路径，同时查看铺设预算。\n确认后前往采购中心，为线路配船。", Dim);
             return;
         }
         var line = fleet.Route(fleetLine);
+        int space = 230 - (fleet.Routes.Count + 1) / 2 * 39;
+        if (space >= 60)
+        {
+            var ship = fleet.Ships.Find(v => v.Line == line.Id);
+            int height = Math.Min(space, 104);
+            RouteScene(line.Path[0], line.Path[line.Path.Length - 1], 16, 330 - (space + height) / 2,
+                606, height, Fleet.Color(line.Color), ship?.Model ?? -1);
+        }
         Label(16, 386, 606, 52, PathText(line), Fleet.Color(line.Color), 15);
         Label(654, 57, 278, 31, line.Name, Fleet.Color(line.Color), 19);
         Label(654, 90, 278, 26, line.Replace ? "接管区间 · 停开沿线自动接驳" : "增开服务 · 保留沿线自动接驳", Dim, 15);
@@ -336,24 +345,19 @@ public sealed partial class TransitPanel
         if (compareModels && fleetLine != 0) DrawModelComparison();
         else
         {
-            Label(98, 94, 104, 28, "型号", Dim, 15);
-            Label(204, 94, 68, 28, "座位", Dim, 15);
-            Label(286, 94, 70, 28, "航速", Dim, 15);
-            Label(374, 94, 78, 28, "维护/日", Dim, 15);
-            Label(464, 94, 84, 28, "采购价", Dim, 15);
             for (int i = 0; i < Fleet.Models.Length; i++)
             {
-                int model = i, y = 128 + i * 49;
+                int model = i, x = 12 + i % 2 * 310, y = 94 + i / 2 * 116;
                 var h = Fleet.Models[i];
-                Button(12, y, 612, 43, "", () => BeginPurchase(model));
-                if (!Picture(TransitArt.ShipStart + i, 15, y + 1, 40))
-                    Glyph(TransitGlyph.Services, 40, y + 10, 22, Blue);
-                Label(98, y, 104, 43, h.Name, White, 15);
-                Label(204, y, 68, 43, h.Seats.ToString());
-                Label(286, y, 70, 43, h.Speed + "%", Blue);
-                Label(374, y, 68, 43, h.Upkeep.ToString());
-                Label(464, y, 84, 43, h.Price.ToString(), balance < h.Price ? Coral : Gold);
-                Label(555, y, 64, 43, "采购", Teal);
+                var tile = Box(x, y, 302, 110, Panel);
+                Link(tile, () => BeginPurchase(model));
+                Glow(x + 151, y + 55, 304, 110, 0x214665);
+                int size = model switch { 0 => 125, 2 => 98, 4 => 108, 5 => 118, _ => 142 };
+                if (!Picture(TransitArt.ShipStart + model, x + 151 - size, y + 55 - size * .5f, size))
+                    Glyph(TransitGlyph.Services, x + 129, y + 33, 44, Blue);
+                Label(x + 12, y + 1, 140, 22, h.Name, White, 16);
+                Label(x + 153, y + 1, 137, 22, $"采购  {h.Price:N0} 点", balance < h.Price ? Coral : Gold, 15, TextAlignmentOptions.MidlineRight);
+                Label(x, y + 87, 302, 21, $"{h.Seats} 座     航速 {h.Speed}%     日维护 {h.Upkeep}", Blue, 14, TextAlignmentOptions.Midline);
             }
         }
         if (DrawLineMenu(true)) return;
@@ -376,7 +380,7 @@ public sealed partial class TransitPanel
     {
         int model = purchaseModel;
         var hull = Fleet.Models[model];
-        Picture(TransitArt.ShipStart + model, 458, 47, 79);
+        Picture(TransitArt.ShipStart + model, 437, 39, 96);
         if (chooseLine)
         {
             DrawLineMenu(true);
@@ -591,7 +595,9 @@ public sealed partial class TransitPanel
                 var name = Label(x + 97, y, 61, 22, line?.Name ?? "归港闲置", White, 12);
                 name.overflowMode = number.overflowMode = TextOverflowModes.Ellipsis;
                 var kind = Label(x + 159, y, 33, 22, line == null ? "—" : Fleet.Classes[v.Class], White, 13);
-                var model = Label(x + 191, y, 80, 22, v.Spec.Name, White, 13);
+                bool pictured = Picture(TransitArt.ShipStart + v.Model, x + 191, y - 2, 26);
+                var model = pictured ? Label(x + 242, y, 29, 22, v.Spec.Name.Substring(0, 2), White, 12)
+                    : Label(x + 191, y, 80, 22, v.Spec.Name, White, 13);
                 var cost = Label(x + 272, y, 26, 22, v.Spec.Upkeep.ToString(), White, 13, TextAlignmentOptions.MidlineRight);
                 paint.Add(() =>
                 {
@@ -625,8 +631,11 @@ public sealed partial class TransitPanel
             {
                 int model = i;
                 var hull = Fleet.Models[i];
-                Button(654, 157 + 38 * i, 278, 33, $"{hull.Name}    {hull.Price} / 艘", () =>
-                    PreviewFleet(() => Investment.TradeIn(ledger, day, fleetSelection, model)), Tile, Blue, 15);
+                int y = 157 + 38 * i;
+                Link(Box(654, y, 278, 33, Tile), () =>
+                    PreviewFleet(() => Investment.TradeIn(ledger, day, fleetSelection, model)));
+                Picture(TransitArt.ShipStart + model, 659, y - 6, 45);
+                Label(758, y, 172, 33, $"{hull.Name}   {hull.Price} / 艘", Blue, 14);
             }
             Button(654, 397, 278, 32, "返回调配", () => { chooseModel = false; Draw(); });
             return;
@@ -636,7 +645,8 @@ public sealed partial class TransitPanel
         {
             fleetShip = ship.Id;
             var run = traffic.Runs.Find(r => r.Ship.Id == ship.Id);
-            Label(654, 55, 276, 30, $"#{ship.Id:00}   {ship.Spec.Name}", White, 19);
+            Label(654, 55, 176, 30, $"#{ship.Id:00}   {ship.Spec.Name}", White, 16);
+            Picture(TransitArt.ShipStart + ship.Model, 828, 43, 52);
             string title = ship.Line == 0 ? "在港闲置" : fleet.Route(ship.Line).Name + " · " + Fleet.Classes[ship.Class] +
                 (run == null || !traffic.Dispatch ? " 停航" : "");
             Label(654, 83, 276, 30, ship.Line == 0 ? title : title + "\n" + ship.Span.Description(fleet.Route(ship.Line)),

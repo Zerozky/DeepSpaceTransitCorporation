@@ -18,7 +18,7 @@ internal static class MapLayout
         // Coordinates stay even so every midpoint lands exactly on a UI pixel.
         (int x, int y)[] core =
         {
-            (-424, -18), (-192, 136), (-144, 34), (196, -18), (-208, -136),
+            (-424, -18), (-206, 168), (-140, 10), (196, -18), (-208, -136),
             (78, -220), (424, -282), (62, 254), (384, 248), (502, 4)
         };
         core.CopyTo(Stations, 0);
@@ -49,6 +49,14 @@ internal static class MapLayout
         for (int i = 0; i < Stations.Length; i++)
             Stations[i] = (Stations[i].x - left + PaddingX, Stations[i].y - top + PaddingY);
     }
+
+    // Track through the platform at 80% of the sprite. Only the visible
+    // roof and the caption below the platform participate in hit testing.
+    internal const int HalfTarget = 60, BelowTrack = 46;
+    // The tallest tower must also clear the two northern route markers.
+    internal static int SceneSize(int slot) => slot == 8 ? 120 : 144;
+    private static readonly int[] Roof = { 36, 42, 67, 39, 42, 56, 41, 74, 92 };
+    internal static int AboveTrack(int slot) => Roof[slot];
 
     private static int RoundEven(double value) => 2 * (int)Math.Round(value / 2);
 

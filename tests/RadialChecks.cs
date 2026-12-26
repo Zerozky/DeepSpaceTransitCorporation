@@ -30,6 +30,15 @@ internal static partial class Program
                 Math.Abs(q.x - p.x) >= 164 || Math.Abs(q.y - p.y) >= 65)).All(ok => ok) &&
             positions.All(p => p.x >= 82 && p.x + 82 <= MapLayout.Width && p.y >= 46 && p.y + 46 <= MapLayout.Height),
             "route labels and station targets clear each other and fit in the overview");
+        int Roof(int id) => MapLayout.AboveTrack(TransitArt.Station(id, 6));
+        const int half = MapLayout.HalfTarget, below = MapLayout.BelowTrack;
+        Check(positions.Select((p, i) =>
+            p.y >= Roof(i) && p.y + below <= MapLayout.Height &&
+            positions.Take(i).Select((q, j) => Math.Abs(q.x - p.x) >= 2 * half ||
+                p.y - q.y >= Roof(i) + below || q.y - p.y >= Roof(j) + below).All(ok => ok) &&
+            midpoints.All(q => Math.Abs(q.x - p.x) >= half + 29 ||
+                p.y - q.y >= Roof(i) + 21 || q.y - p.y >= below + 21)).All(ok => ok),
+            "frameless station hit areas clear each other and route buttons at minimum zoom even with mature skylines");
         float zoomed = TransitPanel.MapPosition(-400, 120, 1.25f, 4775, 620);
         Check(zoomed == -530 && TransitPanel.MapPosition(zoomed, 120, .8f, 3820, 620) == -400 &&
             TransitPanel.MapPosition(-400, 120, .11f, 420, 620) == 0 &&

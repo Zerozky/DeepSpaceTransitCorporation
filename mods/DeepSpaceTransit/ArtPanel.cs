@@ -96,10 +96,60 @@ public sealed partial class TransitPanel
     private static readonly string[] Stages = { "初期", "发展", "繁盛" };
     private int previewStage;
 
+    // One shared, smoothly filtered falloff. Keep the pixel glyphs point-filtered.
+    private static Sprite glow;
+    private UnityEngine.UI.Image Glow(float cx, float cy, float width, float height, int color)
+    {
+        if (glow == null)
+        {
+            const int n = 64;
+            var pixels = new Color32[n * n];
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                float x = (i % n - 31.5f) / 31.5f, y = (i / n - 31.5f) / 31.5f;
+                float t = Mathf.Clamp01(1 - x * x - y * y);
+                pixels[i] = new Color32(255, 255, 255, (byte)(255 * t * t));
+            }
+            var texture = new Texture2D(n, n, TextureFormat.RGBA32, false)
+            {
+                hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            glow = Sprite.Create(texture, new Rect(0, 0, n, n), new Vector2(.5f, .5f));
+            glow.hideFlags = HideFlags.HideAndDontSave;
+        }
+        var light = Box(cx - width / 2, cy - height / 2, width, height, color);
+        light.sprite = glow;
+        return light;
+    }
+
+    private void StationScene(int slot, int cx, int bottom, int width, int height)
+    {
+        float occupied = .16f + MapLayout.AboveTrack(slot) / (float)MapLayout.SceneSize(slot);
+        int size = Mathf.Min(width, (int)(height / occupied));
+        StationPicture(slot, cx - size / 2, bottom - (int)(size * .96f), size);
+    }
+
     private void StationPicture(int slot, int x, int y, int size)
     {
         int index = size > 156 ? TransitArt.PreviewStart + slot : slot;
         if (!Picture(index, x, y, size)) Glyph(TransitGlyph.Wind + slot, x, y, size, Blue);
+    }
+
+    private void RouteScene(int a, int b, int x, int y, int width, int height, int color, int model = -1)
+    {
+        int span = Mathf.Min(width / 2, height * 2);
+        int left = x + span / 2, right = x + width - span / 2;
+        Box(left, y + height * .72f, right - left, 3, color);
+        foreach (int id in new[] { a, b })
+            StationScene(TransitArt.Station(id, traffic.Areas[id].Level), id == a ? left : right, y + height, span, height);
+        if (model >= 0)
+        {
+            int size = Mathf.Min((width - 2 * span) / 2, height);
+            Picture(TransitArt.ShipStart + model, x + width / 2 - size, y + (height - size) / 2, size);
+        }
     }
 
     private void DrawGrowth()
@@ -111,7 +161,8 @@ public sealed partial class TransitPanel
         Label(652, 58, 200, 28, $"{site.Short}  ·  城市成长", White, 18);
         IconButton(TransitGlyph.Back, 856, 55, 82, 28, "返回车站", BackToStation, Tile, Blue, 13);
         Box(650, 92, 288, 216, Ink);
-        StationPicture(family + previewStage, 686, 92, 216);
+        Glow(794, 222, 306, 206, 0x195377);
+        StationScene(family + previewStage, 794, 300, 310, 200);
         Label(660, 96, 200, 23, previewStage == current ? "当前面貌" : "阶段预览", previewStage == current ? Teal : Gold, 14);
         for (int i = 0; i < 3; i++)
         {

@@ -56,9 +56,16 @@ public sealed partial class TransitPanel
             bool next = number == step;
             Box(12, y, 612, 104, Panel);
             if (next) Box(12, y, 4, 104, Teal);
-            Glyph(icon, 32, y + 34, 36, next ? Teal : Blue);
-            Label(86, y + 10, 365, 30, $"{number}    {title}", White, 19);
-            Label(86, y + 41, 365, 54, detail, Dim, 15);
+            Glow(100, y + 55, 176, 116, next ? 0x185560 : 0x193854);
+            if (number == 1) StationScene(TransitArt.Station(2, 4), 100, y + 100, 168, 96);
+            else if (number == 2)
+            {
+                if (!Picture(TransitArt.ShipStart, 0, y + 2, 100)) Glyph(icon, 70, y + 24, 56, Blue);
+            }
+            else if (!Picture(TransitArt.Building(Use.Housing), 41, y - 12, 118))
+                Glyph(icon, 70, y + 24, 56, Blue);
+            Label(190, y + 8, 254, 30, $"{number}    {title}", White, 19);
+            Label(190, y + 39, 262, 60, detail, Dim, 14);
             if (open != null)
                 Button(462, y + 32, 146, 40, action, open, next ? Teal : Tile, next ? Ink : Blue, 15);
         }
@@ -78,11 +85,11 @@ public sealed partial class TransitPanel
         });
         Card(2, TransitGlyph.Purchase, "买飞船", target == null ?
             "先开通或恢复一条线路。\n配上第一艘普通船，就能沿途站站停。" :
-            $"{target.Name}   ·   {(waiting == null ? "可增购" : "等待配船")}\n先试算一艘小船，看看每天能多送多少人。",
+            $"{target.Name}   ·   {(waiting == null ? "可增购" : "等待配船")}\n试算一艘小船，每天能多送多少人？",
             "试算一艘小船", target == null ? null : () => QuoteFirstShip(target.Id));
         Card(3, TransitGlyph.Develop, "开发地产", active == null ?
             "等有了稳定客流再买地。\n郊区适合住宅，枢纽适合商办和酒店。" :
-            $"去{Network.Stations[district].Short}看看地块和适合的业态。\n持续运送乘客，城市成长后租金也会上涨。",
+            $"去{Network.Stations[district].Short}看看地块和适合的业态。\n持续运送乘客，城市发展会提高租金。",
             "查看沿线地块", active == null ? null : () => SelectDistrict(district));
         Box(638, 50, 312, 390, Panel);
         if (fresh)

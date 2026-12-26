@@ -38,19 +38,25 @@ public sealed partial class TransitPanel
         mapScroll = null;
         hintBox = null;
         hintLabel = null;
-        stationButtons.Clear();
-        stationFrames.Clear();
-        symbols.Clear();
-        skylines.Clear();
-        routeFrames.Clear();
+        stations.Clear();
+        stationDetails.Clear();
+        tracks.Clear();
+        routeMarkers.Clear();
         ships.Clear();
         fleetIcons.Clear();
         ClearCommuteOverlay();
     }
 
+    // Each half of a track has room for a single illustrated ship. This
+    // affects rendering only. The timetable still includes every departure.
+    private readonly bool[] occupiedTrack = new bool[Network.Routes.Length * 2];
+
     private void AnimateMap()
     {
+        if (ships.Count == 0 && fleetIcons.Count == 0) return;
+        System.Array.Clear(occupiedTrack, 0, occupiedTrack.Length);
         float now = Time.unscaledTime;
+        float scale = mapZoom < .32f ? 0 : Mathf.Min(1.25f, MarkerScale(.38f));
         foreach (var item in ships)
         {
             var edge = Network.Routes[item.route];
@@ -59,7 +65,7 @@ public sealed partial class TransitPanel
             float phase = Mathf.Repeat(now / item.period + item.route * 0.37f, 2);
             float t = phase <= 1 ? phase : 2 - phase;
             item.ship.anchoredPosition = new Vector2(Mathf.Lerp(a.x, b.x, t), -Mathf.Lerp(a.y, b.y, t));
-            item.ship.localScale = new Vector3(phase <= 1 ? 1 : -1, 1, 1) * MarkerScale(.38f);
+            item.ship.localScale = new Vector3(phase <= 1 ? 1 : -1, 1, 1) * scale;
         }
         foreach (var item in fleetIcons)
         {
@@ -73,53 +79,52 @@ public sealed partial class TransitPanel
                 if (elapsed > run.Minutes[i] && i + 1 < run.Edges.Length) { elapsed -= run.Minutes[i]; continue; }
                 var a = MapLayout.Stations[run.Route.Path[i]];
                 var b = MapLayout.Stations[run.Route.Path[i + 1]];
-                float t = elapsed / run.Minutes[i];
+                float t = Mathf.Clamp01(elapsed / run.Minutes[i]);
+                int edge = run.Edges[i];
+                int lane = edge * 2 + ((t < .5f) == (run.Route.Path[i] == Network.Routes[edge].A) ? 0 : 1);
+                if (scale == 0 || occupiedTrack[lane])
+                {
+                    item.icon.localScale = Vector3.zero;
+                    break;
+                }
+                occupiedTrack[lane] = true;
                 item.icon.anchoredPosition = new Vector2(Mathf.Lerp(a.x, b.x, t), -Mathf.Lerp(a.y, b.y, t));
                 item.icon.localRotation = Quaternion.Euler(0, 0, -Mathf.Atan2(b.y - a.y, b.x - a.x) * Mathf.Rad2Deg);
-                item.icon.localScale = new Vector3(reverse ? -1 : 1, 1, 1) * MarkerScale(.38f);
+                item.icon.localScale = new Vector3(reverse ? -1 : 1, b.x < a.x ? -1 : 1, 1) * scale;
                 break;
             }
         }
     }
 
+    private RectTransform Vessel(int model, int width, int color, int service)
+    {
+        int height = width / 2;
+        var ship = Place("Vessel", 0, 0, width, height);
+        var parent = board;
+        board = ship;
+        try
+        {
+            Box(0, height / 2 - 2, 12, 4, color);
+            if (!Picture(TransitArt.ShipStart + model, 0, 0, height))
+                Glyph(TransitGlyph.Services, width / 2 - 8, height / 2 - 8, 16, White);
+            for (int k = 0; k <= service; k++)
+                Box(1 + 4 * k, height / 2 - 1, 2, 2, White);
+        }
+        finally { board = parent; }
+        return ship;
+    }
+
     private void Ship(int id, Quaternion heading)
     {
-        var ship = Place("Shuttle", 0, 0, 16, 10);
+        var ship = Vessel(0, 62, Blue, -1);
         ship.localRotation = heading;
-        void Pixel(int x, int y, int w, int h, int color)
-        {
-            var part = Box(x, y, w, h, color).rectTransform;
-            part.SetParent(ship, false);
-        }
-        Pixel(0, 4, 6, 2, Gold);
-        Pixel(4, 0, 4, 10, Blue);
-        Pixel(5, 2, 8, 6, White);
-        Pixel(13, 4, 3, 2, White);
-        Pixel(9, 3, 3, 4, Ink);
         ships.Add((ship, id, (3.8f - ledger.Lines[id].Frequency * 0.85f) * Infrastructure.Minutes(Network.Routes[id], ledger.Lines[id].Grade) / Network.Routes[id].Minutes));
     }
 
     private void FleetIcon(Sailing run)
     {
         int model = run.Ship.Model;
-        int width = model switch { 0 => 18, 1 => 20, 2 => 23, 3 => 22, 4 => 26, _ => 30 };
-        int height = model == 5 ? 16 : model == 2 ? 14 : 10;
-        int color = Fleet.Color(run.Route.Color);
-        var icon = Place("Fleet", 0, 0, width, height);
-        void Part(int x, int y, int w, int h, int rgb)
-        {
-            var part = Box(x, y, w, h, rgb).rectTransform;
-            part.SetParent(icon, false);
-        }
-        Part(0, height / 2 - 2, 7, 4, Ink);
-        Part(0, height / 2 - 1, 7, 2, Gold);
-        Part(4, 0, model == 3 || model == 4 ? 9 : 5, height, color);
-        Part(5, 2, width - 7, height - 4, Ink);
-        Part(6, 3, width - 8, height - 6, color);
-        Part(6, height / 2 - 2, 9, 4, Ink);
-        Part(width - 5, height / 2 - 2, 5, 4, White);
-        for (int k = 0; k <= run.Ship.Class; k++) Part(7 + 3 * k, height / 2 - 1, 2, 2, White);
-        if (model == 4 || model == 5) Part(9, 1, width - 15, 2, Gold);
+        var icon = Vessel(model, 66 + model * 4, Fleet.Color(run.Route.Color), run.Ship.Class);
         float duration = 0;
         for (int i = 0; i < run.Minutes.Length; i++)
             duration += run.Minutes[i] + (i > 0 && run.Route.Calls(i, run.Ship.Class) ? 2 : 0);
@@ -150,11 +155,9 @@ public sealed partial class TransitPanel
         return stop ? blocked > 0 ? Coral : active ? Teal : Planned : ColorOf(id);
     }
 
-    private const float LocalZoom = .72f, ViewWidth = 620, ViewHeight = 308;
+    private const float LocalZoom = .74f, ViewWidth = 620, ViewHeight = 308;
     private static readonly float Overview = Mathf.Min(ViewWidth / MapLayout.Width, ViewHeight / MapLayout.Height);
-    private readonly List<(Image background, TMPro.TMP_Text text)> stationButtons = new();
-    private readonly List<(Image frame, int color)> stationFrames = new();
-    private readonly List<Image> routeFrames = new();
+    private readonly List<(Image frame, Image marker, TMPro.TMP_Text number)> routeMarkers = new();
     private System.Action refreshSelection;
     private RailwayScroll mapScroll;
     private Image hintBox;
@@ -165,9 +168,8 @@ public sealed partial class TransitPanel
         target.gameObject.AddComponent<RailwayHint>().Show = visible =>
         {
             if (mapScroll != scroll || hintBox == null) return;
-            bool show = visible && (mapZoom < .8f || page == Page.Map && layer != Layer.Network);
-            hintBox.enabled = hintLabel.enabled = show;
-            if (!show) return;
+            hintBox.enabled = hintLabel.enabled = visible;
+            if (!visible) return;
             hintLabel.text = caption;
             // Opposite side of the viewport. Neither graphic accepts clicks.
             float x = target.rectTransform.position.x > scroll.viewport.position.x ? 141 : 499;
@@ -177,14 +179,22 @@ public sealed partial class TransitPanel
     private float mapZoom = LocalZoom;
     private Vector2 mapOffset;
 
-    // Slightly counter-scale markers as the map shrinks. Keep route and
-    // station targets separate even on the shortest stretches.
-    private readonly List<(RectTransform rect, float extra)> symbols = new();
-
-    private void Mark(RectTransform rect, float extra)
+    // Keep thin tracks visible in the overview, where a map unit is
+    // less than a tenth of a pixel. Text returns at readable scales.
+    private readonly List<RectTransform> tracks = new();
+    private void ScaleTrack(RectTransform track)
     {
-        symbols.Add((rect, extra));
-        rect.localScale = Vector3.one * MarkerScale(extra);
+        float width = Mathf.Max(1, 1.1f / (mapZoom * track.sizeDelta.y));
+        track.localScale = new Vector3(1, width, 1);
+    }
+
+    private void ScaleMarker(int i)
+    {
+        var marker = routeMarkers[i];
+        var scale = Vector3.one * MarkerScale(.2f);
+        marker.frame.rectTransform.localScale = marker.marker.rectTransform.localScale =
+            marker.number.rectTransform.localScale = scale;
+        marker.number.enabled = mapZoom >= .42f;
     }
 
     private float MarkerScale(float extra)
@@ -213,9 +223,9 @@ public sealed partial class TransitPanel
         {
             if (hintBox != null) hintBox.enabled = hintLabel.enabled = false;
             mapZoom = zoom;
-            foreach (var symbol in symbols)
-                symbol.rect.localScale = Vector3.one * MarkerScale(symbol.extra);
-            foreach (var skyline in skylines) PaintSkyline(skyline.image, skyline.slot, skyline.tint);
+            foreach (var track in tracks) ScaleTrack(track);
+            for (int i = 0; i < routeMarkers.Count; i++) ScaleMarker(i);
+            foreach (var detail in stationDetails) detail.enabled = mapZoom >= CaptionZoom;
         }
         mapOffset = new Vector2(
             MapPosition(offset.x, cursor.x, ratio, MapLayout.Width * zoom, ViewWidth),
@@ -231,29 +241,58 @@ public sealed partial class TransitPanel
 
     private void HighlightSelection()
     {
-        for (int i = 0; i < stationButtons.Count; i++)
+        for (int i = 0; i < stations.Count; i++)
         {
             bool selected = route < 0 ? station == i : Network.Routes[route].Other(i) >= 0;
-            var button = stationButtons[i];
-            button.background.color = Tint(selected ? Tile : Panel);
-            var border = stationFrames[i];
-            border.frame.color = Tint(selected ? White : border.color);
+            LightStation(i, selected);
         }
-        for (int i = 0; i < routeFrames.Count; i++) routeFrames[i].enabled = route == i;
+        for (int i = 0; i < routeMarkers.Count; i++) routeMarkers[i].frame.enabled = route == i;
         RefreshCommuteOverlay();
+    }
+
+    // Static sky behind the scrollable map. Use a local seed so drawing
+    // the panel cannot change the game's random sequence.
+    private static Sprite sky;
+    private void DrawSky()
+    {
+        const int w = (int)ViewWidth, h = (int)ViewHeight;
+        if (sky == null)
+        {
+            var rng = new System.Random(72);
+            var pixels = new Color32[w * h];
+            for (int i = 0; i < 215; i++)
+            {
+                int p = rng.Next(1, h - 1) * w + rng.Next(1, w - 1);
+                pixels[p] = new Color32(184, 219, 255, (byte)rng.Next(52, 194));
+                if (i % 14 != 0) continue;
+                pixels[p - w] = pixels[p + w] = pixels[p - 1] = pixels[p + 1] = new Color32(136, 198, 255, 62);
+            }
+            var texture = new Texture2D(w, h, TextureFormat.RGBA32, false)
+            {
+                hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Point
+            };
+            texture.SetPixels32(pixels);
+            texture.Apply(false, true);
+            sky = Sprite.Create(texture, new Rect(0, 0, w, h), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect);
+            sky.hideFlags = HideFlags.HideAndDontSave;
+        }
+        Glow(108, 74, 530, 370, 0x113553);
+        Glow(552, 285, 570, 390, 0x182E4F);
+        Box(0, 0, w, h, 0xFFFFFF).sprite = sky;
     }
 
     private void DrawViewport(System.Action draw)
     {
         Box(10, MapTop, 620, 390, 0x0B202F);
         var parent = board;
-        var viewport = Box(10, 82, ViewWidth, ViewHeight, 0x0B202F);
+        var viewport = Box(10, 82, ViewWidth, ViewHeight, 0x081725);
         viewport.raycastTarget = true;
         viewport.gameObject.AddComponent<RectMask2D>();
         var scroll = mapScroll = viewport.gameObject.AddComponent<RailwayScroll>();
         scroll.viewport = viewport.rectTransform;
         scroll.movementType = ScrollRect.MovementType.Clamped;
         board = viewport.rectTransform;
+        DrawSky();
         var content = Place("Railway", 0, 0, MapLayout.Width, MapLayout.Height);
         content.anchorMin = content.anchorMax = new Vector2(0.5f, 0.5f);
         scroll.content = content;
@@ -296,6 +335,8 @@ public sealed partial class TransitPanel
                 var track = Box(x - length / 2 - dy * offset / length, y - thickness / 2f + dx * offset / length,
                     length, thickness, color);
                 track.rectTransform.localRotation = heading;
+                tracks.Add(track.rectTransform);
+                ScaleTrack(track.rectTransform);
             }
             if (!line.Built)
             {
@@ -335,17 +376,14 @@ public sealed partial class TransitPanel
         {
             // A convoy shares the same path and stopping pattern. Bound the
             // animation work without affecting any vessel's simulated seats.
-            var shown = new Dictionary<(int line, int kind, ServiceSpan span), int>();
+            var shown = new HashSet<(int line, int kind, ServiceSpan span)>();
             foreach (var run in traffic.Runs)
             {
                 var key = (run.Route.Id, run.Ship.Class, run.Ship.Span);
-                shown.TryGetValue(key, out int count);
-                if (count >= 4) continue;
-                shown[key] = count + 1;
-                FleetIcon(run);
+                if (shown.Add(key)) FleetIcon(run);
             }
         }
-        for (int i = 0; i < Network.Stations.Length; i++) DrawStationArt(i);
+        for (int i = 0; i < Network.Stations.Length; i++) DrawMapStation(i, SelectStation);
         // Track markers render after moving ships and commute arrows, so the
         // marker remains readable and clickable as a ship crosses the midpoint.
         for (int i = 0; i < Network.Routes.Length; i++)
@@ -357,15 +395,13 @@ public sealed partial class TransitPanel
             int id = i;
             string label = !line.Built ? $"+{id + 1}" : layer == Layer.Riders ? traffic.Lines[i].Riders.ToString() :
                 layer == Layer.Congestion ? traffic.Lines[i].Blocked.ToString() : $"{id + 1:00}";
-            routeFrames.Add(Box(x - 20, y - 15, 40, 30, Blue));
+            var frame = Box(x - 20, y - 15, 40, 30, Blue);
             var marker = Button(x - 17, y - 12, 34, 24, label, () => SelectRoute(id),
                    tint, tint == Planned || tint == Grid ? White : Ink, label.Length > 3 ? 12 : 14);
-            Mark(routeFrames[id].rectTransform, .2f);
-            Mark(marker.background.rectTransform, .2f);
-            Mark(marker.text.rectTransform, .2f);
+            routeMarkers.Add((frame, marker.background, marker.text));
+            ScaleMarker(id);
             Hint(marker.background, $"{id + 1:00}  {edge.Name}  ·  {line.Status}");
         }
-        for (int i = 0; i < Network.Stations.Length; i++) DrawMapStation(i);
         HighlightSelection();
         AnimateMap();
     }
@@ -395,13 +431,11 @@ public sealed partial class TransitPanel
                 rails[i].enabled = active[i];
                 rails[i].color = Tint(Fleet.Color(editing.Color));
             }
-            for (int i = 0; i < stationButtons.Count; i++)
+            for (int i = 0; i < stations.Count; i++)
             {
                 int index = System.Array.IndexOf(editing.Path, i);
-                var button = stationButtons[i];
-                button.background.color = Tint(index < 0 ? Panel : index == 0 ? Gold : Blue);
-                button.text.color = Tint(index < 0 ? White : Ink);
-                button.text.text = (index < 0 ? "" : $"{index + 1} ") + Network.Stations[i].Short;
+                LightStation(i, index >= 0, index == 0);
+                stations[i].name.text = (index < 0 ? "" : $"{index + 1} ") + Network.Stations[i].Short;
             }
         }
         DrawViewport(() =>
@@ -423,18 +457,7 @@ public sealed partial class TransitPanel
                 Rail(12, ledger.Lines[i].Built ? Teal : Planned);
                 rails[i] = Rail(6, Blue);
             }
-            for (int i = 0; i < Network.Stations.Length; i++)
-            {
-                int id = i;
-                var s = Network.Stations[id];
-                var (x, y) = MapLayout.Stations[id];
-                Mark(Box(x - 48, y - 19, 96, 38, ledger.Levels[id] > 0 ? Teal : Planned).rectTransform, .22f);
-                var marker = Button(x - 45, y - 16, 90, 32, s.Short, () => select(id), Panel, White, 15);
-                Mark(marker.background.rectTransform, .22f);
-                Mark(marker.text.rectTransform, .25f);
-                Hint(marker.background, $"{s.Name}  ·  {s.Zone}");
-                stationButtons.Add(marker);
-            }
+            for (int i = 0; i < Network.Stations.Length; i++) DrawMapStation(i, select, true);
             UpdatePath();
         });
         DrawJumps();
@@ -451,7 +474,7 @@ public sealed partial class TransitPanel
         string legend = layer switch
         {
             Layer.Cities => "常住人口   绿 <2 万   黄 2–5 万   红 ≥5 万     楼群随城市升级，灰色表示人口回落",
-            Layer.Services => "运营线路按颜色区分    /    船窗 1 普通    2 急行    3 特急",
+            Layer.Services => "运营线路按颜色区分    /    尾灯 1 普通    2 急行    3 特急",
             Layer.Price => "每块地价   绿 <80   黄 80–149   红 ≥150     站顶黄柱施工中，竣工后柱高表示出租率",
             Layer.Riders => "预计站点吞吐与航线载客    /    按使用率着色    黄 ≥70%    红 ≥95%",
             Layer.Congestion => "预计各处流失人数    /    绿 无流失    黄 1–29    红 30 起",
@@ -465,7 +488,7 @@ public sealed partial class TransitPanel
             Glyph(TransitGlyph.Fast, 221, 433, 13, Gold);
             Label(37, 433, 80, 14, "核心站", Dim, 12);
             Label(136, 433, 80, 14, "副中心", Dim, 12);
-            Label(238, 433, 380, 14, "快车停靠        站内图标表示主导产业，悬停可看详情", Dim, 12);
+            Label(238, 433, 380, 14, "快车停靠        点站景选站，灰色待建，悬停看产业", Dim, 12);
         }
         else if (layer == Layer.Commute) DrawCommuteLegend();
         else

@@ -54,13 +54,17 @@ public sealed partial class TransitPanel
                 var b = new Vector2(to.x, to.y);
                 var direction = (b - a).normalized;
                 // Reverse pairs use opposite sides of the axis. End arrows stop
-                // outside the station buttons even when the line is nearly horizontal.
+                // outside the station scenes even when the line is nearly horizontal.
                 var offset = new Vector2(-direction.y, direction.x) * 12;
-                float Trim(Vector2 travel) => Mathf.Min(
-                    (54 - Mathf.Sign(travel.x) * offset.x) / Mathf.Max(.001f, Mathf.Abs(travel.x)),
-                    (23 - Mathf.Sign(travel.y) * offset.y) / Mathf.Max(.001f, Mathf.Abs(travel.y)));
-                a += direction * Trim(direction) + offset;
-                b += offset - direction * Trim(-direction);
+                float Trim(Vector2 travel, int id)
+                {
+                    int roof = MapLayout.AboveTrack(TransitArt.Station(id, traffic.Areas[id].Level));
+                    return Mathf.Min(
+                        (62 - Mathf.Sign(travel.x) * offset.x) / Mathf.Max(.001f, Mathf.Abs(travel.x)),
+                        ((travel.y < 0 ? roof : 46) - Mathf.Sign(travel.y) * offset.y) / Mathf.Max(.001f, Mathf.Abs(travel.y)));
+                }
+                a += direction * Trim(direction, link.Origin) + offset;
+                b += offset - direction * Trim(-direction, link.Destination);
                 float available = Vector2.Dot(b - a, direction);
                 if (available < 6) continue;
                 float weight = Mathf.Sqrt((float)link.Riders / peak);

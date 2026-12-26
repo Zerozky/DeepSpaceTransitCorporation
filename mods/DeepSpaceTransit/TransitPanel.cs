@@ -173,15 +173,20 @@ public sealed partial class TransitPanel : MonoBehaviour
     private (Image background, TMP_Text text) Button(int x, int y, int w, int h, string title, Action click, int bg = Tile, int fg = White, int size = 16)
     {
         var image = Box(x, y, w, h, bg);
+        Link(image, click);
+        return (image, Label(x, y, w, h, title, fg, size, TextAlignmentOptions.Midline));
+    }
+
+    private static void Link(Image image, Action click, Image artwork = null)
+    {
         image.raycastTarget = true;
         var button = image.gameObject.AddComponent<Button>();
-        button.targetGraphic = image;
+        button.targetGraphic = artwork ?? image;
         var colors = button.colors;
         colors.highlightedColor = new Color(1.35f, 1.35f, 1.35f);
         colors.pressedColor = Color.gray;
         button.colors = colors;
         button.onClick.AddListener(() => click());
-        return (image, Label(x, y, w, h, title, fg, size, TextAlignmentOptions.Midline));
     }
 
     private void SelectStation(int id)
@@ -429,36 +434,38 @@ public sealed partial class TransitPanel : MonoBehaviour
         var s = Network.Stations[id];
         var area = traffic.Areas[id];
         int stage = TransitArt.Stage(area.Level);
-        Button(647, 55, 94, 98, "", () =>
+        Label(650, 54, 120, 28, s.Name, White, 18);
+        void Growth()
         {
             previewStage = stage;
             stationDetail = StationDetail.Growth;
             RefreshStationDetail();
-        }, Ink);
-        StationPicture(TransitArt.Station(id, area.Level), 652, 53, 84);
-        Label(647, 130, 94, 22, Stages[stage] + " · 看成长", Blue, 13, TextAlignmentOptions.Midline);
-        Label(748, 54, 96, 26, s.Name, White, 15);
-        Button(844, 54, 44, 25, "城市", () => OpenCityDetail(id), Tile, Blue, 14);
-        Button(893, 54, 44, 25, "地产", () => OpenEstateDetail(id), Tile, Teal, 14);
-        string zone = traffic.Dispatch && traffic.Stops[id].Connection ? s.Zone + "·缓急接续" : s.Zone + " · " + s.Industry;
-        Label(750, 80, 188, 24, zone, Gold, 14);
-        Label(750, 104, 188, 24, $"人口 {area.Population:N0}   岗位 {area.Jobs:N0}", Dim, 14);
-        Label(750, 128, 188, 24, $"繁荣 {area.Prosperity}    地价 {ledger.Land.LandPrice(id)}", Dim, 14);
-        Box(654, 158, 280, 1, Planned);
-        Label(654, 166, 280, 26, level == 0 ? $"首条航线含简易站 · {Traffic.Throughput(1)} 人/日" :
-              $"航站 Lv.{level}      运营席位 {ledger.At(id, true)} / {Network.Capacity(level)}", Teal);
-        if (level > 0)
-            Button(654, 200, 280, 32, $"扩站与设施   {Infrastructure.Used(ledger.Equipment[id])}/{Infrastructure.Slots(level)} 槽   ·   试算", () => Draw(-1), Teal, Ink);
-        else Label(654, 200, 280, 32, "规划线路时自动建设航站", Dim, 15);
+        }
+        Button(770, 55, 66, 25, "看成长", Growth, Tile, Gold, 14);
+        Button(842, 55, 44, 25, "城市", () => OpenCityDetail(id), Tile, Blue, 14);
+        Button(892, 55, 44, 25, "地产", () => OpenEstateDetail(id), Tile, Teal, 14);
+        var scene = Box(648, 86, 291, 142, Ink);
+        Link(scene, Growth);
+        Glow(794, 165, 312, 184, 0x164964);
+        StationScene(TransitArt.Station(id, area.Level), 794, 224, 310, 134);
         var stop = traffic.Stops[id];
+        string zone = traffic.Dispatch && stop.Connection ? s.Zone + " · 缓急接续" : s.Zone + " · " + s.Industry;
+        Label(654, 230, 280, 20, $"{Stages[stage]}    {zone}    繁荣 {area.Prosperity}", Gold, 14);
+        Label(654, 250, 280, 20, $"人口 {area.Population:N0}    岗位 {area.Jobs:N0}    地价 {ledger.Land.LandPrice(id)}", White, 14);
+        Label(654, 270, 280, 20, $"地块 {Estate.Count(id)} 宗   租金 {ledger.Land.RentRate(id)}%   日净租 +{ledger.Land.DistrictRent(id)}", Dim, 14);
         if (level > 0)
         {
-            Label(654, 244, 280, 24, $"吞吐 {stop.Used}/{stop.Capacity}   换乘 {stop.Transfers}   流失 {stop.Blocked}", stop.Blocked > 0 ? Coral : Blue, 15);
-            Label(654, 274, 280, 24, $"进站 {stop.Entries}    出站 {stop.Exits}", White, 15);
+            Label(654, 291, 280, 20, $"Lv.{level}   席位 {ledger.At(id, true)}/{Network.Capacity(level)}   进站 {stop.Entries}   出站 {stop.Exits}", Teal, 14);
+            Label(654, 311, 280, 20, $"吞吐 {stop.Used}/{stop.Capacity}   换乘 {stop.Transfers}   流失 {stop.Blocked}", stop.Blocked > 0 ? Coral : Blue, 14);
             if (ledger.CanUpgrade(id))
-                Label(654, 306, 280, 28, $"升级后吞吐 {Infrastructure.Capacity(level + 1, ledger.Equipment[id]):N0} 人   /   {Network.UpgradeCost(level):N0} 点", Gold, 14);
+                Label(654, 331, 280, 20, $"升级后吞吐 {Infrastructure.Capacity(level + 1, ledger.Equipment[id]):N0} 人   /   {Network.UpgradeCost(level):N0} 点", Gold, 14);
+            Button(654, 355, 280, 31, $"扩站与设施   {Infrastructure.Used(ledger.Equipment[id])}/{Infrastructure.Slots(level)} 槽   ·   试算", () => Draw(-1), Teal, Ink);
         }
-        Label(654, 344, 280, 28, $"地块 {Estate.Count(id)} 宗   租金 {ledger.Land.RentRate(id)}%   日净租 +{ledger.Land.DistrictRent(id)}", Dim, 14);
+        else
+        {
+            Label(654, 310, 280, 26, $"首条航线含简易站 · {Traffic.Throughput(1)} 人/日", Teal);
+            Label(654, 340, 280, 28, "规划线路时自动建设航站", Dim, 15);
+        }
         StartRouteHere(id);
     }
 
@@ -483,34 +490,35 @@ public sealed partial class TransitPanel : MonoBehaviour
         var plan = line.Running || full >= 0 ? traffic : view.Preview(id);
         var flow = plan.Lines[id];
         Label(654, 56, 280, 32, $"{id + 1:00}    {edge.Name}", White, 20);
-        Label(654, 88, 280, 24, $"{line.Status}    每百人 {Infrastructure.Rate(edge, line.Fare)} 点    航程 {Infrastructure.Minutes(edge, line.Grade)} 分", Dim, 15);
+        RouteScene(edge.A, edge.B, 650, 87, 288, 68, line.Running ? Teal : Planned);
+        Label(654, 156, 280, 20, $"{line.Status}    每百人 {Infrastructure.Rate(edge, line.Fare)} 点    航程 {Infrastructure.Minutes(edge, line.Grade)} 分", Dim, 15);
         if (full >= 0)
         {
-            Label(654, 118, 280, 26, $"{(line.Built ? "停运" : $"建设 {edge.Cost}")}    需要航站席位");
-            Label(654, 150, 280, 26, "腾出席位后可试算客流", Gold);
+            Label(654, 177, 280, 20, $"{(line.Built ? "停运" : $"建设 {edge.Cost}")}    需要航站席位");
+            Label(654, 198, 280, 20, "腾出席位后可试算客流", Gold);
         }
         else
         {
             string prefix = line.Running ? (plan.Dispatch ? "今日" : "计划") : "开行后";
-            Label(654, 116, 280, 26, $"{prefix} {flow.Riders} / {flow.Capacity} 人    流失 {flow.Blocked}", flow.Blocked > 0 ? Coral : Blue);
-            Label(654, 144, 280, 26, $"票款 {flow.Revenue}    成本 {flow.Cost}    净额 {Signed(flow.Net)}", flow.Net < 0 ? Coral : Teal);
+            Label(654, 177, 280, 20, $"{prefix} {flow.Riders} / {flow.Capacity} 人    流失 {flow.Blocked}", flow.Blocked > 0 ? Coral : Blue);
+            Label(654, 198, 280, 20, $"票款 {flow.Revenue}    成本 {flow.Cost}    净额 {Signed(flow.Net)}", flow.Net < 0 ? Coral : Teal);
         }
         if (line.Built)
         {
             string last = line.LastRiders < 0 ? "暂无客流" : $"{line.LastRiders} 人  {Signed(line.LastNet)}";
-            Label(654, 174, 280, 24, $"已运营 {line.Count} 天    累计净额 {Signed(line.Earnings)}", White, 15);
-            Label(654, 198, 280, 24, line.Last == 0 ? "尚无结算记录" : $"上次  第 {line.Last} 天   {last}", Dim, 15);
-            Label(654, 234, 280, 30, $"自营班次  {flow.Departures} / {Traffic.Slots(line.Grade)}    航程 {Infrastructure.Minutes(edge, line.Grade)} 分", Blue, 15);
+            Label(654, 219, 280, 20, $"已运营 {line.Count} 天    累计净额 {Signed(line.Earnings)}", White, 15);
+            Label(654, 240, 280, 20, line.Last == 0 ? "尚无结算记录" : $"上次  第 {line.Last} 天   {last}", Dim, 15);
+            Label(654, 261, 280, 20, $"自营班次  {flow.Departures} / {Traffic.Slots(line.Grade)}", Blue, 15);
         }
         else
         {
-            Label(654, 182, 280, 26, $"建设 {edge.Cost}    含两端简易站");
+            Label(654, 222, 280, 24, $"建设 {edge.Cost}    含两端简易站");
             if (full < 0)
-                Label(654, 214, 280, 28, $"铺设后须开线配船", plan.Net < 0 ? Coral : Teal);
+                Label(654, 249, 280, 24, $"铺设后须开线配船", plan.Net < 0 ? Coral : Teal);
         }
         if (full >= 0)
         {
-            Label(654, 273, 280, 30, "席位已满，升级或暂停其他航线", Gold);
+            Label(654, 282, 280, 24, "席位已满，升级或暂停其他航线", Gold);
             Button(654, 310, 280, 36, "查看" + Network.Stations[full].Name, () => SelectStation(full), Gold, Ink);
         }
         else
@@ -518,7 +526,7 @@ public sealed partial class TransitPanel : MonoBehaviour
             string hint = flow.Manual && flow.Departures == 0 ? "待配船 · 在船队调度中安排班次" :
                 !plan.Dispatch ? "租金不足抵亏，当天停班" : plan.Net < 0 ? "由地产净租补贴运输亏损" :
                 flow.Manual ? "由自有船队运营" : "保留沿线接驳";
-            Label(654, 273, 280, 30, hint, plan.Net < 0 ? Coral : Dim);
+            Label(654, 282, 280, 24, hint, plan.Net < 0 ? Coral : Dim);
             if (!line.Built) Button(654, 310, 280, 36, $"建设试算   /   {edge.Cost} 信用点", () => Draw(-1), Teal, Ink);
             else Button(654, 310, 280, 36, line.Running ? "暂停运营" : "恢复运营",
                         () => Act(() => Ledger.SetRunning(id, !line.Running)), line.Running ? Gold : Teal, Ink);
