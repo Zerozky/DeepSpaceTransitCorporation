@@ -142,7 +142,7 @@ public sealed partial class TransitPanel
     {
         int span = Mathf.Min(width / 2, height * 2);
         int left = x + span / 2, right = x + width - span / 2;
-        Box(left, y + height * .72f, right - left, 3, color);
+        Box(left, y + height * .72f - 10, right - left, 20, color).sprite = RailArt.Get(RailStyle.Double);
         foreach (int id in new[] { a, b })
             StationScene(TransitArt.Station(id, traffic.Areas[id].Level), id == a ? left : right, y + height, span, height);
         if (model >= 0)

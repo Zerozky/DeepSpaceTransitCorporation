@@ -349,7 +349,7 @@ public sealed partial class TransitPanel
             {
                 int model = i, x = 12 + i % 2 * 310, y = 94 + i / 2 * 116;
                 var h = Fleet.Models[i];
-                var tile = Box(x, y, 302, 110, Panel);
+                var tile = Surface(x, y, 302, 110);
                 Link(tile, () => BeginPurchase(model));
                 Glow(x + 151, y + 55, 304, 110, 0x214665);
                 int size = model switch { 0 => 125, 2 => 98, 4 => 108, 5 => 118, _ => 142 };

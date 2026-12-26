@@ -35,7 +35,7 @@ public sealed partial class TransitPanel
         bool history = region.Week.Count > 0;
         void Metric(int x, string name, string value, int color)
         {
-            Box(x, 52, 148, 58, Panel);
+            Surface(x, 52, 148, 58);
             Box(x, 52, 3, 58, color);
             Label(x + 12, 54, 134, 22, name, Dim, 14);
             Label(x + 12, 75, 134, 31, value, color, 21);
@@ -91,7 +91,7 @@ public sealed partial class TransitPanel
             {
                 int x = 12 + (rank - start) % 4 * 154;
                 y = 148 + (rank - start) / 4 * 87;
-                Link(Box(x, y, 150, 83, selected ? 0x205278 : Panel), Select);
+                Link(Surface(x, y, 150, 83, selected ? 0x205278 : Panel), Select);
                 if (selected) Glow(x + 75, y + 37, 156, 91, 0x418FB4);
                 StationScene(TransitArt.Station(id, area.Level), x + 75, y + 60, 166, 57);
                 Label(x + 5, y + 1, 32, 18, $"L{area.Level}", selected ? Gold : Blue, 12);

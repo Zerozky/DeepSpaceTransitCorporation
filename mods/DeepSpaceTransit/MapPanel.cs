@@ -40,6 +40,7 @@ public sealed partial class TransitPanel
         hintLabel = null;
         stations.Clear();
         stationDetails.Clear();
+        selectedRail = null;
         tracks.Clear();
         routeMarkers.Clear();
         ships.Clear();
@@ -181,11 +182,40 @@ public sealed partial class TransitPanel
 
     // Keep thin tracks visible in the overview, where a map unit is
     // less than a tenth of a pixel. Text returns at readable scales.
-    private readonly List<RectTransform> tracks = new();
-    private void ScaleTrack(RectTransform track)
+    private Image selectedRail;
+    private readonly List<(Image image, RailStyle style)> tracks = new();
+
+    private static void AlignTrack(Image image, Route edge, float offset = 0)
     {
-        float width = Mathf.Max(1, 1.1f / (mapZoom * track.sizeDelta.y));
-        track.localScale = new Vector3(1, width, 1);
+        var a = MapLayout.Stations[edge.A];
+        var b = MapLayout.Stations[edge.B];
+        int dx = b.x - a.x, dy = b.y - a.y;
+        float length = Mathf.Sqrt(dx * dx + dy * dy);
+        var (x, y) = MapLayout.Midpoint(edge);
+        var rect = image.rectTransform;
+        rect.sizeDelta = new Vector2(length, rect.sizeDelta.y);
+        rect.anchoredPosition = new Vector2(x - dy * offset / length, -y - dx * offset / length);
+        rect.localRotation = Quaternion.Euler(0, 0, -Mathf.Atan2(dy, dx) * Mathf.Rad2Deg);
+    }
+
+    private Image Track(Route edge, RailStyle style, int color, float height = 24, float offset = 0)
+    {
+        var image = Box(0, 0, 1, height, color);
+        AlignTrack(image, edge, offset);
+        tracks.Add((image, style));
+        ScaleTrack((image, style));
+        return image;
+    }
+
+    private void ScaleTrack((Image image, RailStyle style) track)
+    {
+        bool overview = mapZoom < .36f;
+        var rect = track.image.rectTransform;
+        bool core = track.style == RailStyle.Service && rect.sizeDelta.y == 7;
+        track.image.sprite = RailArt.Get(overview && !core ? RailStyle.Overview : track.style);
+        // The overview stripe uses ten of the 24 units of the strip.
+        float height = overview && !core ? 3.6f / mapZoom : rect.sizeDelta.y;
+        rect.localScale = new Vector3(1, height / rect.sizeDelta.y, 1);
     }
 
     private void ScaleMarker(int i)
@@ -195,6 +225,7 @@ public sealed partial class TransitPanel
         marker.frame.rectTransform.localScale = marker.marker.rectTransform.localScale =
             marker.number.rectTransform.localScale = scale;
         marker.number.enabled = mapZoom >= .42f;
+        Skin(marker.marker, marker.number.enabled ? Finish.Badge : Finish.Key);
     }
 
     private float MarkerScale(float extra)
@@ -247,13 +278,18 @@ public sealed partial class TransitPanel
             LightStation(i, selected);
         }
         for (int i = 0; i < routeMarkers.Count; i++) routeMarkers[i].frame.enabled = route == i;
+        if (selectedRail != null)
+        {
+            selectedRail.enabled = route >= 0;
+            if (route >= 0) AlignTrack(selectedRail, Network.Routes[route]);
+        }
         RefreshCommuteOverlay();
     }
 
     // Static sky behind the scrollable map. Use a local seed so drawing
     // the panel cannot change the game's random sequence.
     private static Sprite sky;
-    private void DrawSky()
+    private static Sprite Sky()
     {
         const int w = (int)ViewWidth, h = (int)ViewHeight;
         if (sky == null)
@@ -276,14 +312,19 @@ public sealed partial class TransitPanel
             sky = Sprite.Create(texture, new Rect(0, 0, w, h), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect);
             sky.hideFlags = HideFlags.HideAndDontSave;
         }
+        return sky;
+    }
+
+    private void DrawSky()
+    {
         Glow(108, 74, 530, 370, 0x113553);
         Glow(552, 285, 570, 390, 0x182E4F);
-        Box(0, 0, w, h, 0xFFFFFF).sprite = sky;
+        Box(0, 0, ViewWidth, ViewHeight, 0xFFFFFF).sprite = Sky();
     }
 
     private void DrawViewport(System.Action draw)
     {
-        Box(10, MapTop, 620, 390, 0x0B202F);
+        Surface(10, MapTop, 620, 395, 0x112840);
         var parent = board;
         var viewport = Box(10, 82, ViewWidth, ViewHeight, 0x081725);
         viewport.raycastTarget = true;
@@ -304,7 +345,7 @@ public sealed partial class TransitPanel
         board = content;
         try { draw(); }
         finally { board = parent; }
-        hintBox = Box(0, 0, 250, 42, Ink);
+        hintBox = Surface(0, 0, 250, 42, 0x163450);
         hintLabel = Label(0, 0, 244, 40, "", White, 13, TMPro.TextAlignmentOptions.Midline);
         hintBox.enabled = hintLabel.enabled = false;
         Button(526, 52, 96, 26, "回到中央", () => PositionMap(LocalZoom, FocusMap(2)), Tile, Blue, 14);
@@ -318,30 +359,18 @@ public sealed partial class TransitPanel
 
     private void DrawRailway()
     {
+        selectedRail = Box(0, 0, 1, 48, Blue);
+        selectedRail.sprite = RailArt.Get(RailStyle.Halo);
         var colorsByEdge = new int[Network.Routes.Length];
         for (int i = 0; i < Network.Routes.Length; i++)
         {
             var edge = Network.Routes[i];
-            var a = MapLayout.Stations[edge.A];
-            var b = MapLayout.Stations[edge.B];
-            int dx = b.x - a.x, dy = b.y - a.y;
-            var (x, y) = MapLayout.Midpoint(edge);
-            float length = Mathf.Sqrt(dx * dx + dy * dy);
             int tint = LayerColor(i, false);
             var line = ledger.Lines[i];
-            var heading = Quaternion.Euler(0, 0, -Mathf.Atan2(dy, dx) * Mathf.Rad2Deg);
-            void Rail(float offset, int thickness, int color)
-            {
-                var track = Box(x - length / 2 - dy * offset / length, y - thickness / 2f + dx * offset / length,
-                    length, thickness, color);
-                track.rectTransform.localRotation = heading;
-                tracks.Add(track.rectTransform);
-                ScaleTrack(track.rectTransform);
-            }
             if (!line.Built)
             {
                 tint = Planned;
-                Rail(0, 2, i is 0 or 4 or 5 or 6 or 8 or 10 or 11 or 13 ? Teal : Planned);
+                Track(edge, RailStyle.Planned, i is 0 or 4 or 5 or 6 or 8 or 10 or 11 or 13 ? Teal : Planned);
             }
             else if (layer == Layer.Services)
             {
@@ -350,25 +379,27 @@ public sealed partial class TransitPanel
                     if (traffic.Runs.Exists(r => r.Route.Id == l.Id && System.Array.IndexOf(r.Edges, i) >= 0))
                         colors.Add(Fleet.Color(l.Color));
                 tint = colors.Count == 0 ? Planned : colors[0];
-                if (colors.Count == 0) Rail(0, 2, Planned);
+                if (colors.Count == 0) Track(edge, RailStyle.Service, Planned, 8);
                 else
                 {
                     int width = colors.Count <= 2 ? 6 : colors.Count <= 5 ? 4 : 2;
                     for (int j = 0; j < colors.Count; j++)
-                        Rail((j - (colors.Count - 1) / 2f) * (width + 1), width, colors[j]);
+                        Track(edge, RailStyle.Service, colors[j], width * 3.5f, (j - (colors.Count - 1) / 2f) * (width + 1));
                 }
             }
-            else if (layer == Layer.Commute) Rail(0, 3, tint);
-            else if (line.Grade == 1) Rail(0, 5, tint);
-            else if (line.Grade == 4) { Rail(0, 11, tint); Rail(0, 3, White); }
+            else if (layer == Layer.Commute) Track(edge, RailStyle.Service, tint, 8);
             else
             {
-                Rail(-3, 3, tint);
-                Rail(3, 3, tint);
-                if (line.Grade == 3) { Rail(-8, 2, tint); Rail(8, 2, tint); }
+                var style = line.Grade switch
+                {
+                    2 => RailStyle.Double, 3 => RailStyle.Quad, 4 => RailStyle.Express, _ => RailStyle.Single
+                };
+                var track = Track(edge, style, tint);
+                if (style == RailStyle.Express) Track(edge, RailStyle.Service, White, 7);
+                if (traffic.Dispatch && line.Running && !traffic.Lines[i].Manual && layer == Layer.Network)
+                    Ship(i, track.rectTransform.localRotation);
             }
-            if (line.Remaining > 0) Rail(0, 2, Gold);
-            if (traffic.Dispatch && line.Running && !traffic.Lines[i].Manual && layer == Layer.Network) Ship(i, heading);
+            if (line.Remaining > 0) Track(edge, RailStyle.Work, Gold);
             colorsByEdge[i] = tint;
         }
         if (layer == Layer.Commute) BeginCommuteOverlay();
@@ -395,9 +426,10 @@ public sealed partial class TransitPanel
             int id = i;
             string label = !line.Built ? $"+{id + 1}" : layer == Layer.Riders ? traffic.Lines[i].Riders.ToString() :
                 layer == Layer.Congestion ? traffic.Lines[i].Blocked.ToString() : $"{id + 1:00}";
-            var frame = Box(x - 20, y - 15, 40, 30, Blue);
+            var frame = Skin(Box(x - 20, y - 15, 40, 30, White), Finish.Key);
+            int rim = tint == Planned || tint == Grid ? 0x93B0CA : tint;
             var marker = Button(x - 17, y - 12, 34, 24, label, () => SelectRoute(id),
-                   tint, tint == Planned || tint == Grid ? White : Ink, label.Length > 3 ? 12 : 14);
+                rim, White, label.Length > 3 ? 12 : 14);
             routeMarkers.Add((frame, marker.background, marker.text));
             ScaleMarker(id);
             Hint(marker.background, $"{id + 1:00}  {edge.Name}  ·  {line.Status}");
@@ -443,27 +475,17 @@ public sealed partial class TransitPanel
             for (int i = 0; i < rails.Length; i++)
             {
                 var edge = Network.Routes[i];
-                var a = MapLayout.Stations[edge.A];
-                var b = MapLayout.Stations[edge.B];
-                int dx = b.x - a.x, dy = b.y - a.y;
-                var (x, y) = MapLayout.Midpoint(edge);
-                float length = Mathf.Sqrt(dx * dx + dy * dy);
-                Image Rail(int thickness, int color)
-                {
-                    var image = Box(x - length / 2, y - thickness / 2f, length, thickness, color);
-                    image.rectTransform.localRotation = Quaternion.Euler(0, 0, -Mathf.Atan2(dy, dx) * Mathf.Rad2Deg);
-                    return image;
-                }
-                Rail(12, ledger.Lines[i].Built ? Teal : Planned);
-                rails[i] = Rail(6, Blue);
+                bool built = ledger.Lines[i].Built;
+                Track(edge, built ? RailStyle.Double : RailStyle.Planned, built ? Teal : Planned);
+                rails[i] = Track(edge, RailStyle.Single, Blue);
             }
             for (int i = 0; i < Network.Stations.Length; i++) DrawMapStation(i, select, true);
             UpdatePath();
         });
         DrawJumps();
-        Box(26, 411, 27, 7, Teal);
+        Box(21, 403, 34, 24, Teal).sprite = RailArt.Get(RailStyle.Double);
         Label(61, 400, 90, 29, "已建设", White, 15);
-        Box(159, 411, 27, 7, Planned);
+        Box(155, 403, 34, 24, Planned).sprite = RailArt.Get(RailStyle.Planned);
         Label(194, 400, 90, 29, "待建设", White, 15);
         Label(294, 400, 318, 29, "黄色为起点  ·  编号为经停顺序", Gold, 15);
         return UpdatePath;

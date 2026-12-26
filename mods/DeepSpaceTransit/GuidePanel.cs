@@ -48,13 +48,12 @@ public sealed partial class TransitPanel
         int district = active == null ? starter.A : BusiestStop(active);
         bool owned = Array.Exists(ledger.Land.Plots, p => p.Owned);
         int step = target == null ? 1 : waiting != null ? 2 : !owned ? 3 : 0;
-        Button(755, 10, 139, 30, "进入航线星图", () => Navigate(Page.Map), Tile, Blue, 15);
         Label(22, 51, 580, 36, step == 0 ? "经营指南" : $"经营指南    建议先做第 {step} 步", White, 22);
         void Card(int number, TransitGlyph icon, string title, string detail, string action, Action open)
         {
             int y = 98 + (number - 1) * 114;
             bool next = number == step;
-            Box(12, y, 612, 104, Panel);
+            Surface(12, y, 612, 104);
             if (next) Box(12, y, 4, 104, Teal);
             Glow(100, y + 55, 176, 116, next ? 0x185560 : 0x193854);
             if (number == 1) StationScene(TransitArt.Station(2, 4), 100, y + 100, 168, 96);
@@ -91,7 +90,6 @@ public sealed partial class TransitPanel
             "等有了稳定客流再买地。\n郊区适合住宅，枢纽适合商办和酒店。" :
             $"去{Network.Stations[district].Short}看看地块和适合的业态。\n持续运送乘客，城市发展会提高租金。",
             "查看沿线地块", active == null ? null : () => SelectDistrict(district));
-        Box(638, 50, 312, 390, Panel);
         if (fresh)
         {
             int price = Fleet.Models[0].Price;

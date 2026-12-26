@@ -7,6 +7,31 @@ internal static partial class Program
 {
     private static void CheckArt()
     {
+        var styles = Enum.GetValues<RailStyle>();
+        int BrightRails(RailStyle style)
+        {
+            bool last = false;
+            int count = 0;
+            for (int y = 0; y < RailArt.Height; y++)
+            {
+                bool bright = RailArt.Alpha(style, 9, y) >= 140;
+                if (bright && !last) count++;
+                last = bright;
+            }
+            return count;
+        }
+        Check(BrightRails(RailStyle.Single) == 1 && BrightRails(RailStyle.Double) == 2 &&
+            BrightRails(RailStyle.Quad) == 4 && RailArt.Alpha(RailStyle.Express, 9, 24) > 170,
+            "track cross sections distinguish single, double, quad and express service");
+        Check(styles.All(style => Enumerable.Range(0, RailArt.Width).All(x =>
+            RailArt.Alpha(style, x, 0) == 0 && Enumerable.Range(0, RailArt.Height / 2).All(y =>
+                RailArt.Alpha(style, x, y) == RailArt.Alpha(style, RailArt.Width - x - 1, RailArt.Height - y - 1)))) &&
+            RailArt.Alpha(RailStyle.Planned, 0, 24) == 0 && RailArt.Alpha(RailStyle.Planned, 16, 24) > 180 &&
+            RailArt.Alpha(RailStyle.Work, 0, 24) == 0 && RailArt.Alpha(RailStyle.Work, 16, 24) > 180,
+            "feathered rail edges, symmetric in both directions, visibly dashed planning and construction");
+        Check(ConsoleArt.Pixel(Finish.Key, 0, 0).a == 0 && ConsoleArt.Pixel(Finish.Key, 20, 20).a == 255 &&
+            ConsoleArt.Pixel(Finish.Badge, 0, 20).r > 200 && ConsoleArt.Pixel(Finish.Badge, 20, 20).r < 40,
+            "console controls have cut corners and a contrasting rim around route numbers");
         var data = TransitArt.ReadAtlas();
         Check(data != null && data.Length > 32 &&
             data.Take(8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }) &&

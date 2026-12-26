@@ -11,9 +11,9 @@ public sealed partial class TransitPanel : MonoBehaviour
 {
     private const string Id = Ledger.ModId + ".office";
     private const int Width = 960, Height = 484;
-    private const int Ink = 0x0C1926, Panel = 0x132839, Tile = 0x213E50, Grid = 0x183140;
-    private const int White = 0xECF6F1, Dim = 0xADC6CE, Teal = 0x54E0BD, Gold = 0xFFD078;
-    private const int Planned = 0x547182, Blue = 0x7ED0FF;
+    private const int Ink = 0x081528, Panel = 0x192F4A, Tile = 0x284969, Grid = 0x112942;
+    private const int White = 0xF0F7FF, Dim = 0xABC4DC, Teal = 0x5CE9CE, Gold = 0xFFD280;
+    private const int Planned = 0x587B97, Blue = 0x83D4FF;
     private CustomUIWindow window;
     private RectTransform board;
     private TMP_FontAsset font;
@@ -173,6 +173,7 @@ public sealed partial class TransitPanel : MonoBehaviour
     private (Image background, TMP_Text text) Button(int x, int y, int w, int h, string title, Action click, int bg = Tile, int fg = White, int size = 16)
     {
         var image = Box(x, y, w, h, bg);
+        if (h >= 24 && w >= 26) Skin(image, Finish.Key);
         Link(image, click);
         return (image, Label(x, y, w, h, title, fg, size, TextAlignmentOptions.Midline));
     }
@@ -185,6 +186,7 @@ public sealed partial class TransitPanel : MonoBehaviour
         var colors = button.colors;
         colors.highlightedColor = new Color(1.35f, 1.35f, 1.35f);
         colors.pressedColor = Color.gray;
+        colors.fadeDuration = .09f;
         button.colors = colors;
         button.onClick.AddListener(() => click());
     }
@@ -232,11 +234,6 @@ public sealed partial class TransitPanel : MonoBehaviour
         board.gameObject.AddComponent<Image>().color = Tint(Ink);
         day = StoreStation.GetDayCounter();
         balance = PlayerStore.Instance.GetCash();
-        Box(0, 0, Width, 3, Teal);
-        Label(14, 8, 120, 34, $"第 {day} 天   {((day - 1) % 7 >= 5 ? "周末" : "平日")}", Blue, 16);
-        cash = Label(130, 8, 168, 34, BalanceText(), White, 14);
-        Button(908, 10, 42, 30, "指南", () => Navigate(Page.Guide), page == Page.Guide ? Gold : Tile,
-            page == Page.Guide ? Ink : Gold, 14);
         try
         {
             view = Forecast.Read(view, day);
@@ -256,19 +253,8 @@ public sealed partial class TransitPanel : MonoBehaviour
         if (firstVisit && count == 0 && !ledger.Land.HasActivity && ledger.Fleet.Ships.Count == 0) page = Page.Guide;
         firstVisit = false;
         string forecast = ledger.Settled(day) ? "今日已结算" : $"今晚预计  +{traffic.Payout:N0}";
-        Label(299, 8, 125, 34, forecast, traffic.Net < 0 ? Gold : Teal, 14);
-        void Tab(int x, string title, Page target) =>
-            Button(x, 10, 64, 30, title, () => Navigate(target),
-                page == target ? Teal : Tile, page == target ? Ink : White, 14);
+        DrawConsole(forecast);
         if (page == Page.Guide) { DrawGuide(); return; }
-        Tab(429, "航线星图", Page.Map);
-        Tab(497, "客流预测", Page.Flow);
-        Tab(565, "区域地产", Page.Land);
-        Tab(633, "公司资产", Page.Assets);
-        Tab(701, "经营日报", Page.Report);
-        Tab(769, "船队调度", Page.Fleet);
-        Tab(837, "星系发展", Page.Cities);
-        Box(638, 50, 312, 390, Panel);
         if (page == Page.Cities) { DrawCities(); return; }
         if (page == Page.Fleet)
         {
@@ -281,7 +267,6 @@ public sealed partial class TransitPanel : MonoBehaviour
         {
             if (accept != null) refreshBudget = () => Draw(notice: "余额已变化，请重新确认交易。");
             DrawEstate(order, accept);
-            Box(10, 448, 940, 1, Tile);
             string service = traffic.Dispatch ? Signed(traffic.Net) : traffic.Expenses > 0 ? "停班" : "0";
             Label(16, 450, 928, 30, notice.Length > 0 ? notice :
                 $"今晚   运输 {service}    地产净租 +{traffic.Rent}    合计 +{traffic.Payout}      |      入睡结算，次日更新地价与出租率",
@@ -312,7 +297,6 @@ public sealed partial class TransitPanel : MonoBehaviour
             };
         }
         else Details();
-        Box(10, 448, 940, 1, Tile);
         Label(16, 450, 928, 30, notice.Length > 0 ? notice :
             !traffic.Dispatch && traffic.Expenses > 0 ? $"运输亏损超出租金，今日停班。地产净租 +{traffic.Rent}。请调整配船或暂停亏损航线。" :
             $"持有 {count} / {Network.Routes.Length}    运营 {active}    航线累计 {Signed(earnings)}   今晚净租 +{traffic.Rent}     |     送达 {traffic.Trips} 人    换乘 {traffic.Transfers} 次    未运 {traffic.Missed} 人     |     入睡结算",
@@ -322,7 +306,7 @@ public sealed partial class TransitPanel : MonoBehaviour
     private int ColorOf(int id) => traffic.Lines[id].Blocked > 0 ? Coral : ledger.Lines[id].Running ? Teal : ledger.Lines[id].Built ? Gold : Planned;
 
 
-    private const int Coral = 0xFF907A;
+    private const int Coral = 0xFF9686;
     private static string Signed(long value) => value.ToString("+0;-0;0");
 
     private void DrawTraffic()
@@ -444,21 +428,31 @@ public sealed partial class TransitPanel : MonoBehaviour
         Button(770, 55, 66, 25, "看成长", Growth, Tile, Gold, 14);
         Button(842, 55, 44, 25, "城市", () => OpenCityDetail(id), Tile, Blue, 14);
         Button(892, 55, 44, 25, "地产", () => OpenEstateDetail(id), Tile, Teal, 14);
-        var scene = Box(648, 86, 291, 142, Ink);
+        var scene = Surface(648, 86, 291, 142, 0x081C36);
         Link(scene, Growth);
-        Glow(794, 165, 312, 184, 0x164964);
+        Box(650, 88, 287, 138, Blue).sprite = Sky();
+        Glow(794, 174, 300, 158, 0x195476);
+        Box(762, 227, 64, 2, Blue);
         StationScene(TransitArt.Station(id, area.Level), 794, 224, 310, 134);
         var stop = traffic.Stops[id];
         string zone = traffic.Dispatch && stop.Connection ? s.Zone + " · 缓急接续" : s.Zone + " · " + s.Industry;
-        Label(654, 230, 280, 20, $"{Stages[stage]}    {zone}    繁荣 {area.Prosperity}", Gold, 14);
-        Label(654, 250, 280, 20, $"人口 {area.Population:N0}    岗位 {area.Jobs:N0}    地价 {ledger.Land.LandPrice(id)}", White, 14);
-        Label(654, 270, 280, 20, $"地块 {Estate.Count(id)} 宗   租金 {ledger.Land.RentRate(id)}%   日净租 +{ledger.Land.DistrictRent(id)}", Dim, 14);
+        Label(650, 230, 288, 22, $"{Stages[stage]}    {zone}    繁荣 {area.Prosperity}", Gold, 14, TextAlignmentOptions.Midline);
+        void Stat(int x, string name, string value)
+        {
+            Label(x, 251, 30, 24, name, Blue, 13);
+            Label(x + 30, 251, 68, 24, value, White, 14);
+        }
+        Stat(654, "人口", area.Population.ToString("N0"));
+        Stat(754, "岗位", area.Jobs.ToString("N0"));
+        Stat(854, "地价", ledger.Land.LandPrice(id).ToString());
+        Label(654, 274, 280, 20, $"地块 {Estate.Count(id)} 宗   租金 {ledger.Land.RentRate(id)}%   日净租 +{ledger.Land.DistrictRent(id)}", Dim, 14);
+        Box(654, 294, 280, 1, 0x294561);
         if (level > 0)
         {
-            Label(654, 291, 280, 20, $"Lv.{level}   席位 {ledger.At(id, true)}/{Network.Capacity(level)}   进站 {stop.Entries}   出站 {stop.Exits}", Teal, 14);
-            Label(654, 311, 280, 20, $"吞吐 {stop.Used}/{stop.Capacity}   换乘 {stop.Transfers}   流失 {stop.Blocked}", stop.Blocked > 0 ? Coral : Blue, 14);
+            Label(654, 295, 280, 20, $"Lv.{level}   席位 {ledger.At(id, true)}/{Network.Capacity(level)}   进站 {stop.Entries}   出站 {stop.Exits}", Teal, 14);
+            Label(654, 314, 280, 20, $"吞吐 {stop.Used}/{stop.Capacity}   换乘 {stop.Transfers}   流失 {stop.Blocked}", stop.Blocked > 0 ? Coral : Blue, 14);
             if (ledger.CanUpgrade(id))
-                Label(654, 331, 280, 20, $"升级后吞吐 {Infrastructure.Capacity(level + 1, ledger.Equipment[id]):N0} 人   /   {Network.UpgradeCost(level):N0} 点", Gold, 14);
+                Label(654, 333, 280, 20, $"升级后吞吐 {Infrastructure.Capacity(level + 1, ledger.Equipment[id]):N0} 人   /   {Network.UpgradeCost(level):N0} 点", Gold, 14);
             Button(654, 355, 280, 31, $"扩站与设施   {Infrastructure.Used(ledger.Equipment[id])}/{Infrastructure.Slots(level)} 槽   ·   试算", () => Draw(-1), Teal, Ink);
         }
         else
