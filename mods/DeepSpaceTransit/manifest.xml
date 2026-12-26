@@ -3,7 +3,7 @@
   <ID>zeroz_deep_space_transit</ID>
   <Name>深空运输公司</Name>
   <Author>zeroz</Author>
-  <ModVersion>0.13.1</ModVersion>
+  <ModVersion>0.14.0</ModVersion>
   <Description>进入店铺按 Home 经营星际私铁。72 站 77 段、828 块土地，五条放射主线、三条支线与中央环线。分析线路拥堵，调配快慢车与大小交路，观察城市兴衰与通勤流向。兼容旧版公司存档。</Description>
   <GameVersions><Version>1.0.1.5</Version></GameVersions>
   <Prerequisites />
