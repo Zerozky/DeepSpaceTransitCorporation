@@ -86,6 +86,7 @@ internal static partial class Program
               Network.Routes.Select(r => (Math.Min(r.A, r.B), Math.Max(r.A, r.B))).Distinct().Count() == 77,
               "72 stations, 77 unique valid routes");
         CheckRadial();
+        CheckArt();
         CheckEstateRent();
         CheckLinePlanning();
         Reset(4, 99);

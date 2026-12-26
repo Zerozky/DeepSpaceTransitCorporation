@@ -5,7 +5,7 @@ namespace DeepSpaceTransit;
 public sealed partial class TransitPanel
 {
     private int parcel;
-    private enum StationDetail { Overview, City, Estate }
+    private enum StationDetail { Overview, City, Estate, Growth }
     private StationDetail stationDetail;
 
     private void ResetStationDetail()
@@ -44,6 +44,11 @@ public sealed partial class TransitPanel
     private bool DrawStationDetail()
     {
         if (stationDetail == StationDetail.Overview) return false;
+        if (stationDetail == StationDetail.Growth)
+        {
+            DrawGrowth();
+            return true;
+        }
         if (stationDetail == StationDetail.City)
         {
             DrawCityDetails(station, RefreshStationDetail, true);
@@ -126,7 +131,8 @@ public sealed partial class TransitPanel
         }
         Box(left + width * 2 + 3, top + height + 4, width - 6, height - 8, Teal);
         int stationX = left + width * 2, stationY = top + height;
-        Glyph(TransitGlyph.Services, stationX + (width - 20) / 2f, stationY + (compact ? 12 : 10), 20, Ink);
+        StationPicture(TransitArt.Station(station, traffic.Areas[station].Level),
+            stationX + (width - 38) / 2, stationY + (compact ? 2 : 1), 38);
         if (!compact)
             Label(stationX, stationY + 30, width, 34, Network.Stations[station].Short + "站", Ink, 18, TMPro.TextAlignmentOptions.Midline);
         for (int j = 0; j < Estate.Count(station); j++)
@@ -145,17 +151,20 @@ public sealed partial class TransitPanel
             string name = compact ? plot.Use switch
             {
                 Use.Mall => "综合", Use.Shop => "商铺", Use.Office => "办公", _ => plot.Project.Name
-            } : plot.Project.Name;
+            } : plot.Use == Use.Mall ? "综合体" : plot.Project.Name;
             string status = plot.Remaining > 0 ? $"余{plot.Remaining}晚" : !plot.Owned ? $"售{land.Value(id)}" :
                 plot.Complete ? $"租+{plot.Project.NetAt(plot.Occupancy, rate)}" : "自有";
-            Glyph(PropertyGlyph(plot.Use), x + 6, y + 7, compact ? 11 : 16, tint);
-            Label(x + (compact ? 19 : 24), y + 3, width - (compact ? 21 : 28), compact ? 20 : 24, $"{(char)('A' + j)} {name}",
-                White, compact ? 12 : 15, TMPro.TextAlignmentOptions.MidlineLeft);
-            Label(x + 2, y + (compact ? 22 : 28), width - 4, 20, status, tint,
-                compact ? 13 : 15, TMPro.TextAlignmentOptions.Midline);
+            if (compact || !Picture(TransitArt.Property(plot), x + 3, y + 16, 42))
+                Glyph(plot.Remaining > 0 ? TransitGlyph.Crane : PropertyGlyph(plot.Use),
+                      x + 5, y + (compact ? 7 : 27), compact ? 12 : 22, tint);
+            int pad = compact ? 18 : 44;
+            Label(x + pad, y + 3, width - pad - 2, compact ? 20 : 24, $"{(char)('A' + j)} {name}",
+                White, compact ? 12 : 14, TMPro.TextAlignmentOptions.MidlineLeft);
+            Label(x + (compact ? 2 : pad), y + (compact ? 22 : 28), width - (compact ? 4 : pad + 2), 20, status, tint,
+                compact ? 13 : 15, compact ? TMPro.TextAlignmentOptions.Midline : TMPro.TextAlignmentOptions.MidlineLeft);
             if (!compact)
-                Label(x + 2, y + 49, width - 4, 20, plot.Complete ? $"出租 {plot.Occupancy}%" :
-                    plot.Remaining > 0 ? "施工中" : plot.Owned ? "可开发" : "可购入", Dim, 13, TMPro.TextAlignmentOptions.Midline);
+                Label(x + pad, y + 49, width - pad - 2, 20, plot.Complete ? $"出租 {plot.Occupancy}%" :
+                    plot.Remaining > 0 ? "施工中" : plot.Owned ? "可开发" : "可购入", Dim, 13);
         }
     }
 
@@ -169,7 +178,9 @@ public sealed partial class TransitPanel
         if (!compact)
         {
             Label(654, 60, 280, 32, Network.Stations[station].Name, White, 20);
-            Skyline(760, 304, p, p.Remaining > 0 ? Gold : p.Owned ? Teal : Dim);
+            if (!Picture(TransitArt.Property(p), 740, 276, 108))
+                Skyline(760, 304, p, p.Remaining > 0 ? Gold : p.Owned ? Teal : Dim);
+            if (p.Complete) Glyph(TransitGlyph.Spark, 837, 296, 16, Gold);
         }
         int top = compact ? 228 : 96;
         Label(654, top, 284, 26, $"{(char)('A' + parcel)}  {p.Project.Name}    {(p.Owned ? "自有" : "待售")}    地价 {land.LandPrice(station)}", Gold, 15);

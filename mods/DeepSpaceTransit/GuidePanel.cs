@@ -62,7 +62,7 @@ public sealed partial class TransitPanel
             if (open != null)
                 Button(462, y + 32, 146, 40, action, open, next ? Teal : Tile, next ? Ink : Blue, 15);
         }
-        Card(1, TransitGlyph.Network, "铺线路", fresh ?
+        Card(1, TransitGlyph.Build, "铺线路", fresh ?
             $"先连接{starter.Name}。可在星图上改站。\n核对右侧预算后再确认建设。" :
             $"已有 {fleet.Routes.Count} 条运营线路。\n选择相邻站点或让星图自动补齐路径。", fresh ? "试铺第一条线" : "查看运营线路", () =>
         {
@@ -76,11 +76,11 @@ public sealed partial class TransitPanel
             mapOffset = FocusMap(starter.A);
             Draw();
         });
-        Card(2, TransitGlyph.Shop, "买飞船", target == null ?
+        Card(2, TransitGlyph.Purchase, "买飞船", target == null ?
             "先开通或恢复一条线路。\n配上第一艘普通船，就能沿途站站停。" :
             $"{target.Name}   ·   {(waiting == null ? "可增购" : "等待配船")}\n先试算一艘小船，看看每天能多送多少人。",
             "试算一艘小船", target == null ? null : () => QuoteFirstShip(target.Id));
-        Card(3, TransitGlyph.Land, "开发地产", active == null ?
+        Card(3, TransitGlyph.Develop, "开发地产", active == null ?
             "等有了稳定客流再买地。\n郊区适合住宅，枢纽适合商办和酒店。" :
             $"去{Network.Stations[district].Short}看看地块和适合的业态。\n持续运送乘客，城市成长后租金也会上涨。",
             "查看沿线地块", active == null ? null : () => SelectDistrict(district));

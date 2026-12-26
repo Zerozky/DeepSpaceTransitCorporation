@@ -1,4 +1,6 @@
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace DeepSpaceTransit;
 
@@ -26,8 +28,7 @@ public sealed partial class TransitPanel
         _ => Blue
     };
 
-    // Each bar represents one developed lot. Split the strip around the
-    // junction glyph and leave room for the route number between stations.
+    // Leave the left half for the skyline on the network layer.
     private void DrawLotStrip(int id, int x, int y)
     {
         int count = Estate.Count(id);
@@ -36,9 +37,36 @@ public sealed partial class TransitPanel
             var plot = ledger.Land.Plots[Estate.PlotId(id, i)];
             if (plot.Use == Use.Land) continue;
             int height = plot.Complete ? 6 + plot.Occupancy / 10 : 4;
-            int left = i < count / 2 ? x - 12 - (count / 2 - i) * 5 : x + 12 + (i - count / 2) * 5;
-            Box(left, y - 18 - height, 4, height, !plot.Complete ? Gold : plot.Owned ? Teal : Planned);
+            int left = layer == Layer.Network ? x + 11 + i * 3 :
+                i < count / 2 ? x - 12 - (count / 2 - i) * 5 : x + 12 + (i - count / 2) * 5;
+            Box(left, y - 18 - height, layer == Layer.Network ? 2 : 4, height,
+                !plot.Complete ? Gold : plot.Owned ? Teal : Planned);
         }
+    }
+
+    private readonly List<(Image image, int slot, int tint)> skylines = new();
+
+    private void PaintSkyline(Image image, int slot, int tint)
+    {
+        var detail = mapZoom >= .65f ? TransitArt.Get(slot) : null;
+        image.sprite = detail != null ? detail : TransitIcons.Get(TransitGlyph.Wind + slot);
+        image.color = Tint(detail == null ? tint : tint == Planned ? 0x8697A6 : 0xFFFFFF);
+    }
+
+    // Render scenery before the clickable route labels, even at overview zoom.
+    private void DrawStationArt(int id)
+    {
+        var (x, y) = MapLayout.Stations[id];
+        if (layer == Layer.Network || layer == Layer.Price) DrawLotStrip(id, x, y);
+        if (layer != Layer.Network && layer != Layer.Cities) return;
+        var area = traffic.Areas[id];
+        int slot = TransitArt.Station(id, area.Level);
+        bool declining = layer == Layer.Cities && ledger.Land.Region.Trend(id).population < 0;
+        int tint = declining || (layer == Layer.Network && ledger.Levels[id] == 0) ? Planned :
+            slot < 3 ? Teal : slot < 6 ? Gold : Blue;
+        var image = Box(x - 52, y - 63, 48, 48, tint);
+        skylines.Add((image, slot, tint));
+        PaintSkyline(image, slot, tint);
     }
 
     private void DrawMapStation(int id)
@@ -56,16 +84,6 @@ public sealed partial class TransitPanel
         Mark(frame.rectTransform, .09f);
         var marker = Button(x - 45, y - 16, 90, 32, location.Short, () => SelectStation(id), Panel, White, 15);
         var glyph = DistrictGlyph(id, area.Focus);
-        if (layer == Layer.Network || layer == Layer.Price) DrawLotStrip(id, x, y);
-        if (layer == Layer.Cities)
-        {
-            var skyline = area.Level >= 5 ? TransitGlyph.Metropolis : area.Level >= 3 ? TransitGlyph.Town : TransitGlyph.Outpost;
-            int tint = ledger.Land.Region.Trend(id).population < 0 ? Planned : DistrictTint(glyph);
-            // Shared silhouettes keep the station name and central hub badge clear.
-            Glyph(skyline, x - 41, y - 46, 28, tint);
-            if (area.Level >= 3 || subcenter || core)
-                Glyph(skyline, x + 13, y - 46, 28, tint).rectTransform.localScale = new Vector3(-1, 1, 1);
-        }
         int iconSize = 16 + area.Level * 2;
         var icon = Glyph(glyph, x - 30 - iconSize / 2f, y - iconSize / 2f, iconSize, DistrictTint(glyph));
         Mark(icon.rectTransform, .42f);

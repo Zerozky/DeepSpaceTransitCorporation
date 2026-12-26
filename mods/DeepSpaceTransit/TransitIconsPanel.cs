@@ -7,7 +7,8 @@ internal enum TransitGlyph
 {
     Network, Population, Price, Riders, Congestion, Services, Commute,
     Home, Office, Mall, Hotel, Industry, Hub, Subcenter, Land, Shop, Fast, Arrow, Back,
-    Outpost, Town, Metropolis
+    Wind, Village, Suburb, Pier, Market, Arcade, Terminal, Ring, Capital,
+    Full, Short, Call, Pass, Transfer, Build, Purchase, Develop, Crane, Spark
 }
 
 // All symbols share one small atlas. Transparent windows and punched-out
@@ -25,7 +26,7 @@ internal static class TransitIcons
 
     private static void CreateAtlas()
     {
-        int count = (int)TransitGlyph.Metropolis + 1;
+        int count = (int)TransitGlyph.Spark + 1;
         int width = Pitch * Columns, height = Pitch * ((count + Columns - 1) / Columns);
         var pixels = new Color32[width * height];
         for (int i = 0; i < count; i++)
@@ -54,7 +55,7 @@ internal static class TransitIcons
         }
     }
 
-    private static void Paint(TransitGlyph glyph, System.Action<int, int, byte> pixel)
+    internal static void Paint(TransitGlyph glyph, System.Action<int, int, byte> pixel)
     {
         void Box(int x, int y, int w, int h, byte alpha = 255)
         {
@@ -82,21 +83,91 @@ internal static class TransitIcons
             Line(end - 4, y - 4, end, y);
             Line(end - 4, y + 4, end, y);
         }
+        void Disc(int cx, int cy, int radius, byte alpha = 255)
+        {
+            for (int y = -radius; y <= radius; y++)
+                for (int x = -radius; x <= radius; x++)
+                    if (x * x + y * y <= radius * radius + 1)
+                        Box(cx + x, cy + y, 1, 1, alpha);
+        }
+        if (glyph >= TransitGlyph.Wind && glyph <= TransitGlyph.Capital)
+        {
+            int slot = glyph - TransitGlyph.Wind, stage = slot % 3;
+            Box(0, 13, 16, 1); Box(2, 14, 12, 1, 180);
+            if (slot < 3)
+            {
+                void House(int x, int y)
+                {
+                    Box(x + 2, y, 1, 1); Box(x + 1, y + 1, 3, 1);
+                    Box(x, y + 2, 5, 3); Box(x + 2, y + 3, 1, 2, 0);
+                }
+                if (stage == 2) { House(3, 2); House(8, 2); }
+                if (stage > 0) { House(0, 7); House(11, 7); }
+                House(5, 7);
+            }
+            else if (slot < 6)
+            {
+                Line(0, 6, 5, 11); Line(14, 6, 9, 11);
+                Box(5, 8, 6, 4); Box(7, 10, 2, 2, 0);
+                if (stage > 0)
+                    for (int x = 2; x <= 10; x += 8)
+                    { Box(x, 4, 4, 2); Box(x + 1, 6, 2, 2); }
+                if (stage == 2) { Box(6, 1, 4, 6); Box(7, 3, 2, 2, 0); }
+            }
+            else
+            {
+                Box(3, 9, 10, 3); Box(5, 7, 6, 2); Box(7, 10, 2, 2, 0);
+                if (stage == 2) { Box(3, 3, 2, 5); Box(11, 3, 2, 5); }
+                if (stage > 0)
+                {
+                    int top = stage == 2 ? 0 : 3;
+                    Box(7, top, 2, 7 - top); Box(6, top + 2, 4, 3);
+                    Box(1, 6, 14, 1); Box(0, 7, 2, 2); Box(14, 7, 2, 2);
+                    Box(1, 9, 14, 1);
+                }
+            }
+            return;
+        }
         switch (glyph)
         {
-            case TransitGlyph.Outpost:
-            case TransitGlyph.Town:
-            case TransitGlyph.Metropolis:
-                bool big = glyph == TransitGlyph.Metropolis;
-                bool small = glyph == TransitGlyph.Outpost;
-                for (int tower = 0; tower < 4; tower++)
-                {
-                    int x = tower * 4;
-                    int height = (tower * 3 + 1) % 5 + (small ? 3 : big ? 10 : 6);
-                    Box(x, 16 - height, 3, height, tower % 2 == 0 ? (byte)185 : (byte)255);
-                    for (int row = 17 - height; row < 15; row += 3) Box(x + 1, row, 1, 1, 0);
-                }
-                if (big) Box(5, 0, 1, 3);
+            case TransitGlyph.Full:
+            case TransitGlyph.Short:
+                bool full = glyph == TransitGlyph.Full;
+                int end = full ? 2 : 5;
+                Box(0, 8, 16, 1, 160); Box(end, 7, 16 - end * 2, 2);
+                Disc(end, 8, 2); Disc(15 - end, 8, 2);
+                if (!full) { Box(4, 4, 2, 4); Box(10, 9, 2, 4); }
+                break;
+            case TransitGlyph.Call:
+            case TransitGlyph.Pass:
+            case TransitGlyph.Transfer:
+                if (glyph == TransitGlyph.Transfer) { Disc(7, 7, 7); Disc(7, 7, 5, 0); }
+                Disc(7, 7, glyph == TransitGlyph.Transfer ? 3 : 5);
+                if (glyph != TransitGlyph.Call) Disc(7, 7, glyph == TransitGlyph.Transfer ? 1 : 3, 0);
+                break;
+            case TransitGlyph.Build:
+                Line(2, 12, 7, 7); Line(7, 7, 13, 7);
+                Disc(2, 12, 2); Disc(13, 7, 2);
+                Box(2, 1, 2, 6); Box(0, 3, 6, 2);
+                break;
+            case TransitGlyph.Purchase:
+                Box(1, 6, 10, 6); Line(9, 6, 13, 10); Box(10, 10, 5, 2);
+                Box(0, 13, 13, 1); Box(3, 8, 2, 2, 0); Box(7, 8, 2, 2, 0);
+                Box(12, 0, 2, 6); Box(10, 2, 6, 2);
+                break;
+            case TransitGlyph.Develop:
+                Box(1, 7, 5, 7); Box(7, 3, 5, 11); Box(0, 14, 15, 1);
+                Box(3, 9, 1, 3, 0);
+                for (int y = 5; y < 13; y += 3) Box(9, y, 2, 2, 0);
+                Box(13, 0, 1, 5); Box(11, 2, 5, 1);
+                break;
+            case TransitGlyph.Crane:
+                Box(3, 1, 2, 14); Box(0, 3, 15, 2); Box(12, 5, 1, 5);
+                Box(9, 10, 6, 3); Box(1, 14, 6, 1);
+                break;
+            case TransitGlyph.Spark:
+                Diamond(7, 8, 4); Box(7, 1, 1, 15); Box(0, 8, 15, 1);
+                Diamond(13, 2, 1); Diamond(2, 13, 1);
                 break;
             case TransitGlyph.Network:
                 Line(3, 11, 7, 4); Line(7, 4, 12, 9); Line(3, 11, 12, 9);

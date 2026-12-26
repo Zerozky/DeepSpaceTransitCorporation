@@ -137,6 +137,8 @@ public sealed partial class TransitPanel
             int color = endpoint ? Ink : inside && calls ? White : Dim;
             Button(x, y, width - 5, 33, "", () => choose(index), endpoint ? Gold : inside ? Tile : Panel);
             Box(x + 4, y + 4, 3, 25, inside ? Fleet.Color(line.Color) : Planned);
+            if (inside)
+                Glyph(calls ? TransitGlyph.Call : TransitGlyph.Pass, x + width - 55, y + 9, 15, color);
             Label(x + 13, y, width - 52, 33, $"{i + 1:00}   {Network.Stations[line.Path[i]].Short}", color, 14);
             string state = endpoint ? (i == (anchor >= 0 ? anchor : span.First) ? "起" : "终") :
                 !inside ? "—" : calls ? "停" : "过";

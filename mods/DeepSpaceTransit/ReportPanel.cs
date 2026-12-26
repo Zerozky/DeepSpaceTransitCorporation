@@ -42,17 +42,18 @@ public sealed partial class TransitPanel
             low = Math.Min(low, d.Net);
             high = Math.Max(high, Math.Max(d.Paid, d.Rent));
         }
-        void Metric(int x, string title, int value, int color)
+        void Metric(int x, string title, int value, int color, TransitGlyph glyph)
         {
             Box(x, 92, 148, 64, Panel);
             Box(x, 92, 4, 64, color);
             Label(x + 14, 96, 130, 22, title, Dim, 14);
+            Glyph(glyph, x + 119, 99, 16, color);
             Label(x + 14, 118, 130, 32, preview ? "—" : $"{value:N0}", color, 21);
         }
-        Metric(12, "合计入账", total, Teal);
-        Metric(167, "运输净额", fares, Blue);
-        Metric(322, "地产净租", rent, Gold);
-        Metric(477, "送达人数", trips, White);
+        Metric(12, "合计入账", total, Teal, TransitGlyph.Price);
+        Metric(167, "运输净额", fares, Blue, TransitGlyph.Build);
+        Metric(322, "地产净租", rent, Gold, TransitGlyph.Develop);
+        Metric(477, "送达人数", trips, White, TransitGlyph.Population);
         Box(12, 164, 614, 234, Panel);
         if (preview)
         {
@@ -113,6 +114,14 @@ public sealed partial class TransitPanel
                 if (selected > first) Button(14, 406, 98, 32, "上一期", () => SelectOffset(reportOffset + 1));
                 if (reportOffset > 0) Button(120, 406, 98, 32, "下一期", () => SelectOffset(reportOffset - 1));
                 DrawReportDetails(d, selected);
+                var milestone = ReportHighlight(ledger, selected);
+                if (milestone.title != null)
+                {
+                    int width = milestone.art >= TransitArt.ShipStart ? 72 : 36;
+                    if (!Picture(milestone.art, 225, 401, 36))
+                        Glyph(TransitGlyph.Spark, 230, 408, 24, Gold);
+                    Label(230 + width, 402, 235 - width, 36, milestone.title, Gold, 14);
+                }
             });
         }
         Button(468, 406, 158, 32, "查看航线盈利榜", () =>
@@ -123,6 +132,33 @@ public sealed partial class TransitPanel
         }, Tile, Teal);
         Box(10, 448, 940, 1, Tile);
         Label(16, 450, 928, 30, "入账 = 运输净额 + 地产净租    |    盈利榜按航段统计，不含船队维护、站内收支及资产交易。", Dim, 15);
+    }
+
+    // Recover lifetime milestones from the cumulative totals, including days
+    // that have rolled out of the 28-report window. Passenger peaks are local.
+    internal static (int art, string title) ReportHighlight(Ledger company, int selected)
+    {
+        var days = company.History.Days;
+        var today = days[selected];
+        long runs = 0, rent = company.Land.TotalRent;
+        foreach (var line in company.Lines) runs += line.Count;
+        for (int i = selected; i < days.Count; i++)
+        {
+            rent -= days[i].Rent;
+            foreach (var flow in days[i].Lines) if (flow != null) runs--;
+        }
+        if (runs == 0 && today.Expenses > 0)
+            return (TransitArt.ShipStart, $"首航送达 {today.Trips:N0} 人");
+        if (rent == 0 && today.Rent > 0)
+            return (TransitArt.Building(Use.Housing), $"首笔净租  +{today.Rent:N0} 点");
+        if (selected > 0)
+        {
+            int peak = 0;
+            for (int i = 0; i < selected; i++) peak = Math.Max(peak, days[i].Trips);
+            if (today.Trips > peak)
+                return (TransitArt.Station(2, 5), $"近 {selected + 1} 期新高  +{today.Trips - peak:N0} 人");
+        }
+        return default;
     }
 
     private void DrawReportDetails(DailyReport report, int selected)
@@ -140,6 +176,7 @@ public sealed partial class TransitPanel
         Row(118, "票款", Signed(report.Revenue));
         Row(142, "航道与接驳", Signed(-report.Expenses));
         Row(166, "船队维护", Signed(-report.FleetCost));
+        Glyph(TransitGlyph.Purchase, 733, 172, 16, Dim);
         Row(190, "站内商业", Signed(report.Retail));
         Row(214, "设施维护", Signed(-report.Maintenance));
         Row(238, "运输净额", Signed(report.Net), Blue);

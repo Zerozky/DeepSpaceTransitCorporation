@@ -78,6 +78,16 @@ public sealed partial class TransitPanel
             DrawSegments(report, SelectSegment, refresh);
             DrawLineStations(report);
             DrawServiceOperations(report);
+            int full = 0, shortRuns = 0;
+            foreach (var ship in ledger.Fleet.Ships)
+            {
+                if (ship.Line != line.Id) continue;
+                if (ship.Span.Full) full++; else shortRuns++;
+            }
+            Glyph(TransitGlyph.Full, 427, 410, 24, Blue);
+            Label(456, 410, 109, 25, $"大交路 {full} 艘", Blue, 14);
+            Glyph(TransitGlyph.Short, 568, 410, 24, Teal);
+            Label(597, 410, 110, 25, $"小交路 {shortRuns} 艘", Teal, 14);
         });
     }
 
@@ -143,7 +153,9 @@ public sealed partial class TransitPanel
             bool selected = analysisSegment >= 0 &&
                 (id == report.Segments[analysisSegment].From || id == report.Segments[analysisSegment].To);
             Box(425, y, 283, 18, selected ? Grid : Panel);
-            Label(429, y, 73, 18, AnalysisStation(id), selected ? Blue : White, 13);
+            bool transfer = activity.Transfers[id] > 0;
+            Glyph(transfer ? TransitGlyph.Transfer : TransitGlyph.Call, 427, y + 2, 14, transfer ? Teal : Dim);
+            Label(444, y, 46, 18, AnalysisStation(id), selected ? Blue : White, 13);
             Count(490, y, $"{activity.Boarded[id]:N0}", White);
             Count(544, y, $"{activity.Alighted[id]:N0}", White);
             Count(598, y, $"{activity.Transfers[id]:N0}", Teal);

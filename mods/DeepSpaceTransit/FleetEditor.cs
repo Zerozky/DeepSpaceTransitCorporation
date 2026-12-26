@@ -173,10 +173,10 @@ public sealed partial class TransitPanel
             for (int k = 1; k <= 2; k++)
             {
                 int kind = k, x = k == 1 ? 780 : 862;
+                bool calls = editing.Calls(i, k);
                 if (i == 0 || i == n - 1) Label(x, y, 70, 22, "停", Dim, 14, TextAlignmentOptions.Midline);
                 else
                 {
-                    bool calls = editing.Calls(i, k);
                     Button(x, y, 70, 22, calls ? "停" : "过", () =>
                     {
                         if (kind == 1) editing.Express ^= bit;
@@ -184,6 +184,8 @@ public sealed partial class TransitPanel
                         refresh();
                     }, calls ? Teal : Tile, calls ? Ink : Dim, 14);
                 }
+                Glyph(calls ? TransitGlyph.Call : TransitGlyph.Pass, x + 7, y + 4, 14,
+                    i == 0 || i == n - 1 ? Dim : calls ? Ink : Blue);
             }
         }
         Pager(734, 397, pathPage, (n + CallRows - 1) / CallRows, p => { pathPage = p; refresh(); });
@@ -197,11 +199,11 @@ public sealed partial class TransitPanel
         return seats;
     }
 
-    private void DrawForecastTable(Investment plan)
+    private void DrawForecastTable(Investment plan, bool showShip = false)
     {
         var next = plan.Result;
-        Label(16, 52, 595, 38, plan.Name + "   /   全公司试算", White, 21);
-        Label(16, 94, 606, 30, plan.Detail, Blue, 14);
+        Label(16, 52, showShip ? 438 : 595, 38, plan.Name + "   /   全公司试算", White, 21);
+        Label(16, 94, showShip ? 438 : 606, 30, plan.Detail, Blue, 14);
         void Compare(int y, string label, int a, int b, int color = White)
         {
             Box(12, y, 614, 28, Panel);

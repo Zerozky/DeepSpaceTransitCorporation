@@ -428,12 +428,22 @@ public sealed partial class TransitPanel : MonoBehaviour
         int id = station, level = ledger.Levels[id];
         var s = Network.Stations[id];
         var area = traffic.Areas[id];
-        Label(654, 60, 145, 32, s.Name, White, 18);
-        Button(794, 60, 52, 30, "城市", () => OpenCityDetail(id), Tile, Blue, 15);
-        Button(851, 60, 83, 30, "地产", () => OpenEstateDetail(id), Tile, Teal);
+        int stage = TransitArt.Stage(area.Level);
+        Button(647, 55, 94, 98, "", () =>
+        {
+            previewStage = stage;
+            stationDetail = StationDetail.Growth;
+            RefreshStationDetail();
+        }, Ink);
+        StationPicture(TransitArt.Station(id, area.Level), 652, 53, 84);
+        Label(647, 130, 94, 22, Stages[stage] + " · 看成长", Blue, 13, TextAlignmentOptions.Midline);
+        Label(748, 54, 96, 26, s.Name, White, 15);
+        Button(844, 54, 44, 25, "城市", () => OpenCityDetail(id), Tile, Blue, 14);
+        Button(893, 54, 44, 25, "地产", () => OpenEstateDetail(id), Tile, Teal, 14);
         string zone = traffic.Dispatch && traffic.Stops[id].Connection ? s.Zone + "·缓急接续" : s.Zone + " · " + s.Industry;
-        Label(654, 94, 280, 26, $"{zone}   繁荣 {area.Prosperity}   地价 {ledger.Land.LandPrice(id)}", Gold, 14);
-        Label(654, 122, 280, 26, $"人口 {area.Population:N0}     岗位 {area.Jobs:N0}", Dim);
+        Label(750, 80, 188, 24, zone, Gold, 14);
+        Label(750, 104, 188, 24, $"人口 {area.Population:N0}   岗位 {area.Jobs:N0}", Dim, 14);
+        Label(750, 128, 188, 24, $"繁荣 {area.Prosperity}    地价 {ledger.Land.LandPrice(id)}", Dim, 14);
         Box(654, 158, 280, 1, Planned);
         Label(654, 166, 280, 26, level == 0 ? $"首条航线含简易站 · {Traffic.Throughput(1)} 人/日" :
               $"航站 Lv.{level}      运营席位 {ledger.At(id, true)} / {Network.Capacity(level)}", Teal);

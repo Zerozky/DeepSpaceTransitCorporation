@@ -41,6 +41,7 @@ public sealed partial class TransitPanel
         stationButtons.Clear();
         stationFrames.Clear();
         symbols.Clear();
+        skylines.Clear();
         routeFrames.Clear();
         ships.Clear();
         fleetIcons.Clear();
@@ -214,6 +215,7 @@ public sealed partial class TransitPanel
             mapZoom = zoom;
             foreach (var symbol in symbols)
                 symbol.rect.localScale = Vector3.one * MarkerScale(symbol.extra);
+            foreach (var skyline in skylines) PaintSkyline(skyline.image, skyline.slot, skyline.tint);
         }
         mapOffset = new Vector2(
             MapPosition(offset.x, cursor.x, ratio, MapLayout.Width * zoom, ViewWidth),
@@ -343,6 +345,7 @@ public sealed partial class TransitPanel
                 FleetIcon(run);
             }
         }
+        for (int i = 0; i < Network.Stations.Length; i++) DrawStationArt(i);
         // Track markers render after moving ships and commute arrows, so the
         // marker remains readable and clickable as a ship crosses the midpoint.
         for (int i = 0; i < Network.Routes.Length; i++)
