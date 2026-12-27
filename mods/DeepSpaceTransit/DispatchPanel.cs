@@ -5,14 +5,14 @@ namespace DeepSpaceTransit;
 
 public sealed partial class TransitPanel
 {
-    private enum Desk { Home, Lines, Advanced, Ships, Interval, Restore }
+    private enum Desk { Home, Lines, Advanced, Ships, Interval, Restore, Upgrade }
     private Desk desk;
     private bool previewFirstShip;
     private QuickRoster quick;
-    private Investment restoreOrder;
+    private Investment lineOrder;
     private Ledger dispatchSource;
     private int displayedLine;
-    private bool EditingFleet => quick?.Changed == true || restoreOrder != null;
+    private bool EditingFleet => quick?.Changed == true || lineOrder != null;
 
     private void ResetDispatch()
     {
@@ -26,7 +26,7 @@ public sealed partial class TransitPanel
     private void CloseAdjustment()
     {
         quick = null;
-        restoreOrder = null;
+        lineOrder = null;
         firstStop = -1;
         desk = Desk.Home;
     }
@@ -36,17 +36,15 @@ public sealed partial class TransitPanel
         if (EditingFleet) return;
         selectedLeg = index;
         firstStop = -1;
-        if (desk == Desk.Interval) quick = new QuickRoster(ledger, day, line.Id, ServiceSpan.Between(line, index, index + 1));
-        else CloseAdjustment();
+        CloseAdjustment();
         Draw();
     }
 
     private void SelectStop(Itinerary line, int index)
     {
-        if (EditingFleet) return;
+        if (EditingFleet || desk != Desk.Interval) return;
         if (firstStop < 0)
         {
-            desk = Desk.Interval;
             quick = null;
             firstStop = index;
             Draw();
@@ -131,7 +129,7 @@ public sealed partial class TransitPanel
         Box(254, 56, 5, 28, color);
         if (desk == Desk.Lines) { DrawLineChoices(); return; }
 
-        var order = quick?.Order ?? restoreOrder;
+        var order = quick?.Order ?? lineOrder;
         var plan = order?.Result ?? traffic;
         DrawStrip(line, plan, quick?.Span ?? default, !EditingFleet && desk is Desk.Home or Desk.Interval);
         DrawImpact(plan, order != null);
@@ -140,29 +138,19 @@ public sealed partial class TransitPanel
             case Desk.Ships: DrawHullPicker(); break;
             case Desk.Interval: DrawInterval(line); break;
             case Desk.Restore: DrawRestore(line); break;
+            case Desk.Upgrade: DrawUpgrade(line); break;
             case Desk.Advanced: DrawAdvanced(line); break;
             default: DrawDispatchHome(line); break;
         }
         string warning = DispatchWarning(line, plan);
         if (notice.Length > 0 || warning.Length > 0)
             Label(17, 447, 924, 32, notice.Length == 0 ? warning : notice, Gold, 15);
+        else if (desk == Desk.Upgrade)
+            Label(17, 447, 924, 32, "各段同时施工，沿用原等级运营。已达标和施工中的航段跳过。", Dim, 15);
         else if (quick?.Span.Full == true)
             Label(17, 447, 924, 32, quick.Changed ? $"调入闲置 {quick.Reused} 艘     新购 {quick.Purchased} 艘     归港 {quick.Returned} 艘" :
                 "优先调入闲置船，缺船再买。减船只归港。", Blue, 15);
-        else
-        {
-            int x = 19;
-            void Key(int tint, string text)
-            {
-                Box(x, 460, 13, 6, tint);
-                Label(x + 20, 449, 93, 28, text, Dim, 14);
-                x += 108;
-            }
-            Key(Teal, "有空座"); Key(Gold, "繁忙"); Key(Coral, "接近满座"); Key(Planned, "无服务");
-            Glyph(TransitGlyph.Population, 453, 454, 18, Coral);
-            Label(478, 449, 129, 28, "未登船", Dim, 14);
-            Label(642, 449, 295, 28, order == null ? "颜色与百分比表示航段上座率" : "试排效果 · 确认后生效", Dim, 14, TextAlignmentOptions.MidlineRight);
-        }
+        else if (order != null) Label(17, 447, 924, 32, "试排效果 · 确认后生效", Dim, 15);
     }
 
     private void DrawLineChoices()
@@ -220,22 +208,45 @@ public sealed partial class TransitPanel
             if (canTurn)
             {
                 var span = new LineOperations(line, traffic).BusySpan(line, selectedLeg);
-                IconButton(TransitGlyph.Spark, 654, 246, 280, 42, "智能调度", () => StartAdvice(span), Teal, Ink, 18);
-                Button(654, 347, 280, 36, "区间往返", () =>
-                {
-                    var existing = ledger.Fleet.Ships.Find(v => v.Line == line.Id && !v.Span.Full &&
-                        v.Span.First <= selectedLeg && v.Span.Last > selectedLeg);
-                    StartInterval(line, existing?.Span ?? span);
-                }, Tile, Blue);
+                IconButton(TransitGlyph.Spark, 654, 296, 280, 42, "智能调度", () => StartAdvice(span), Tile, Blue, 17);
             }
-            Button(654, canTurn ? 296 : 265, 280, 42, idle ? "配备飞船" : "调整配船", () =>
+            Button(654, canTurn ? 246 : 265, 280, 42, idle ? "配备飞船" : "调整配船", () =>
             {
                 desk = Desk.Ships;
                 quick = new QuickRoster(ledger, day, line.Id);
                 Draw();
-            }, canTurn ? Tile : Teal, canTurn ? White : Ink, 17);
+            }, Teal, Ink, 18);
         }
+        int grade = Investment.NextLineGrade(ledger, line.Id);
+        if (grade > 0)
+            Button(654, 347, 280, 36, "整线升级", () =>
+            {
+                try { lineOrder = Investment.UpgradeLine(ledger, day, line.Id, grade); }
+                catch (Exception ex) { Draw(notice: ex.Message); return; }
+                if (lineOrder != null) desk = Desk.Upgrade;
+                Draw();
+            }, Tile, Blue);
         Button(654, 393, 280, 31, "更多设置", () => { desk = Desk.Advanced; Draw(); }, Grid, Dim, 15);
+    }
+
+    private void DrawUpgrade(Itinerary line)
+    {
+        int grade = Investment.NextLineGrade(ledger, line.Id);
+        Label(654, 55, 280, 34, $"整线升级  ·  {lineOrder.TrackCount} 段", White, 19);
+        RouteScene(line.Path[0], line.Path[1], 652, 98, 282, 84, Gold);
+        Label(654, 190, 280, 33, Infrastructure.Tracks[grade], Gold, 21);
+        Label(654, 228, 280, 29, $"每段自营班次   {Traffic.Slots(grade - 1)} → {Traffic.Slots(grade)}", Blue, 16);
+        Label(654, 259, 280, 28, $"每段自营上限   {Traffic.FleetSeats(grade):N0} 座", Dim, 15);
+        Label(654, 296, 280, 29, $"预计 {lineOrder.Nights} 晚完工", Teal, 16);
+        Label(654, 333, 280, 34, $"总价   {lineOrder.Cost:N0} 点", Gold, 19);
+        DispatchConfirm(lineOrder);
+    }
+
+    private void ChooseInterval(Itinerary line)
+    {
+        var existing = ledger.Fleet.Ships.Find(v => v.Line == line.Id && !v.Span.Full &&
+            v.Span.First <= selectedLeg && v.Span.Last > selectedLeg);
+        StartInterval(line, existing?.Span ?? new LineOperations(line, traffic).BusySpan(line, selectedLeg));
     }
 
     private void DrawImpact(Traffic plan, bool preview)
@@ -247,8 +258,8 @@ public sealed partial class TransitPanel
             Label(x + 13, 394, 270, 36, preview ? $"{before:N0} → {after:N0}" : $"{after:N0}", White, 20);
             if (preview) Label(x + 194, 396, 95, 32, Signed(after - before), after < before ? Coral : Teal, 15, TextAlignmentOptions.MidlineRight);
         }
-        Stat(12, "全网预计送达 · 人", traffic.Dispatch ? traffic.Trips : 0, plan.Dispatch ? plan.Trips : 0);
-        Stat(325, "今晚预计入账 · 点", traffic.Payout, plan.Payout);
+        Stat(12, desk == Desk.Upgrade ? "竣工后预计送达 · 人" : "全网预计送达 · 人", traffic.Dispatch ? traffic.Trips : 0, plan.Dispatch ? plan.Trips : 0);
+        Stat(325, desk == Desk.Upgrade ? "竣工后预计日入账 · 点" : "今晚预计入账 · 点", traffic.Payout, plan.Payout);
     }
 
     private string DispatchWarning(Itinerary line, Traffic plan)
@@ -336,7 +347,7 @@ public sealed partial class TransitPanel
             if (ledger.Fleet.Ships.Exists(v => v.Line == line.Id && !v.Span.Full))
                 Button(654, 330, 280, 34, "全部改回全程", () =>
                 {
-                    restoreOrder = Investment.RestoreFullRoster(ledger, day, line);
+                    lineOrder = Investment.RestoreFullRoster(ledger, day, line);
                     quick = null;
                     desk = Desk.Restore;
                     Draw();
@@ -359,7 +370,7 @@ public sealed partial class TransitPanel
         Label(654, 69, 276, 32, "恢复全程", White, 21);
         Picture(TransitArt.ShipStart + 1, 644, 107, 147);
         Label(654, 270, 280, 55, $"本线所有区间船改跑全程\n共 {count} 艘，停站方式不变", Gold);
-        DispatchConfirm(restoreOrder);
+        DispatchConfirm(lineOrder);
     }
 
     private void DispatchConfirm(Investment order)
@@ -377,7 +388,7 @@ public sealed partial class TransitPanel
             try { Ledger.Invest(order); }
             catch (Exception ex) { Draw(notice: ex.Message); return; }
             CloseAdjustment();
-            Draw(notice: "排班已更新");
+            Draw(notice: order.TrackCount > 0 ? $"已开工 {order.TrackCount} 段，预计 {order.Nights} 晚完工" : "排班已更新");
         }, order.Cost > 0 ? Gold : Teal, Ink);
     }
 }

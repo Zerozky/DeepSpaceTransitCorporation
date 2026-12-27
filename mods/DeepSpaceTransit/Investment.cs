@@ -12,10 +12,11 @@ internal sealed partial class Investment
     internal readonly string Name, Detail;
     internal readonly Traffic Result;
     private readonly Action<Ledger> change;
-    private readonly int construction;
+    private readonly int[] construction;
+    internal int TrackCount => construction.Length;
 
     private Investment(Ledger source, int day, string name, string detail, int cost,
-                       Action<Ledger> action, int track = -1)
+                       Action<Ledger> action = null, int[] tracks = null)
     {
         Source = source;
         Day = day;
@@ -23,14 +24,19 @@ internal sealed partial class Investment
         Detail = detail;
         Cost = cost;
         change = action;
-        construction = track;
-        Nights = track < 0 ? 0 : Infrastructure.Nights(source.Lines[track].Grade);
+        construction = tracks ?? Array.Empty<int>();
+        foreach (int id in construction)
+        {
+            int grade = source.Lines[id].Grade;
+            Cost += Infrastructure.Price(Network.Routes[id], grade);
+            Nights = Math.Max(Nights, Infrastructure.Nights(grade));
+        }
         var copy = source.CopyForPlan();
         Apply(copy, true);
         Result = new Traffic(copy, day);
-        if (track >= 0)
+        if (TrackCount == 1)
         {
-            var flow = Result.Lines[track];
+            var flow = Result.Lines[construction[0]];
             Detail = flow.Capacity == 0 ? detail + " · 停运" :
                 $"{detail} · 排班 {flow.Capacity} 座 · 航段 {flow.Cost}/日";
         }
@@ -40,12 +46,14 @@ internal sealed partial class Investment
 
     internal void Apply(Ledger ledger, bool completed)
     {
-        change(ledger);
-        if (construction >= 0 && completed)
+        change?.Invoke(ledger);
+        foreach (int id in construction)
         {
-            var line = ledger.Lines[construction];
-            line.Grade++;
-            line.Remaining = 0;
+            var line = ledger.Lines[id];
+            if (!line.Built || line.Remaining != 0 || line.Grade != Source.Lines[id].Grade)
+                throw new InvalidOperationException("航道状态已变化，请重新试算。");
+            if (completed) line.Grade++;
+            else line.Remaining = Infrastructure.Nights(line.Grade);
         }
     }
 
@@ -88,6 +96,38 @@ internal sealed partial class Investment
             Network.UpgradeCost(level), l => l.Levels[id]++);
     }
 
+    private static bool CanBuild(Service track) => track.Built && track.Remaining == 0 && track.Grade < 4;
+
+    internal static int NextLineGrade(Ledger source, int lineId)
+    {
+        var line = source.Fleet.Route(lineId);
+        int lowest = 4;
+        for (int i = 0; i < line.Path.Length - 1; i++)
+        {
+            var track = source.Lines[line.Edge(i)];
+            if (CanBuild(track)) lowest = Math.Min(lowest, track.Grade);
+        }
+        return lowest == 4 ? 0 : lowest + 1;
+    }
+
+    // Every physical corridor advances at most one grade per project.
+    // Shared track belongs to the network, not to each service using it.
+    internal static Investment UpgradeLine(Ledger source, int day, int lineId, int targetGrade)
+    {
+        if (targetGrade < 2 || targetGrade > 4) throw Ledger.Invalid();
+        var line = source.Fleet.Route(lineId);
+        var tracks = new List<int>();
+        for (int i = 0; i < line.Path.Length - 1; i++)
+        {
+            int id = line.Edge(i);
+            var track = source.Lines[id];
+            if (CanBuild(track) && track.Grade < targetGrade && !tracks.Contains(id)) tracks.Add(id);
+        }
+        if (tracks.Count == 0) return null;
+        return new Investment(source, day, "整线升级", $"{line.Name} · {tracks.Count} 段各升一级", 0,
+            tracks: tracks.ToArray());
+    }
+
     internal static List<Investment> RouteOptions(Ledger source, int day, int id)
     {
         var options = new List<Investment>();
@@ -99,12 +139,11 @@ internal sealed partial class Investment
                 options.Add(Construct(source, day, id));
             return options;
         }
-        if (line.Remaining == 0 && line.Grade < 4)
+        if (CanBuild(line))
         {
             int target = line.Grade + 1;
             options.Add(new Investment(source, day, Infrastructure.Tracks[target],
-                $"{Infrastructure.Minutes(edge, target)} 分 · 自营 {Traffic.Slots(target)} 班",
-                Infrastructure.Price(edge, line.Grade), l => l.Lines[id].Remaining = Infrastructure.Nights(line.Grade), id));
+                $"{Infrastructure.Minutes(edge, target)} 分 · 自营 {Traffic.Slots(target)} 班", 0, tracks: new[] { id }));
         }
         for (int i = 0; i < Infrastructure.Fares.Length; i++)
         {

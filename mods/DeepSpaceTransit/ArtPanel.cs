@@ -93,9 +93,6 @@ internal static class TransitArt
 
 public sealed partial class TransitPanel
 {
-    private static readonly string[] Stages = { "初期", "发展", "繁盛" };
-    private int previewStage;
-
     // One shared, smoothly filtered falloff. Keep the pixel glyphs point-filtered.
     private static Sprite glow;
     private UnityEngine.UI.Image Glow(float cx, float cy, float width, float height, int color)
@@ -150,30 +147,6 @@ public sealed partial class TransitPanel
             int size = Mathf.Min((width - 2 * span) / 2, height);
             Picture(TransitArt.ShipStart + model, x + width / 2 - size, y + (height - size) / 2, size);
         }
-    }
-
-    private void DrawGrowth()
-    {
-        var site = Network.Stations[station];
-        int level = traffic.Areas[station].Level;
-        int current = TransitArt.Stage(level);
-        int family = TransitArt.Station(station, level) - current;
-        Label(652, 58, 200, 28, $"{site.Short}  ·  城市成长", White, 18);
-        IconButton(TransitGlyph.Back, 856, 55, 82, 28, "返回车站", BackToStation, Tile, Blue, 13);
-        Box(650, 92, 288, 216, Ink);
-        Glow(794, 222, 306, 206, 0x195377);
-        StationScene(family + previewStage, 794, 300, 310, 200);
-        Label(660, 96, 200, 23, previewStage == current ? "当前面貌" : "阶段预览", previewStage == current ? Teal : Gold, 14);
-        for (int i = 0; i < 3; i++)
-        {
-            int stage = i;
-            Button(650 + 98 * i, 316, 92, 32, Stages[i] + (i == current ? " · 当前" : ""),
-                () => { previewStage = stage; RefreshStationDetail(); },
-                i == previewStage ? Blue : Tile, i == previewStage ? Ink : White, 14);
-        }
-        Label(654, 354, 280, 28, $"城市 Lv.{level}   {Cities.Titles[level]}    /    {Stages[current]}", Teal);
-        int goal = previewStage == 2 ? 5 : 4;
-        Label(654, 383, 280, 50, $"{Stages[TransitArt.Stage(goal)]}阶段需达到城市 {goal} 级\n人口 {Cities.People[goal]:N0}   岗位 {Cities.Employment[goal]:N0}   繁荣 {Cities.Wealth[goal]}", Dim, 14);
     }
 
     private bool Picture(int index, float x, float y, float size)

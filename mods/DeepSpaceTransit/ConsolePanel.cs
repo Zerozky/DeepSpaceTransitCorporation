@@ -119,11 +119,9 @@ public sealed partial class TransitPanel
             int x = 10 + index * 225;
             bool selected = page == target || target == Page.Data && InData;
             var tab = Skin(Box(x, 4, 220, 37, selected ? 0x21566D : 0x162E47), Finish.Tab);
-            bool returning = target == Page.Data && returnPage.HasValue;
-            Link(tab, returning ? ReturnToData : () => Navigate(target));
-            Glyph(glyph, x + (returning ? 20 : 56), 13, 19, selected ? Teal : Blue);
-            Label(x + (returning ? 47 : 85), 4, 130, 36, title, selected ? Teal : White, 17);
-            if (returning) Label(x + 126, 4, 94, 36, "返回" + DataTitle(returnPage.Value), Gold, 14);
+            Link(tab, target == Page.Data && returnPage.HasValue ? ReturnToData : () => Navigate(target));
+            Glyph(glyph, x + 56, 13, 19, selected ? Teal : Blue);
+            Label(x + 85, 4, 130, 36, title, selected ? Teal : White, 17);
             Box(x + 2, 40, 216, selected ? 3 : 1, selected ? Teal : 0x25405D);
         }
         Tab(0, TransitGlyph.Spark, "经营指南", Page.Guide);
@@ -140,8 +138,8 @@ public sealed partial class TransitPanel
         string tips = page switch
         {
             Page.Guide => "先铺航道，再给线路配船。试算免费，确认后才扣款。\n客流稳定后，点车站进入本站地产。\n入睡时结算，次日到数据中心查看收支。",
-            Page.Map => "拖动空白处移动星图，滚轮缩放。点车站看设施与地产，点大图看成长。\n点编号查看航段。灰色虚线待建，金色短线施工中。\n从本站规划线路时，依次点站会自动补齐路径。",
-            Page.Fleet => "点航段看拥挤程度，点两座车站设置区间往返。下方短线表示区间船。\n配船优先用同型闲置船，不足时才买新船。减船只归港，确认才生效。\n更多设置里可调停站和精细排班。单船操作在我的船库。",
+            Page.Map => "拖动空白处移动星图，滚轮缩放。点车站看设施与地产。\n点编号查看航段。灰色虚线待建，金色短线施工中。\n「来路」显示抵达本站的乘客。点来源看实际路径。「拥堵」按客流需求与容量的比例着色。",
+            Page.Fleet => "滚轮横移线路，点色条看航段。更多设置里可升级全线或选两站设区间。\n配船优先用同型闲置船，不足时才买新船。减船只归港，确认才生效。\n更多设置里可调停站和精细排班。单船操作在我的船库。",
             Page.Report or Page.Assets => "入账为运输净额加地产净租。收支记录按已结算期数统计。\n航段盈利不含船队维护、站内收支和资产交易。\n亏损超过净租时停班，当天只入账净租。",
             Page.Cities or Page.Land => "点站名查看站区。城市可按人口、岗位、增量和繁荣排序。\n近七日只计已结算的记录。星系内部迁移不会增加总人口。\n持续到发、人口和繁荣增长能提高区位租金。",
             _ => "今日预测随调度变化。收支页可切换近 7 期与 28 期记录。\n客流只统计连通站点，换乘分段购票。每位未登船乘客只计一次。\n点拥堵位置查看详情，再到星图或船队处理。"

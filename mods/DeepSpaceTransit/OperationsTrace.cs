@@ -16,6 +16,7 @@ internal sealed class RouteActivity
 // do not need them, and turning them on cannot affect routing or reservations.
 internal sealed class OperationsTrace
 {
+    internal readonly ArrivalMap Arrivals = new();
     private readonly Dictionary<int, RouteActivity> activity = new();
 
     internal OperationsTrace(List<Sailing> runs, LineFlow[] flows)

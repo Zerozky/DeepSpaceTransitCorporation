@@ -39,6 +39,7 @@ internal static partial class Program
     {
         CheckSpans();
         CheckFleetPages();
+        CheckDispatchMotion();
         CheckFleetDecisions();
         Reset(2, 350000);
         Ledger Read() => Ledger.Load(StoreStation.GetDayCounter());
@@ -335,6 +336,56 @@ internal static partial class Program
         Check(!Today().Dispatch && Read().Fleet.Ship(1).Days == 0 && Read().History.Latest.FleetCost == 0 &&
               Cash() == cash, "loss protection cancels fleet charges, history and vessel days together");
         CheckQuickRoster(Rejected);
+    }
+
+    private static void CheckDispatchMotion()
+    {
+        var source = Ledger.Decode(1, null);
+        Investment.OpenItinerary(source, 1, new Itinerary { Name = "北段", Path = new[] { 4, 10, 11, 12, 13, 14, 15 },
+            Express = 1 << 2, Limited = 1 << 4 }).Apply(source, false);
+        var shortTurn = ServiceSpan.Between(source.Fleet.Route(1), 1, 5);
+        foreach (var span in new[] { default, shortTurn })
+        for (int kind = 0; kind < 3; kind++)
+        {
+            var sample = source.CopyForPlan();
+            Investment.Purchase(sample, 1, 1, 1, kind, span: span).Apply(sample, false);
+            var runs = new Traffic(sample, 1).Runs;
+            var motion = DispatchMotion.Build(runs, 1).Single();
+            int start = span.First, end = span.Full ? 6 : span.Last;
+            var dwell = new int[2, end + 1];
+            var previous = motion.At(0);
+            int frame = 0;
+            for (; frame < 3200; frame++)
+            {
+                var now = motion.At(frame / 32d);
+                if (now.outward && !previous.outward) break;
+                if (now.position < start || now.position > end ||
+                    (previous.outward ? now.position < previous.position : now.position > previous.position))
+                    throw new Exception("non-monotone dispatch motion");
+                if (now.position == (int)now.position) dwell[now.outward ? 0 : 1, (int)now.position]++;
+                previous = now;
+            }
+            double cycle = frame / 32d;
+            bool valid = frame < 3200 && motion.At(cycle / 2) == (end, false) && motion.At(cycle) == (start, true);
+            for (int i = start; i <= end; i++)
+            {
+                bool call = kind == 0 || i == start || i == end || i == (kind == 1 ? 2 : 4);
+                // A two-second call includes both endpoints. A fly-through hits only one sample.
+                valid &= dwell[0, i] == (i == end ? 0 : call ? 65 : 1) &&
+                         dwell[1, i] == (i == start ? 0 : call ? 65 : 1);
+            }
+            valid &= motion.At(3.125 + cycle * 1000000) == motion.At(3.125) &&
+                     motion.At(-.125) == motion.At(cycle - .125);
+            Check(valid, $"full/short dispatch dwell, skips, reversals and frame jumps: {start}-{end} class {kind}");
+        }
+        Investment.Purchase(source, 1, 0, 1, 0, 64).Apply(source, false);
+        Investment.Purchase(source, 1, 1, 1, 1, 8, shortTurn).Apply(source, false);
+        var plan = new Traffic(source, 1);
+        var fleet = DispatchMotion.Build(plan.Runs, 1);
+        Check(fleet.Count == 72 && fleet.Select(m => m.Ship).SequenceEqual(plan.Runs.Select(r => r.Ship)) &&
+              fleet.Select(m => (m.At(0), m.At(1), m.At(2))).Distinct().Count() == 72 &&
+              DispatchMotion.Build(plan.Runs, 2).Count == 0,
+            "dispatch retains every ship, staggers both spans and filters by line");
     }
 
     private static void CheckQuickRoster(Action<Action, string> reject)

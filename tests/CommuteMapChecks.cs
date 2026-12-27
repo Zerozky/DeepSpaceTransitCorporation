@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Linq;
 using DeepSpaceTransit;
 
@@ -6,19 +5,40 @@ internal static partial class Program
 {
     private static void CheckCommuteMap()
     {
-        var flows = new List<(int Origin, int Destination, int Riders)>
+        var state = Ledger.Decode(1, null);
+        Investment.OpenItinerary(state, 1, new Itinerary { Name = "干线", Path = new[] { 1, 0, 2 } }).Apply(state, false);
+        Investment.OpenItinerary(state, 1, new Itinerary { Name = "支线", Path = new[] { 0, 4, 10, 11 } }).Apply(state, false);
+        foreach (var line in state.Fleet.Routes)
+            state.Fleet.Ships.Add(new Vessel { Id = state.Fleet.NextShip++, Line = line.Id, Model = 2 });
+        var t = new Traffic(state, 1, analyze: true);
+        var map = t.Operations.Arrivals;
+        var loads = new int[t.Lines.Length];
+        var combined = new int[loads.Length];
+        bool matches = true, split = true;
+        for (int station = 0; station < t.Stops.Length; station++)
         {
-            (2, 1, 8), (1, 2, 8), (3, 2, 12), (2, 4, 6), (5, 2, 7),
-            (6, 7, 20), (8, 7, 20), (7, 6, 15), (8, 6, 11), (8, 5, 9)
-        };
-        var ranked = CommuteMap.Rank(flows);
-        Check(ranked.Take(3).SequenceEqual(new[] { (6, 7, 20), (8, 7, 20), (7, 6, 15) }) &&
-            flows[0] == (2, 1, 8), "commute map ranks directional flow by riders with stable station tie-breaks");
-        var focus = CommuteMap.Select(ranked, 2);
-        Check(focus.Take(4).SequenceEqual(new[] { (3, 2, 12), (1, 2, 8), (2, 1, 8), (5, 2, 7) }) &&
-            focus.Distinct().Count() == 8 && focus.Count == 8 &&
-            CommuteMap.Select(ranked, -1).SequenceEqual(CommuteMap.Select(ranked, 42)) &&
-            CommuteMap.Select(CommuteMap.Rank(new (int, int, int)[0]), 2).Count == 0,
-            "commute map shows at most eight unique arrows and favors flows in both directions at the selected station");
+            var rows = map.Sources(station, loads);
+            matches &= rows.Sum(r => r.riders) == t.Stops[station].Exits &&
+                rows.SequenceEqual(rows.OrderByDescending(r => r.riders).ThenBy(r => r.origin));
+            var byOrigin = new int[loads.Length];
+            foreach (var row in rows)
+            {
+                map.Sources(station, byOrigin, row.origin);
+                for (int i = 0; i < loads.Length; i++) { combined[i] += byOrigin[i]; loads[i] -= byOrigin[i]; }
+            }
+            split &= loads.All(n => n == 0);
+        }
+        Check(t.Transfers > 0 && t.Through > 0 && t.Trips > t.Served[0] && matches && split &&
+            combined.SequenceEqual(t.Lines.Select(l => l.Riders)),
+            "all arrival sources and their real shared paths balance every destination and segment, across purposes and transfers");
+        var run = t.Runs[0];
+        var through = new Ride(run, 0, 2, 1, 2);
+        var reverse = new ArrivalMap();
+        reverse.Append(through, 2);
+        reverse.Finish(2, 1);
+        var origins = reverse.Sources(1, loads);
+        Check(origins.Count == 1 && origins[0] == (2, 1) && loads.Sum() == 2 &&
+            run.Edges.All(id => loads[id] == 1) && reverse.Sources(2, loads).Count == 0 && loads.Sum() == 0,
+            "reverse through service highlights both physical tracks and an unrelated destination clears the overlay");
     }
 }

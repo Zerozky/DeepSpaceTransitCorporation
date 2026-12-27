@@ -71,15 +71,14 @@ public sealed partial class TransitPanel
         target.color = Color.clear;
         Link(target, () => select(id), art);
 
-        int tint = network || layer == Layer.Services ? White : LayerColor(id, true);
+        int tint = network || layer == Layer.Arrivals ? White : LayerColor(id, true);
         if (tint == Planned) tint = Dim;
         string metric = planning ? "" : layer switch
         {
             Layer.Cities => area.Population.ToString("N0"),
             Layer.Price => ledger.Land.LandPrice(id).ToString("N0"),
             Layer.Riders => stop.Used.ToString("N0"),
-            Layer.Congestion => stop.Blocked.ToString("N0"),
-            Layer.Commute => stop.Commuters.ToString("N0"),
+            Layer.Congestion => CongestionText(id, true),
             _ => ""
         };
         Detail(Glow(x, y + 34, 188, 44, Ink));
@@ -111,7 +110,7 @@ public sealed partial class TransitPanel
             Layer.Price => $"地价 {ledger.Land.LandPrice(id):N0} 点 / 宗",
             Layer.Riders => $"预计到发与换乘 {stop.Used:N0} / {stop.Capacity:N0}",
             Layer.Congestion => $"预计因航站满载流失 {stop.Blocked:N0} 人",
-            Layer.Commute => $"预计到站通勤 {stop.Commuters:N0} 人",
+            Layer.Arrivals => "点选为目的站",
             _ => $"{Speciality(id)}  ·  L{area.Level}  ·  人口 {area.Population:N0}"
         };
         Hint(target, $"{location.Name}  ·  {location.Zone}\n{info}");

@@ -5,7 +5,7 @@ namespace DeepSpaceTransit;
 public sealed partial class TransitPanel
 {
     private int parcel;
-    private enum StationDetail { Overview, City, Estate, Growth }
+    private enum StationDetail { Overview, City, Estate }
     private StationDetail stationDetail;
 
     private void ResetStationDetail()
@@ -44,11 +44,6 @@ public sealed partial class TransitPanel
     private bool DrawStationDetail()
     {
         if (stationDetail == StationDetail.Overview) return false;
-        if (stationDetail == StationDetail.Growth)
-        {
-            DrawGrowth();
-            return true;
-        }
         if (stationDetail == StationDetail.City)
         {
             DrawCityDetails(station, RefreshStationDetail, true);

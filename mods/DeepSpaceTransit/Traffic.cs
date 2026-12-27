@@ -59,8 +59,10 @@ internal sealed partial class Traffic
         (grade switch { 2 => 180, 3 => 600, 4 => 4000, _ => 100 }) + 50) / 100;
 
     // Local shuttles have a reserved timetable. Additional slots serve private ships.
-    internal static int Slots(int grade) => grade switch { 1 => 10, 2 => 22, 3 => 42, 4 => 72, _ => 0 };
-    internal static int MaxCapacity(int grade) => Seats(2, grade) + Slots(grade) * Fleet.LargestHull;
+    internal static int Slots(int grade) => grade switch { 1 => 10, 2 => 40, 3 => 64, 4 => 96, _ => 0 };
+    // Extra departures for smaller ships must stay inside the v13 passenger limits.
+    internal static int FleetSeats(int grade) => grade switch { 1 => 4800, 2 => 10560, 3 => 20160, 4 => 34560, _ => 0 };
+    internal static int MaxCapacity(int grade) => Seats(2, grade) + FleetSeats(grade);
 
     internal static int OperatingCost(Route route, int frequency, int grade = 1) =>
         (route.Expenses * (frequency switch { 0 => 55, 1 => 100, _ => 155 }) + 50) / 100 +
@@ -326,6 +328,7 @@ internal sealed partial class Traffic
             int next = ride.Other(a);
             if (Operations != null)
             {
+                Operations.Arrivals.Append(ride, a);
                 var activity = Operations.Get(run);
                 if (activity != null)
                 {
@@ -360,6 +363,7 @@ internal sealed partial class Traffic
             }
             dirty |= Full(a);
         }
+        Operations?.Arrivals.Finish(group.Origin, b);
         if (diverted) Diverted++;
         if (group.Purpose == 0)
         {

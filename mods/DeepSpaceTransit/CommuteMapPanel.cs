@@ -1,102 +1,124 @@
-using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace DeepSpaceTransit;
 
 public sealed partial class TransitPanel
 {
-    private Action refreshCommuteArrows;
-    private List<(int Origin, int Destination, int Riders)> rankedCommutes;
-    private TMP_Text commuteLegend;
-    private int displayedCommuteStation = int.MinValue;
-    private string commuteSummary;
+    private readonly List<Image> arrivalRails = new();
+    private readonly int[] arrivalLoads = new int[Network.Routes.Length];
+    private readonly bool[] onArrivalPath = new bool[Network.Stations.Length];
+    private List<(int origin, int riders)> sources;
+    private int arrivalOrigin = -1, arrivalPage, arrivalStation = -1;
 
-    private void ClearCommuteOverlay()
+    private void RefreshArrivals()
     {
-        refreshCommuteArrows = null;
-        rankedCommutes = null;
-        commuteLegend = null;
-        commuteSummary = "";
-        displayedCommuteStation = int.MinValue;
-    }
-
-    private void BeginCommuteOverlay()
-    {
-        rankedCommutes = CommuteMap.Rank(traffic.CommuteFlows);
-        refreshCommuteArrows = CaptureRegion(DrawCommuteArrows);
-    }
-
-    private void RefreshCommuteOverlay()
-    {
-        if (refreshCommuteArrows != null && displayedCommuteStation != (route < 0 ? station : -1))
-            refreshCommuteArrows();
-    }
-
-    private void DrawCommuteArrows()
-    {
-        displayedCommuteStation = route < 0 ? station : -1;
-        var links = CommuteMap.Select(rankedCommutes, displayedCommuteStation);
-        if (links.Count == 0)
+        if (arrivalStation != station)
         {
-            commuteSummary = "当前方案暂无站间通勤";
+            arrivalStation = station;
+            arrivalOrigin = -1;
+            arrivalPage = 0;
         }
-        else
+        sources = traffic.Dispatch ? traffic.Operations.Arrivals.Sources(station, arrivalLoads, arrivalOrigin) : new();
+        if (arrivalOrigin >= 0 && !sources.Exists(s => s.origin == arrivalOrigin))
         {
-            int peak = rankedCommutes[0].Riders;
-            for (int i = links.Count - 1; i >= 0; i--)
+            arrivalOrigin = -1;
+            if (traffic.Dispatch) sources = traffic.Operations.Arrivals.Sources(station, arrivalLoads);
+        }
+        System.Array.Clear(onArrivalPath, 0, onArrivalPath.Length);
+        int peak = 1;
+        foreach (int n in arrivalLoads) peak = Mathf.Max(peak, n);
+        for (int i = 0; i < arrivalRails.Count; i++)
+        {
+            var rail = arrivalRails[i];
+            rail.enabled = traffic.Dispatch && arrivalLoads[i] > 0;
+            if (!rail.enabled) continue;
+            var edge = Network.Routes[i];
+            onArrivalPath[edge.A] = onArrivalPath[edge.B] = true;
+            float weight = Mathf.Sqrt(arrivalLoads[i] / (float)peak);
+            rail.color = Color.Lerp(Tint(0x356D87), Tint(Teal), weight);
+            var rect = rail.rectTransform;
+            rect.sizeDelta = new Vector2(rect.sizeDelta.x, 10 + 28 * weight);
+            ScaleTrack((rail, RailStyle.Service));
+        }
+        if (arrivalOrigin >= 0) LightStation(arrivalOrigin, true, true);
+        LabelArrivalPath();
+    }
+
+    private void LabelArrivalPath()
+    {
+        for (int i = 0; i < stations.Count; i++)
+        {
+            bool end = i == station || i == arrivalOrigin;
+            bool via = arrivalOrigin >= 0 && onArrivalPath[i];
+            var name = stations[i].name;
+            name.enabled = end || (via ? mapZoom >= .28f : mapZoom >= CaptionZoom);
+            if (!name.enabled) continue;
+            name.color = Tint(i == station ? Teal : i == arrivalOrigin ? Gold : via || arrivalOrigin < 0 ? White : Dim);
+            float scale = end || via ? Mathf.Max(1, (end ? .85f : .73f) / mapZoom) : 1;
+            name.rectTransform.localScale = Vector3.one * scale;
+            var p = MapLayout.Stations[i];
+            name.rectTransform.anchoredPosition = new Vector2(p.x, -p.y - 22 - 12 * scale);
+        }
+    }
+
+    private void FrameArrival()
+    {
+        var p = MapLayout.Stations[station];
+        int left = p.x, right = p.x, top = p.y, bottom = p.y;
+        void Include(int id)
+        {
+            var stop = MapLayout.Stations[id];
+            left = Mathf.Min(left, stop.x);
+            right = Mathf.Max(right, stop.x);
+            top = Mathf.Min(top, stop.y);
+            bottom = Mathf.Max(bottom, stop.y);
+        }
+        for (int i = 0; i < arrivalLoads.Length; i++)
+            if (arrivalLoads[i] != 0)
             {
-                var link = links[i];
-                var from = MapLayout.Stations[link.Origin];
-                var to = MapLayout.Stations[link.Destination];
-                var a = new Vector2(from.x, from.y);
-                var b = new Vector2(to.x, to.y);
-                var direction = (b - a).normalized;
-                // Reverse pairs use opposite sides of the axis. End arrows stop
-                // outside the station scenes even when the line is nearly horizontal.
-                var offset = new Vector2(-direction.y, direction.x) * 12;
-                float Trim(Vector2 travel, int id)
-                {
-                    int roof = MapLayout.AboveTrack(TransitArt.Station(id, traffic.Areas[id].Level));
-                    return Mathf.Min(
-                        (62 - Mathf.Sign(travel.x) * offset.x) / Mathf.Max(.001f, Mathf.Abs(travel.x)),
-                        ((travel.y < 0 ? roof : 46) - Mathf.Sign(travel.y) * offset.y) / Mathf.Max(.001f, Mathf.Abs(travel.y)));
-                }
-                a += direction * Trim(direction, link.Origin) + offset;
-                b += offset - direction * Trim(-direction, link.Destination);
-                float available = Vector2.Dot(b - a, direction);
-                if (available < 6) continue;
-                float weight = Mathf.Sqrt((float)link.Riders / peak);
-                float size = Mathf.Min(14 + weight * 9, available * .65f);
-                float width = Mathf.Min(3 + 6 * weight, size * .45f);
-                // The arrow texture is centred, so move its tip to the end of
-                // the visible gap and stop the shaft inside its broad base.
-                var head = b - direction * (size / 2);
-                b -= direction * (size * .78f);
-                float length = (b - a).magnitude;
-                var center = (a + b) / 2;
-                bool related = link.Origin == displayedCommuteStation || link.Destination == displayedCommuteStation;
-                int color = related ? Gold : 0x6A9ABF;
-                var rotation = Quaternion.Euler(0, 0, -Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg);
-                Box(center.x - length / 2, center.y - width / 2, length, width, color)
-                    .rectTransform.localRotation = rotation;
-                Glyph(TransitGlyph.Arrow, head.x - size / 2, head.y - size / 2, size, color)
-                    .rectTransform.localRotation = rotation;
+                Include(Network.Routes[i].A);
+                Include(Network.Routes[i].B);
             }
-            var strongest = links[0];
-            bool local = strongest.Origin == displayedCommuteStation || strongest.Destination == displayedCommuteStation;
-            commuteSummary = $"{(local ? "本站" : "全网")}最大方向  {Network.Stations[strongest.Origin].Short} → " +
-                $"{Network.Stations[strongest.Destination].Short}  {strongest.Riders:N0} 人";
-        }
-        if (commuteLegend != null) commuteLegend.text = CommuteLegendText;
+        var center = new Vector2(MapLayout.Width - left - right, top + bottom - MapLayout.Height) * (.5f * mapZoom);
+        float zoom = Mathf.Min(ViewWidth / (right - left + 220), ViewHeight / (bottom - top + 230));
+        PositionMap(Mathf.Clamp(zoom, Overview, 1.05f), center);
     }
 
-    private string CommuteLegendText => (!traffic.Dispatch && traffic.Expenses > 0 ? "停班前计划 · " : "") +
-        commuteSummary + "   ·   箭头指向就业站，线宽表示人数";
-
-    private void DrawCommuteLegend()
+    private void DrawArrivals()
     {
-        commuteLegend = Label(18, 433, 604, 14, CommuteLegendText, Dim, 12);
+        const int rows = 7;
+        void Select(int origin)
+        {
+            arrivalOrigin = origin;
+            if (origin < 0) arrivalPage = 0;
+            refreshSelection();
+            FrameArrival();
+        }
+        int arrivals = traffic.Dispatch ? traffic.Stops[station].Exits : 0;
+        Label(652, 55, 282, 34, $"抵达{AnalysisStation(station)}   {arrivals:N0} 人", White, 20);
+        Button(652, 96, 284, 34, "全部来源", () => Select(-1), arrivalOrigin < 0 ? Teal : Tile, arrivalOrigin < 0 ? Ink : Blue);
+        if (sources.Count == 0)
+        {
+            StationScene(TransitArt.Station(station, traffic.Areas[station].Level), 793, 295, 254, 138);
+            Label(654, 320, 279, 54, traffic.Dispatch ? "本站暂无到达乘客，点其他站查看" : "今日尚无航班", Dim, 15, TextAlignmentOptions.Midline);
+            return;
+        }
+        int pages = (sources.Count + rows - 1) / rows;
+        arrivalPage = Mathf.Clamp(arrivalPage, 0, pages - 1);
+        for (int i = 0; i < rows && i + arrivalPage * rows < sources.Count; i++)
+        {
+            var (id, count) = sources[i + arrivalPage * rows];
+            int y = 138 + i * 37;
+            bool active = id == arrivalOrigin;
+            Button(652, y, 284, 34, "", () => Select(active ? -1 : id), active ? 0x295775 : Grid);
+            Box(656, y + 31, Mathf.Max(2, 276f * count / sources[0].riders), 2, active ? Gold : Teal);
+            Label(663, y, 156, 30, "从 " + AnalysisStation(id), active ? Gold : White, 15);
+            Label(817, y, 108, 30, $"{count:N0} 人", active ? Gold : Teal, 15, TextAlignmentOptions.MidlineRight);
+        }
+        Label(653, 402, 157, 28, arrivalOrigin < 0 ? "点来源看路径" : AnalysisStation(arrivalOrigin) + " → " + AnalysisStation(station), Dim, 14);
+        Pager(811, 403, arrivalPage, pages, p => { arrivalPage = p; refreshSelection(); });
     }
 }

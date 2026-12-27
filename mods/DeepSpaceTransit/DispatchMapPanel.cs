@@ -2,46 +2,59 @@ using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace DeepSpaceTransit;
 
+public sealed class RouteWheel : MonoBehaviour, IScrollHandler
+{
+    internal Action<float> Move;
+    public void OnScroll(PointerEventData e)
+    {
+        float delta = e.scrollDelta.y != 0 ? -e.scrollDelta.y : e.scrollDelta.x;
+        if (delta == 0) return;
+        Move(delta);
+        e.Use();
+    }
+}
+
 public sealed partial class TransitPanel
 {
-    private const int StripLegs = 4;
+    private const int StripLegs = 3;
     private int stripStart, selectedLeg = -1, dispatchFocus = -1, firstStop = -1;
-    private readonly List<(RectTransform icon, int from, int to, float offset, float speed, int lane)> dispatchIcons = new();
-    private float stripLeft, stripStep;
+    private readonly List<(RectTransform icon, DispatchMotion motion)> dispatchIcons = new();
+    private RectTransform dispatchContent, stripThumb;
+    private float stripLeft, stripStep, visibleStart;
+    private int stripLength;
 
     internal static int StripWindow(int segments, int leg) =>
         Math.Clamp(leg - 1, 0, Math.Max(0, segments - StripLegs));
 
-    // Positions are visits, not station IDs. A loop has two distinct visits
-    // to its terminus and a short service must reverse at its own endpoints.
-    internal static float ShuttlePosition(int first, int last, float phase)
-    {
-        float span = last - first;
-        float t = phase % (span * 2);
-        return first + (t <= span ? t : span * 2 - t);
-    }
+    internal static int Roll(int segments, int start, float delta) =>
+        Math.Clamp(start + Math.Sign(delta) * Math.Max(1, (int)Math.Round(Math.Abs(delta))), 0, Math.Max(0, segments - StripLegs));
 
     private void AnimateDispatch()
     {
-        if (dispatchIcons.Count == 0) return;
+        if (dispatchContent == null) return;
+        if (visibleStart != stripStart)
+        {
+            visibleStart = Mathf.MoveTowards(visibleStart, stripStart, Time.unscaledDeltaTime * 9);
+            PositionStrip();
+        }
         float now = Time.unscaledTime;
-        ulong occupied = 0;
         foreach (var item in dispatchIcons)
         {
-            float t = now * item.speed + item.offset;
-            float step = ShuttlePosition(item.from, item.to, t);
-            float x = stripLeft + (step - stripStart) * stripStep;
-            if (x < 42 || x > 598) { item.icon.localScale = Vector3.zero; continue; }
-            int slot = (int)((x - 42) / 26) + 2 + item.lane * 28;
-            if ((occupied & (1UL << slot)) != 0) { item.icon.localScale = Vector3.zero; continue; }
-            occupied |= 31UL << (slot - 2);
-            bool outward = t % (2 * (item.to - item.from)) < item.to - item.from;
-            item.icon.anchoredPosition = new Vector2(x, item.lane == 0 ? -144 : -298);
-            item.icon.localScale = new Vector3(outward ? 1 : -1, 1, 1);
+            var (step, forward) = item.motion.At(now);
+            item.icon.anchoredPosition = new Vector2(stripLeft + step * stripStep, forward ? -17 : -40);
+            item.icon.localScale = new Vector3(forward ? 1 : -1, 1, 1);
         }
+    }
+
+    private void PositionStrip()
+    {
+        dispatchContent.anchoredPosition = new Vector2(dispatchContent.sizeDelta.x / 2 - visibleStart * stripStep, -94);
+        stripThumb.anchoredPosition = new Vector2(26 + 586f * visibleStart / stripLength + stripThumb.sizeDelta.x / 2, -350);
     }
 
     private static int StripTint(Traffic plan, int edge)
@@ -54,16 +67,12 @@ public sealed partial class TransitPanel
 
     private void DrawStrip(Itinerary line, Traffic plan, ServiceSpan span, bool interactive)
     {
-        int legs = line.Path.Length - 1;
+        int legs = stripLength = line.Path.Length - 1;
         int shown = Math.Min(StripLegs, legs);
-        stripStart = Math.Clamp(stripStart, 0, legs - shown);
-        int end = stripStart + shown;
-        int left = shown switch { 1 => 135, 2 => 99, _ => 76 };
-        stripLeft = left;
-        stripStep = (640 - left * 2f) / shown;
-        int X(int i) => left + (int)Math.Round((i - stripStart) * stripStep);
-        int Begin(ServiceSpan s) => s.Full ? 0 : s.First;
-        int End(ServiceSpan s) => s.Full ? legs : s.Last;
+        visibleStart = stripStart = Math.Clamp(stripStart, 0, legs - shown);
+        stripLeft = shown == 1 ? 133 : 67;
+        stripStep = (614 - stripLeft * 2) / shown;
+        int X(int i) => (int)Math.Round(stripLeft + i * stripStep);
         var shortLeg = new bool[legs];
         int full = 0, partial = 0;
         foreach (var run in plan.Runs)
@@ -77,103 +86,96 @@ public sealed partial class TransitPanel
                 for (int i = section.First; i < section.Last; i++) shortLeg[i] = true;
             }
         }
-        Surface(12, 94, 614, 264, 0x0A223B);
-        Box(14, 96, 610, 260, Blue).sprite = Sky();
-        Label(26, 99, 330, 26, line.Paused ? "已暂停" : $"全程 {full} 艘     区间 {partial} 艘", White, 16);
-        if (legs > shown)
+        var parent = board;
+        var skyBox = Box(12, 94, 614, 264, Blue);
+        skyBox.sprite = Sky();
+        skyBox.raycastTarget = true;
+        skyBox.gameObject.AddComponent<RouteWheel>().Move = delta => stripStart = Roll(legs, stripStart, delta);
+        board = skyBox.rectTransform;
+        var viewport = Box(0, 30, 614, 188, Ink);
+        viewport.color = Color.clear;
+        viewport.gameObject.AddComponent<RectMask2D>();
+        board = viewport.rectTransform;
+        dispatchContent = Place("航线", 0, 0, 614 + (legs - shown) * stripStep, 188);
+        board = dispatchContent;
+        void Target(int x, int y, int w, int h, Action action)
         {
-            void Pan(int direction)
-            {
-                stripStart = Math.Clamp(stripStart + direction * shown, 0, legs - shown);
-                Draw();
-            }
-            if (stripStart > 0) Button(419, 99, 38, 27, "<", () => Pan(-1));
-            Label(458, 99, 112, 27, $"站 {stripStart + 1}–{end + 1} / {legs + 1}", Blue, 14, TextAlignmentOptions.Midline);
-            if (end < legs) Button(574, 99, 38, 27, ">", () => Pan(1));
+            var hit = Box(x, y, w, h, Ink);
+            hit.color = Color.clear;
+            Link(hit, action);
         }
-
-        for (int i = stripStart; i < end; i++)
+        bool choosing = interactive && desk == Desk.Interval;
+        for (int i = 0; i < legs; i++)
         {
             int index = i, edge = line.Edge(i), x = X(i), width = X(i + 1) - x, center = x + width / 2;
             var f = plan.Lines[edge];
             int color = StripTint(plan, edge);
-            if (i == selectedLeg) Glow(center, 215, width + 42, 71, 0x385676);
-            Box(x, 201, width, 34, color).sprite = RailArt.Get(RailStyle.Double);
-            if (interactive)
-            {
-                var hit = Box(center - 27, 188, 54, 80, Ink);
-                hit.color = Color.clear;
-                Link(hit, () => SelectLeg(line, index));
-            }
-            string load = plan.Dispatch && f.Capacity > 0 ? $"{LineOperations.Load(f.Riders, f.Capacity)}%" : "—";
-            Label(center - 32, 240, 64, 24, load, color, 14, TextAlignmentOptions.Midline);
-            if (i == selectedLeg) Box(center - 18, 263, 36, 2, color);
+            bool selected = !span.Full && i >= span.First && i < span.Last;
+            if (i == selectedLeg) Glow(center, 104, width + 28, 92, 0x345976);
+            Box(x, 89, width, 32, color).sprite = RailArt.Get(RailStyle.Double);
+            if (selected || shortLeg[i])
+                Box(x, 111, width, 12, selected ? Gold : Teal).sprite = RailArt.Get(RailStyle.Service);
             if (f.Blocked > 0 && plan.Dispatch)
             {
                 int waiting = f.Blocked < 100 ? 1 : f.Blocked < 500 ? 2 : 3;
                 for (int j = 0; j < waiting; j++)
-                    Glyph(TransitGlyph.Population, center - waiting * 6 + 12 * j, 188, 13, Coral);
+                    Glyph(TransitGlyph.Population, center - waiting * 7 + 14 * j, 73, 15, Coral);
             }
-            bool selected = !span.Full && i >= span.First && i < span.Last;
-            if (selected || shortLeg[i])
+            string load = plan.Dispatch && f.Capacity > 0 ? $"{LineOperations.Load(f.Riders, f.Capacity)}%" : "—";
+            bool focus = i == selectedLeg || selected;
+            if (focus) Skin(Box(x + 2, 151, width - 4, 34, White), Finish.Key);
+            Skin(Box(x + 5, 154, width - 10, 28, color), Finish.Key);
+            Label(x + 5, 153, width - 10, 30, load, Ink, 16, TextAlignmentOptions.Midline);
+            if (interactive && !choosing)
             {
-                int ink = selected ? Gold : Teal;
-                Box(x, 287, width, 22, ink).sprite = RailArt.Get(RailStyle.Service);
-                if (i == stripStart || !shortLeg[i - 1] || selected && i == span.First) Box(x - 2, 292, 4, 12, ink);
-                if (i + 1 == end || !shortLeg[i + 1] || selected && i + 1 == span.Last) Box(X(i + 1) - 2, 292, 4, 12, ink);
+                Target(x, 151, width, 37, () => SelectLeg(line, index));
+                Target(x + 49, 55, width - 98, 96, () => SelectLeg(line, index));
             }
         }
-
-        for (int i = stripStart; i <= end; i++)
+        for (int i = 0; i <= legs; i++)
         {
             int visit = i, id = line.Path[i], x = X(i);
             bool pin = firstStop == i || !span.Full && (i == span.First || i == span.Last);
-            if (pin) Glow(x, 211, 128, 119, 0x9E7234);
-            int size = shown < 3 ? 166 : 110;
-            StationScene(TransitArt.Station(id, plan.Areas[id].Level), x, 234, size, 76);
-            if (interactive && legs > 1)
-            {
-                var hit = Box(x - 38, 157, 76, 110, Ink);
-                hit.color = Color.clear;
-                Link(hit, () => SelectStop(line, visit));
-            }
-            Label(x - 44, 237, 88, 27, Network.Stations[id].Short, pin ? Gold : White, 15, TextAlignmentOptions.Midline);
+            if (pin) Glow(x, 94, 138, 112, 0x9E7234);
+            StationScene(TransitArt.Station(id, plan.Areas[id].Level), x, 120, 131, 70);
+            string name = Network.Stations[id].Short;
+            Label(x - 67, 120, 134, 28, name, pin ? Gold : White, 16, TextAlignmentOptions.Midline);
             if (plan.Dispatch && plan.Stops[id].Blocked > 0)
-                Label(x - 43, 261, 86, 20, "站内拥堵", Coral, 12, TextAlignmentOptions.Midline);
+                Glyph(TransitGlyph.Population, x + name.Length * 8 + 3, 127, 14, Coral);
+            if (interactive)
+                Target(x - 49, 50, 98, 100, () =>
+                {
+                    if (choosing) SelectStop(line, visit);
+                    else SelectLeg(line, Math.Min(visit, legs - 1));
+                });
         }
-        if (span.Full && partial == 0)
-            Label(22, 283, 594, 29, legs == 1 ? "两站直达" : firstStop >= 0 ? "再点一站，确定往返区间" :
-                interactive ? "点航段看客流   ·   点两站设区间" : "全程运行", Dim, 14, TextAlignmentOptions.Midline);
-
-        // The lower strip is also a direct jump to any part of a long route.
+        if (plan.Dispatch)
+            foreach (var motion in DispatchMotion.Build(plan.Runs, line.Id))
+            {
+                var ship = motion.Ship;
+                var icon = Vessel(ship.Model, 62, ship.Span.Full ? Blue : Gold, ship.Class);
+                dispatchIcons.Add((icon, motion));
+            }
+        board = skyBox.rectTransform;
+        Label(14, 2, 320, 27, line.Paused ? "已暂停" : $"全程 {full} 艘     区间 {partial} 艘", White, 16);
+        string tip = choosing ? firstStop < 0 ? "点两站划区间" : "再点一站" :
+            legs > shown ? interactive ? "滚轮横移   ·   点色条定位" : "滚轮横移" : interactive ? "点色条选择航段" : "";
+        Label(311, 2, 289, 27, tip, Blue, 14, TextAlignmentOptions.MidlineRight);
         for (int i = 0; i < legs; i++)
         {
-            int index = i, x = 27 + 584 * i / legs, width = 27 + 584 * (i + 1) / legs - x;
-            Box(x, 329, width - 2, 7, StripTint(plan, line.Edge(i)));
-            if (i >= stripStart && i < end) Box(x, 341, width, 2, Blue);
-            if (!span.Full && i >= span.First && i < span.Last) Box(x, 321, width, 3, Gold);
-            if (i == selectedLeg) Box(x + width / 2 - 2, 326, 4, 13, White);
-            var hit = Box(x, 318, width, 33, Ink);
-            hit.color = Color.clear;
-            Link(hit, () =>
+            int index = i, x = 14 + 586 * i / legs, width = 14 + 586 * (i + 1) / legs - x;
+            Box(x, 229, width - 2, 19, StripTint(plan, line.Edge(i)));
+            if (i == selectedLeg) Box(x + width / 2 - 2, 227, 4, 23, White);
+            if (!span.Full && i >= span.First && i < span.Last) Box(x, 223, width, 3, Gold);
+            Target(x, 219, width, 44, () =>
             {
                 stripStart = StripWindow(legs, index);
-                if (interactive && firstStop < 0) SelectLeg(line, index);
-                else Draw();
+                if (interactive && !choosing) SelectLeg(line, index);
             });
         }
-        if (!plan.Dispatch) return;
-        int drawn = 0;
-        foreach (var run in plan.Runs)
-        {
-            if (run.Route.Id != line.Id) continue;
-            var s = run.Ship.Span;
-            if (End(s) <= stripStart || Begin(s) >= end) continue;
-            float offset = 2f * (End(s) - Begin(s)) * ((drawn * .618034f) % 1);
-            var sprite = Vessel(run.Ship.Model, s.Full ? 72 : 63, s.Full ? Blue : Teal, -1);
-            dispatchIcons.Add((sprite, Begin(s), End(s), offset, .46f * run.Ship.Spec.Speed / 100, s.Full ? 0 : 1));
-            if (++drawn == 48) break;
-        }
+        board = parent;
+        stripThumb = Box(0, 0, 586f * shown / legs, 4, Blue).rectTransform;
+        PositionStrip();
         AnimateDispatch();
     }
 }

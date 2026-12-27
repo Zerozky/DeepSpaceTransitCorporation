@@ -132,7 +132,9 @@ public sealed partial class TransitPanel
             ShowFleetPage(FleetPage.Ships);
         }, Blue, Ink);
         IconButton(TransitGlyph.Purchase, 798, 303, 135, 35, "采购配船", () => { ShowFleetPage(FleetPage.Shop); }, Teal, Ink);
-        Button(654, 396, 279, 30, "撤销线路并让配船归港", () => PreviewFleet(() => Investment.Withdraw(ledger, day, line.Id)), Tile, Coral, 15);
+        if (line.Path.Length > 2 && !line.Paused)
+            Button(654, 396, 135, 30, "区间往返", () => ChooseInterval(line), Tile, Blue, 15);
+        Button(798, 396, 135, 30, "撤销线路", () => PreviewFleet(() => Investment.Withdraw(ledger, day, line.Id)), Tile, Coral, 15);
         Button(654, 350, 135, 34, "运营分析", () => { analysisOpen = true; Draw(); }, Tile, Blue, 15);
         if (line.Path.Length > 2)
             Button(798, 350, 135, 34, "精细排班", StartTurns, Tile, Blue, 15);

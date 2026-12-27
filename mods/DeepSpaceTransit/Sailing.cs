@@ -166,11 +166,16 @@ internal sealed partial class Traffic
             FleetCost += run.Maintenance;
         }
 
-        // Keep the local timetable intact. When departures exceed available
-        // slots, each vessel gets the same fraction of its scheduled seat-km.
-        // Round down so the corridor cannot exceed its physical ceiling.
+        // Every service using the same physical corridor shares both limits.
+        // Local shuttles retain their reserved capacity outside the fleet pool.
+        var quota = new (long Planned, long Carry)[Lines.Length];
         foreach (var run in Runs)
-            foreach (int id in run.Edges) Lines[id].Departures += run.Departures;
+            for (int k = 0; k < run.Edges.Length; k++)
+            {
+                int id = run.Edges[k];
+                Lines[id].Departures += run.Departures;
+                quota[id].Planned += run.Quota[k];
+            }
         for (int id = 0; id < Lines.Length; id++)
         {
             var flow = Lines[id];
@@ -189,20 +194,23 @@ internal sealed partial class Traffic
             }
             Expenses += flow.Cost;
         }
-        // Carry fractional seats on each edge, including quotas above one seat.
-        // The sum must equal floor(total scheduled seats * slots / departures).
-        var remainder = new int[Lines.Length];
+        // Apply the tighter ratio once. Carry fractions between ships so
+        // total seats = min(fleet limit, floor(planned * allowed / requested)).
         foreach (var run in Runs)
             for (int k = 0; k < run.Edges.Length; k++)
             {
                 int edge = run.Edges[k];
                 var flow = Lines[edge];
-                int slots = Slots(flow.Grade);
-                if (flow.Departures > slots)
+                int allowed = Math.Min(flow.Departures, Slots(flow.Grade));
+                int seats = FleetSeats(flow.Grade);
+                ref var pool = ref quota[edge];
+                if (flow.Departures > allowed || pool.Planned > seats)
                 {
-                    long scaled = (long)run.Quota[k] * slots + remainder[edge];
-                    remainder[edge] = (int)(scaled % flow.Departures);
-                    run.Quota[k] = (int)(scaled / flow.Departures);
+                    bool seatLimit = pool.Planned * allowed > (long)seats * flow.Departures;
+                    long denominator = seatLimit ? pool.Planned : flow.Departures;
+                    long scaled = (long)run.Quota[k] * (seatLimit ? seats : allowed) + pool.Carry;
+                    pool.Carry = scaled % denominator;
+                    run.Quota[k] = (int)(scaled / denominator);
                 }
                 flow.Capacity += run.Quota[k];
             }

@@ -70,6 +70,7 @@ public sealed partial class TransitPanel : MonoBehaviour
         mapOffset = FocusMap(2);
         citySort = CitySort.People;
         cityDetail = CityDetail.Analysis;
+        arrivalOrigin = -1;
         layer = Layer.Network;
         ranking = Ranking.Forecast;
         route = -1;
@@ -195,6 +196,7 @@ public sealed partial class TransitPanel : MonoBehaviour
     private void SelectStation(int id)
     {
         ResetStationDetail();
+        if (station != id) arrivalOrigin = -1;
         station = id;
         route = -1;
         if (refreshSelection != null) { refreshSelection(); return; }
@@ -283,11 +285,11 @@ public sealed partial class TransitPanel : MonoBehaviour
             return;
         }
         if (choice.HasValue) { DrawInvestment(choice.Value); return; }
-        Action redraw = null;
-        redraw = CaptureRegion(() => DrawMap(() => { ClearMotion(); redraw(); }));
+        DrawMap();
         void Details()
         {
-            if (route < 0) DrawStation();
+            if (layer == Layer.Arrivals) DrawArrivals();
+            else if (route < 0) DrawStation();
             else DrawRoute();
         }
         var refresh = CaptureRegion(Details);
@@ -307,8 +309,6 @@ public sealed partial class TransitPanel : MonoBehaviour
                 Button(732, 452, 214, 28, $"未登船 {traffic.Missed:N0} 人   查看拥堵", () => Navigate(Page.Flow), Tile, Gold, 14);
         }
     }
-
-    private int ColorOf(int id) => traffic.Lines[id].Blocked > 0 ? Coral : ledger.Lines[id].Running ? Teal : ledger.Lines[id].Built ? Gold : Planned;
 
 
     private const int Coral = 0xFF9686;
@@ -441,25 +441,16 @@ public sealed partial class TransitPanel : MonoBehaviour
         int id = station, level = ledger.Levels[id];
         var s = Network.Stations[id];
         var area = traffic.Areas[id];
-        int stage = TransitArt.Stage(area.Level);
         Label(650, 54, 120, 28, s.Name, White, 18);
-        void Growth()
-        {
-            previewStage = stage;
-            stationDetail = StationDetail.Growth;
-            RefreshStationDetail();
-        }
-        Button(770, 55, 66, 25, "看成长", Growth, Tile, Gold, 14);
-        Button(842, 55, 44, 25, "城市", () => OpenCityDetail(id), Tile, Blue, 14);
-        Button(892, 55, 44, 25, "地产", () => OpenEstateDetail(id), Tile, Teal, 14);
-        var scene = Surface(648, 86, 291, 142, 0x081C36);
-        Link(scene, Growth);
+        Button(796, 55, 67, 25, "城市", () => OpenCityDetail(id), Tile, Blue, 14);
+        Button(869, 55, 67, 25, "地产", () => OpenEstateDetail(id), Tile, Teal, 14);
+        Surface(648, 86, 291, 142, 0x081C36);
         Box(650, 88, 287, 138, Blue).sprite = Sky();
         Glow(794, 174, 300, 158, 0x195476);
         Box(762, 227, 64, 2, Blue);
         StationScene(TransitArt.Station(id, area.Level), 794, 224, 310, 134);
         var stop = traffic.Stops[id];
-        Button(654, 235, 280, 27, $"{Stages[stage]}    {s.Zone} · {s.Industry}    客流 >", () => { page = Page.Flow; Draw(); }, Grid, Gold, 14);
+        Button(654, 235, 280, 27, $"{s.Zone} · {s.Industry}    客流 >", () => { page = Page.Flow; Draw(); }, Grid, Gold, 14);
         if (level > 0)
         {
             Label(656, 267, 282, 25, $"Lv.{level}     吞吐 {stop.Used:N0} / {stop.Capacity:N0}", White, 17);
@@ -518,7 +509,7 @@ public sealed partial class TransitPanel : MonoBehaviour
             }, Tile, Blue, 15);
             if (service > 0)
                 Button(772, 226, 162, 28, "调配飞船", () => ManageLine(service, edge: id), Tile, Teal, 15);
-            Label(654, 261, 280, 20, $"自营班次  {flow.Departures} / {Traffic.Slots(line.Grade)}", Blue, 15);
+            Label(654, 261, 280, 20, $"自营 {flow.Departures}/{Traffic.Slots(line.Grade)} 班   上限 {Traffic.FleetSeats(line.Grade):N0} 座", Blue, 14);
         }
         else
         {

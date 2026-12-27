@@ -2,39 +2,61 @@ using System.Collections.Generic;
 
 namespace DeepSpaceTransit;
 
-internal static class CommuteMap
+// Record the edges actually reserved, including non-stop stretches and rerouting
+// after a vehicle fills up. Store each distinct path only once per OD pair.
+internal sealed class ArrivalMap
 {
-    internal static List<(int Origin, int Destination, int Riders)> Rank(
-        IEnumerable<(int Origin, int Destination, int Riders)> flows)
+    internal sealed class Path
     {
-        var ranked = new List<(int Origin, int Destination, int Riders)>(flows);
-        ranked.Sort((a, b) =>
-        {
-            int result = b.Riders.CompareTo(a.Riders);
-            if (result == 0) result = a.Origin.CompareTo(b.Origin);
-            if (result == 0) result = a.Destination.CompareTo(b.Destination);
-            return result;
-        });
-        return ranked;
+        internal readonly int[] Edges;
+        internal int Riders;
+        internal Path(List<int> edges) { Edges = edges.ToArray(); }
     }
 
-    internal static List<(int Origin, int Destination, int Riders)> Select(
-        List<(int Origin, int Destination, int Riders)> ranked, int station)
+    private readonly Dictionary<(int from, int to), List<Path>> journeys = new();
+    private readonly List<int> legs = new();
+
+    internal void Append(Ride ride, int from)
     {
-        const int MaxArrows = 8, LocalArrows = 4;
-        var selected = new List<(int Origin, int Destination, int Riders)>(MaxArrows);
-        if (station >= 0)
-            foreach (var link in ranked)
-            {
-                if (link.Origin != station && link.Destination != station) continue;
-                selected.Add(link);
-                if (selected.Count == LocalArrows) break;
-            }
-        foreach (var link in ranked)
+        for (int i = ride.Start; i < ride.End; i++)
+            legs.Add(ride.Run.Edges[from == ride.A ? i : ride.End - 1 - (i - ride.Start)]);
+    }
+
+    internal void Finish(int from, int to)
+    {
+        if (!journeys.TryGetValue((from, to), out var paths))
+            journeys[(from, to)] = paths = new List<Path>();
+        foreach (var path in paths)
         {
-            if (selected.Count == MaxArrows) break;
-            if (!selected.Contains(link)) selected.Add(link);
+            if (path.Edges.Length != legs.Count) continue;
+            int i = 0;
+            while (i < legs.Count && legs[i] == path.Edges[i]) i++;
+            if (i != legs.Count) continue;
+            path.Riders++;
+            legs.Clear();
+            return;
         }
-        return selected;
+        paths.Add(new Path(legs) { Riders = 1 });
+        legs.Clear();
+    }
+
+    internal List<(int origin, int riders)> Sources(int destination, int[] loads, int select = -1)
+    {
+        System.Array.Clear(loads, 0, loads.Length);
+        var result = new List<(int origin, int riders)>();
+        for (int id = 0; id < Network.Stations.Length; id++)
+        {
+            if (!journeys.TryGetValue((id, destination), out var paths)) continue;
+            int total = 0;
+            foreach (var path in paths)
+            {
+                total += path.Riders;
+                if (select < 0 || id == select)
+                    foreach (int edge in path.Edges) loads[edge] += path.Riders;
+            }
+            result.Add((id, total));
+        }
+        result.Sort((a, b) => a.riders == b.riders ? a.origin.CompareTo(b.origin) : b.riders.CompareTo(a.riders));
+        return result;
     }
 }

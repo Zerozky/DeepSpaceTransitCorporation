@@ -11,16 +11,18 @@ internal static partial class Program
             Enumerable.Range(0, n).All(i =>
             {
                 int start = TransitPanel.StripWindow(n, i);
-                return start >= 0 && start <= i && i < start + 4 && start + Math.Min(n, 4) <= n;
+                return start >= 0 && start <= i && i < start + 3 && start + Math.Min(n, 3) <= n;
             })), "fleet diagram can reach every segment up to a 31-stop loop");
-        Check(Enumerable.Range(0, 240).All(i =>
+        Check(Enumerable.Range(1, Itinerary.MaxStops - 1).All(n =>
         {
-            float t = i / 4f;
-            float position = TransitPanel.ShuttlePosition(3, 7, t);
-            return position >= 3 && position <= 7 &&
-                position == TransitPanel.ShuttlePosition(3, 7, t + 8) &&
-                (i % 16 != 0 || position == (i % 32 == 0 ? 3 : 7));
-        }), "animated short service reverses at both chosen visits and stays within its interval");
+            int end = Math.Max(0, n - 3);
+            return TransitPanel.Roll(n, 0, 1) == Math.Min(1, end) &&
+                   TransitPanel.Roll(n, end, 3) == end && TransitPanel.Roll(n, 0, -1) == 0 &&
+                   TransitPanel.Roll(n, end, -0.1f) == Math.Max(0, end - 1);
+        }), "wheel movement steps through the route, works on a touchpad and clamps at each end");
+        Check(TransitPanel.Pressure(320, 30, 1000) == 35 && TransitPanel.Pressure(1000, 30, 1000) == 103 &&
+            TransitPanel.Pressure(1000, 200, 1000) == 120 && TransitPanel.Pressure(0, 0, 0) < 0,
+            "congestion reports demand relative to shared capacity, with no divide by zero");
         var styles = Enum.GetValues<RailStyle>();
         int BrightRails(RailStyle style)
         {

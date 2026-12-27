@@ -50,7 +50,7 @@ internal static partial class Program
 
     private static void RoutingFingerprint()
     {
-        // v0.14.0 reference from exhaustive ride scans with DirectIndex disabled. Review any intentional model changes before updating.
+        // v0.20.0 reference from exhaustive ride scans with DirectIndex disabled. Review any intentional model changes before updating.
         var rng = new Random(902);
         using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
         void Add(int value) => hash.AppendData(BitConverter.GetBytes(value));
@@ -84,8 +84,8 @@ internal static partial class Program
             foreach (var f in t.Lines) { Add(f.Riders); Add(f.Revenue); Add(f.Blocked); }
             foreach (var r in t.Runs) { Add(r.Boardings); Add(r.Receipts); foreach (int u in r.Used) Add(u); }
         }
-        Check(Convert.ToHexString(hash.GetHashAndReset()) == "920AF789A7539BD732DFE84064DCED1EBBE7BCC3DECBE992E22AEF6887E8E268",
-            "180 mixed schedules match v0.14.0 exhaustive routing, fares, passengers and blocked resources (seed 902)");
+        Check(Convert.ToHexString(hash.GetHashAndReset()) == "F5E730EA32B8159F8CC309D969989575FA1E9D3B9F3513E50D220F1E7458698A",
+            "180 mixed schedules match v0.20.0 exhaustive routing, fares, passengers and blocked resources (seed 902)");
     }
 
     private static void Benchmark()

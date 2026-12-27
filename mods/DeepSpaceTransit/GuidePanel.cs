@@ -26,14 +26,13 @@ public sealed partial class TransitPanel
 
     private void Navigate(Page target)
     {
-        if (target is Page.Map or Page.Fleet) RememberData();
+        if (target is Page.Guide or Page.Map or Page.Fleet) RememberData();
         ResetDispatch();
         ResetStationDetail();
         draft = null;
         turns = null;
         adviceView = null;
         analysisOpen = false;
-        if (target == Page.Guide) returnPage = null;
         if (target == Page.Assets && page == Page.Guide) { ranking = Ranking.Forecast; assetPage = 0; route = -1; }
         if (target == Page.Land) { SelectDistrict(station); return; }
         if (target == Page.Flow)
@@ -77,6 +76,7 @@ public sealed partial class TransitPanel
         page = Page.Map;
         station = id;
         route = edge;
+        if (layer == Layer.Arrivals) layer = Layer.Network;
         if (estate) stationDetail = StationDetail.Estate;
         mapZoom = LocalZoom;
         mapOffset = edge < 0 ? FocusMap(id) : (FocusMap(id) + FocusMap(Network.Routes[edge].Other(id))) * .5f;
