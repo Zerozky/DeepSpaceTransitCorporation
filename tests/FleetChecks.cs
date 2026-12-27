@@ -334,6 +334,92 @@ internal static partial class Program
             "cancelled service separates planned passengers from actual outcomes");
         Check(!Today().Dispatch && Read().Fleet.Ship(1).Days == 0 && Read().History.Latest.FleetCost == 0 &&
               Cash() == cash, "loss protection cancels fleet charges, history and vessel days together");
+        CheckQuickRoster(Rejected);
+    }
+
+    private static void CheckQuickRoster(Action<Action, string> reject)
+    {
+        Reset(1, 5000);
+        var source = Ledger.Decode(1, null);
+        Investment.OpenItinerary(source, 1, new Itinerary { Name = "甲", Path = new[] { 1, 0, 2, 3 } }).Apply(source, false);
+        Investment.Configure(source, 1, new Itinerary { Name = "乙", Path = new[] { 1, 0 } }).Apply(source, false);
+        var line = source.Fleet.Route(1);
+        var span = ServiceSpan.Between(line, 0, 2);
+        var other = ServiceSpan.Between(line, 1, 3);
+        void Add(int model, int route, int kind, ServiceSpan run = default) =>
+            Investment.Purchase(source, 1, model, route, kind, span: run).Apply(source, false);
+        Add(1, 1, 1);
+        Add(1, 1, 2, span);
+        Add(2, 1, 2);
+        Add(2, 1, 1, other);
+        Add(0, 0, 0);
+        Add(0, 2, 2);
+        source.Fleet.Ship(1).Days = 1;
+        source.Fleet.Ship(1).Earnings = 27;
+        var original = source.Encode();
+        ModHelper.SetModData(Ledger.ModId, Ledger.Key, original);
+        var draft = new QuickRoster(source, 1, 1);
+        Check(!draft.CanMove(0, -1), "quick return cannot take another line's ship or a berthed ship");
+        draft.Move(0, 1);
+        Check(draft.Order.Cost == 0 && draft.Reused == 1 && draft.Purchased == 0 && draft.Ships[4].Line == 1,
+            "quick add prefers a matching idle hull");
+        draft.Move(0, 1);
+        draft.Move(3, 1);
+        draft.Move(1, -1);
+        Check(draft.ReturnedShort == 0 && draft.Ships[0].Line == 0 && draft.Ships[1].Span.Equals(span),
+            "quick return prefers a full run over a newer short turn");
+        draft.Move(1, -1);
+        var mixed = draft.Order;
+        Check(draft.Purchased == 2 && draft.Reused == 1 && draft.Returned == 2 && draft.ReturnedShort == 1 &&
+              mixed.Cost == 600 && draft.Count(0) == 2 && draft.Count(1) == 0 && draft.Count(2) == 2,
+            "mixed draft charges list price for new ships only");
+        reject(() => draft.Move(1, -1), "quick roster cannot exceed the model count");
+        Check(draft.Order == mixed && !draft.CanMove(-1, 1) && !draft.CanMove(0, 2), "invalid move retains last quote");
+        draft.Move(1, 1);
+        draft.Move(0, -1);
+        draft.Move(3, -1);
+        draft.Move(0, -1);
+        draft.Move(1, 1);
+        Check(!draft.Changed && draft.Ships.Count == 6 && draft.Ships[1].Class == 2 && draft.Ships[1].Span.Equals(span) &&
+              source.Encode() == original && Ledger.Load(1).Encode() == original, "interleaved undo restores exact assignments");
+
+        var turn = new QuickRoster(source, 1, 1, span);
+        turn.Move(-1, 1);
+        turn.Move(-1, 1);
+        var shift = turn.Order;
+        Check(turn.Full == 0 && turn.Short == 3 && !turn.CanMove(-1, 1) && !turn.CanMove(0, 1) && shift.Cost == 0 &&
+              turn.Ships[3].Span.Equals(other) && turn.Ships.Select(v => v.Class).SequenceEqual(source.Fleet.Ships.Select(v => v.Class)),
+            "single short-turn count preserves classes, overlapping runs and other lines");
+        turn.Move(-1, -1);
+        turn.Move(-1, -1);
+        Check(!turn.Changed && turn.Full == 2 && turn.Short == 1, "short turn fully reversible");
+        turn.Move(-1, -1);
+        Check(turn.Short == 0 && turn.Full == 3 && !turn.CanMove(-1, -1) && turn.Ships[1].Span.Full &&
+              turn.Ships[1].Class == 2, "short turn can restore an existing limited ship");
+        var preview = source.CopyForPlan();
+        shift.Apply(preview, false);
+        var shifted = Ledger.Decode(1, preview.Encode());
+        Check(shifted.Fleet.Ships.Take(3).All(v => v.Span.Equals(span)) && shifted.Fleet.Ship(4).Span.Equals(other) &&
+              new Traffic(shifted, 1).Payout == shift.Result.Payout, "short-turn quote survives later edits and reload");
+        var exhausted = source.CopyForPlan();
+        exhausted.Fleet.NextShip = int.MaxValue;
+        var reuseOnly = new QuickRoster(exhausted, 1, 1);
+        reuseOnly.Move(0, 1);
+        Check(!reuseOnly.CanMove(0, 1) && reuseOnly.Reused == 1, "exhausted ship IDs still permit reuse but block purchases");
+
+        PlayerStore.Instance.playerCash = mixed.Cost - 1;
+        reject(() => Ledger.Invest(mixed), "insufficient cash rejects purchases and free roster changes together");
+        PlayerStore.Instance.playerCash = 5000;
+        Ledger.Invest(mixed);
+        var actual = Ledger.Load(1);
+        var fleet = actual.Fleet;
+        Check(PlayerStore.Instance.GetCash() == 4400 && fleet.NextShip == 9 && fleet.Ships.Count == 8 &&
+              fleet.Ship(1).Earnings == 27 && fleet.Ships.Take(2).All(v => v.Line == 0 && v.Class == 0 && v.Span.Full) &&
+              fleet.Ship(5).Line == 1 && fleet.Ship(6).Line == 2 && fleet.Ship(6).Class == 2 &&
+              fleet.Ship(7).Model == 0 && fleet.Ship(8).Model == 3 && new Traffic(actual, 1).Payout == mixed.Result.Payout,
+            "saved mixed quote survives later edits, preserves other lines and matches payout");
+        reject(() => Ledger.Invest(shift), "stale short turn cannot overwrite a newer mixed roster");
+        reject(() => Ledger.Invest(mixed), "mixed roster cannot charge twice");
     }
 
     private static void CheckFleetDecisions()

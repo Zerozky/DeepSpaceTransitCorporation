@@ -133,6 +133,10 @@ internal static partial class Program
         int[] outside = { line.Edge(0), line.Edge(3) };
         int Seats(Traffic quote, int edge) => quote.Dispatch ? quote.Lines[edge].Capacity : 0;
         var first = advice.Options[0];
+        Check(first.Span.Equals(focus) && first.Ships == 1 && advice.Options[1].Ships == 2 &&
+            advice.Full.Span.Full && advice.Full.Ships == 2 && advice.Full.Name == "全部恢复全程" &&
+            advice.Options.All(o => o.Detail.Contains("艘") && !o.Detail.Contains("交路")),
+            "dispatch previews identify the affected stations, ships and full-line restoration");
         Check(first.Name == focus.Title(line) && first.Payout == result.Payout && first.Trips == (result.Dispatch ? result.Trips : 0) &&
             first.SeatChange == outside.Sum(edge => Seats(result, edge) - Seats(baseline, edge)) &&
             first.OuterChanges.All(change => outside.Contains(change.Edge)),
@@ -145,6 +149,51 @@ internal static partial class Program
             .OrderByDescending(o => o.Trips).ThenByDescending(o => o.Payout).FirstOrDefault();
         Check(advice.MostTrips == busiest && (busiest == null || advice.MostTripsOrder.Result.Trips == busiest.Trips),
             "rider priority requires more delivered passengers while preserving outer service");
+        var balanced = Ledger.Decode(day, before);
+        advice.BalancedOrder.Apply(balanced, false);
+        var reloaded = Ledger.Decode(day, balanced.Encode());
+        var actual = new Traffic(reloaded, day);
+        Check(advice.Balanced == first && first.Payout > baseline.Payout && first.Trips > baseline.Trips &&
+            reloaded.Fleet.Ships.Count(ship => ship.Span.Equals(first.Span)) == first.Ships &&
+            actual.Payout == first.Payout && actual.Trips == first.Trips && state.Encode() == before,
+            "balanced dispatch improves both measures and reproduces its forecast after applying and reloading the quote");
+
+        TurnaroundAdvice Compare(Ledger company, out Traffic current)
+        {
+            current = new Traffic(company, day, analyze: true);
+            var options = new TurnaroundAdvice();
+            foreach (int _ in options.Evaluate(company, day, current, line.Id, focus)) { }
+            return options;
+        }
+        var tradeoff = Ledger.Decode(day, before);
+        tradeoff.Fleet.Ships.RemoveAll(ship => ship.Span.Full && ship.Id != 1);
+        tradeoff.Fleet.Ships[0].Model = 2;
+        var keep = Compare(tradeoff, out var current);
+        Check(keep.Recommended != null && keep.Recommended.Trips < current.Trips &&
+            keep.Balanced == null && keep.BalancedOrder == null,
+            "balanced dispatch keeps the schedule when higher income would mean fewer deliveries");
+
+        var returnToFull = Ledger.Decode(day, before);
+        returnToFull.Fleet.Ships.RemoveAll(ship => ship.Id == 4 || ship.Class == 1);
+        foreach (var ship in returnToFull.Fleet.Ships) ship.Model = 1;
+        var restore = Compare(returnToFull, out var previous);
+        Check(restore.Full.Payout > previous.Payout && restore.Full.Trips == previous.Trips &&
+            restore.Balanced == restore.Full && restore.BalancedOrder == restore.FullOrder,
+            "balanced dispatch can restore all ships when income improves and deliveries stay level");
+
+        var competing = Ledger.Decode(day, before);
+        competing.Fleet.Ships.RemoveAll(ship => ship.Class == 2);
+        foreach (var ship in competing.Fleet.Ships.Where(ship => ship.Span.Full)) ship.Class = 2;
+        var relative = Compare(competing, out _);
+        Check(relative.Recommended.Payout > relative.MostTrips.Payout && relative.Recommended.Trips < relative.MostTrips.Trips &&
+            relative.Balanced == relative.MostTrips,
+            "balanced dispatch can favor a larger relative increase in deliveries over maximum income");
+        foreach (var ship in competing.Fleet.Ships.Where(ship => ship.Span.Full)) ship.Model = 2;
+        var tie = Compare(competing, out var basis);
+        Check((tie.Recommended.Payout - tie.MostTrips.Payout) * basis.Trips ==
+            (tie.MostTrips.Trips - tie.Recommended.Trips) * basis.Payout &&
+            tie.Recommended.Ships < tie.MostTrips.Ships && tie.Balanced == tie.Recommended,
+            "equal relative gains favor moving fewer ships");
         var restored = Ledger.Decode(day, before);
         advice.FullOrder.Apply(restored, false);
         var onReload = new Traffic(Ledger.Decode(day, restored.Encode()), day);
@@ -163,16 +212,15 @@ internal static partial class Program
             city.Jobs = outer ? 500 : 60000;
             sparse.Levels[stop] = 3;
         }
-        var sparseBaseline = new Traffic(sparse, day, analyze: true);
-        var sparseAdvice = new TurnaroundAdvice();
-        foreach (int _ in sparseAdvice.Evaluate(sparse, day, sparseBaseline, line.Id, focus)) { }
+        var sparseAdvice = Compare(sparse, out var sparseBaseline);
         Check(sparseAdvice.Options.Any(option => option.Dispatch && option.Payout > sparseBaseline.Payout && option.LostService > 0) &&
-            sparseAdvice.Recommended == null, "a profitable short turn that zeros an outer corridor stays visible but is never recommended");
+            sparseAdvice.Recommended == null && sparseAdvice.Balanced == null && sparseAdvice.BalancedOrder == null,
+            "a profitable short turn that zeros an outer corridor stays visible but is never recommended");
 
         line.Paused = true;
-        var paused = new TurnaroundAdvice();
-        foreach (int _ in paused.Evaluate(state, day, new Traffic(state, day, analyze: true), line.Id, focus)) { }
-        Check(paused.Options.Count == 1 && paused.Recommended == null && paused.FullOrder != null,
+        var paused = Compare(state, out _);
+        Check(paused.Options.Count == 1 && paused.Recommended == null && paused.Balanced == null &&
+            paused.BalancedOrder == null && paused.FullOrder != null,
             "a paused line offers full restoration without recommending a zero-gain schedule");
     }
 }

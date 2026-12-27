@@ -7,6 +7,20 @@ internal static partial class Program
 {
     private static void CheckArt()
     {
+        Check(Enumerable.Range(1, Itinerary.MaxStops - 1).All(n =>
+            Enumerable.Range(0, n).All(i =>
+            {
+                int start = TransitPanel.StripWindow(n, i);
+                return start >= 0 && start <= i && i < start + 4 && start + Math.Min(n, 4) <= n;
+            })), "fleet diagram can reach every segment up to a 31-stop loop");
+        Check(Enumerable.Range(0, 240).All(i =>
+        {
+            float t = i / 4f;
+            float position = TransitPanel.ShuttlePosition(3, 7, t);
+            return position >= 3 && position <= 7 &&
+                position == TransitPanel.ShuttlePosition(3, 7, t + 8) &&
+                (i % 16 != 0 || position == (i % 32 == 0 ? 3 : 7));
+        }), "animated short service reverses at both chosen visits and stays within its interval");
         var styles = Enum.GetValues<RailStyle>();
         int BrightRails(RailStyle style)
         {

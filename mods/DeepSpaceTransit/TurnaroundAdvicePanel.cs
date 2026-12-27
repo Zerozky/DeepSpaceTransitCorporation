@@ -6,13 +6,25 @@ namespace DeepSpaceTransit;
 
 public sealed partial class TransitPanel
 {
+    private enum Goal { Balance, Profit, Riders }
+
     private sealed class AdviceView
     {
         internal Ledger Source;
         internal Turnaround Entry;
         internal TurnaroundAdvice Advice;
         internal TurnaroundAdvice.Option Selected;
-        internal bool RidersFirst;
+        internal Goal Goal;
+        internal bool Details, CreatedEntry;
+        internal int PreviousLeg, PreviousStart;
+        internal TurnaroundAdvice.Option Choice => Goal switch
+        {
+            Goal.Profit => Advice.Recommended, Goal.Riders => Advice.MostTrips, _ => Advice.Balanced
+        };
+        internal Investment Order => Goal switch
+        {
+            Goal.Profit => Advice.RecommendedOrder, Goal.Riders => Advice.MostTripsOrder, _ => Advice.BalancedOrder
+        };
         internal string Error;
     }
 
@@ -20,6 +32,7 @@ public sealed partial class TransitPanel
 
     private void StartAdvice(ServiceSpan focus)
     {
+        bool createdEntry = turns == null || adviceView?.CreatedEntry == true;
         if (turns == null)
         {
             turns = new Turnaround(ledger.Fleet, fleetLine, focus);
@@ -28,7 +41,12 @@ public sealed partial class TransitPanel
             previewKind = fleetKind;
             choosingPattern = false;
         }
-        var request = new AdviceView { Source = ledger, Entry = turns };
+        var request = new AdviceView
+        {
+            Source = ledger, Entry = turns, CreatedEntry = createdEntry,
+            PreviousLeg = adviceView?.PreviousLeg ?? selectedLeg,
+            PreviousStart = adviceView?.PreviousStart ?? stripStart
+        };
         adviceView = request;
         StartCoroutine(ComputeAdvice(request, traffic, day, focus));
         Draw();
@@ -54,8 +72,17 @@ public sealed partial class TransitPanel
             yield break;
         }
         request.Advice = advice;
-        request.Selected = advice.Recommended;
+        request.Selected = request.Choice;
+        CenterAdvice(request);
         Draw();
+    }
+
+    private void CenterAdvice(AdviceView request)
+    {
+        var span = request.Choice?.Span ?? request.Entry.Span;
+        int legs = ledger.Fleet.Route(request.Entry.Line).Path.Length - 1;
+        selectedLeg = span.Full ? Math.Clamp(selectedLeg, 0, legs - 1) : span.First;
+        stripStart = StripWindow(legs, selectedLeg);
     }
 
     private void DrawAdvice(Itinerary line, string notice)
@@ -64,7 +91,10 @@ public sealed partial class TransitPanel
         void Back()
         {
             adviceView = null;
-            if (request.Source != ledger) turns = new Turnaround(ledger.Fleet, line.Id, default);
+            selectedLeg = request.PreviousLeg;
+            stripStart = request.PreviousStart;
+            if (request.CreatedEntry) turns = null;
+            else if (request.Source != ledger) turns = new Turnaround(ledger.Fleet, line.Id, default);
             Draw();
         }
         void Apply(Investment order)
@@ -74,12 +104,11 @@ public sealed partial class TransitPanel
             adviceView = null;
             AfterFleetOrder(order);
             analysisOpen = false;
-            Draw(notice: "已应用交路，新的排班即时生效。");
+            Draw(notice: "已应用新排班。");
         }
-        Label(16, 53, 420, 33, line.Name + " · 智能交路推荐", Fleet.Color(line.Color), 19);
-        IconButton(TransitGlyph.Back, 802, 55, 130, 30, "返回调度", Back, Tile, Blue);
-        Label(16, 448, 926, 30, notice.Length > 0 ? notice :
-            "模拟今日全网运营。外围为本线路小交路覆盖范围以外的航段，座位按航段累加。", notice.Length > 0 ? Gold : Dim, 14);
+        Label(16, 52, 226, 34, line.Name, Fleet.Color(line.Color), 19);
+        IconButton(TransitGlyph.Back, 838, 55, 100, 30, "返回", Back, Tile, Blue);
+        if (notice.Length > 0) Label(16, 448, 926, 30, notice, Gold, 14);
         if (request.Source != ledger || request.Error != null)
         {
             Label(16, 106, 886, 32, request.Source != ledger ? "经营状况已变化，请重新试算。" : request.Error, Gold);
@@ -93,33 +122,73 @@ public sealed partial class TransitPanel
         var advice = request.Advice;
         if (advice == null)
         {
-            Label(16, 106, 614, 32, "正在试算不同交路的全网客流、入账和外围座位…", Teal);
+            Label(16, 106, 614, 32, "正在比较不同跑法…", Teal);
+            return;
+        }
+
+        void PickGoal(int x, string label, Goal goal)
+        {
+            bool chosen = request.Goal == goal;
+            Button(x, 55, 118, 31, label, () =>
+            {
+                request.Goal = goal;
+                request.Selected = request.Choice;
+                CenterAdvice(request);
+                Draw();
+            }, chosen ? Teal : Tile, chosen ? Ink : White, 15);
+        }
+        PickGoal(250, "均衡运营", Goal.Balance);
+        PickGoal(378, "收益优先", Goal.Profit);
+        PickGoal(506, "客流优先", Goal.Riders);
+        Button(649, 55, 177, 30, request.Details ? "返回推荐" : "比较全部方案", () =>
+        {
+            request.Details = !request.Details;
+            Draw();
+        }, Tile, Blue, 15);
+
+        var choice = request.Choice;
+        var order = request.Order;
+        if (!request.Details)
+        {
+            var plan = order?.Result ?? traffic;
+            DrawStrip(line, plan, choice?.Span ?? default, false);
+            DrawImpact(plan, order != null);
+            var ship = ledger.Fleet.Ships.Find(v => v.Line == line.Id);
+            Glow(792, 170, 302, 138, 0x255677);
+            Picture(TransitArt.ShipStart + (ship?.Model ?? 0), 653, 98, 141);
+            if (choice == null)
+            {
+                Label(654, 236, 278, 34, "建议保持现状", White, 21);
+                Label(654, 278, 278, 64, request.Goal == Goal.Balance ?
+                    "没有找到能兼顾收入和客流的更好排班。" : "没有找到能改善当前目标的排班。", Dim);
+                Button(654, 376, 280, 42, "保留原排班", Back, Teal, Ink);
+            }
+            else
+            {
+                Label(654, 219, 278, 32, choice.Name, Gold, 20);
+                Label(654, 256, 278, 30, choice.Span.Full ? $"调回 {choice.Ships} 艘区间船" :
+                    $"调 {choice.Ships} 艘船在这段往返", White, 17);
+                int less = choice.OuterChanges.FindAll(c => c.After < c.Before).Count;
+                Label(654, 293, 278, 33, less == 0 ? "沿途运力未减少" : $"区间外有 {less} 段座位减少", less > 0 ? Gold : Blue, 15);
+                Label(654, 334, 278, 28, "沿用现有飞船，无需购船", Teal, 15);
+                Button(654, 379, 98, 40, "取消", Back, Tile, Blue);
+                Button(763, 379, 171, 40, "采用方案", () => Apply(order), Teal, Ink, 17);
+            }
+            if (notice.Length == 0)
+                Label(16, 448, 926, 30, request.Goal == Goal.Balance ?
+                    "均衡运营   ·   不减少送达和入账，保留外围服务" : "按今日全网客流试排   ·   确认前不改动现有班次", Dim, 15);
             return;
         }
 
         CaptureRegion(refresh =>
         {
-            var choice = request.RidersFirst ? advice.MostTrips : advice.Recommended;
-            var order = request.RidersFirst ? advice.MostTripsOrder : advice.RecommendedOrder;
-            void Goal(int x, string label, bool riders)
-            {
-                bool on = request.RidersFirst == riders;
-                Button(x, 55, 113, 30, label, () =>
-                {
-                    request.RidersFirst = riders;
-                    request.Selected = riders ? advice.MostTrips : advice.Recommended;
-                    refresh();
-                }, on ? Teal : Tile, on ? Ink : White, 15);
-            }
-            Goal(454, "收益优先", false);
-            Goal(575, "送达优先", true);
             var baseline = traffic;
             int baselineTrips = baseline.Dispatch ? baseline.Trips : 0;
             void Cell(int x, int y, int width, string text, int color = Dim, int size = 14) =>
                 Label(x, y, width, 28, text, color, size, TextAlignmentOptions.MidlineRight);
             string Delta(int value) => value == 0 ? "0" : Signed(value);
             string Compare(int value, int original) => $"{value:N0} ({Delta(value - original)})";
-            Label(24, 94, 214, 28, "交路与调船方案", Dim, 14);
+            Label(24, 94, 214, 28, "运行区间与调船方案", Dim, 14);
             Cell(251, 94, 122, "日入账（变化）");
             Cell(377, 94, 123, "送达（变化）");
             Cell(505, 94, 117, "外围座位变化");
@@ -136,7 +205,7 @@ public sealed partial class TransitPanel
                 string detail = option?.Detail ?? "当前基线";
                 bool disconnected = option != null && option.LostService > 0;
                 if (disconnected) detail += $" · 外围断班 {option.LostService} 段";
-                Label(24, y + 18, 222, 17, detail, selected ? Ink : disconnected ? Coral : Dim, 12);
+                Label(24, y + 18, 224, 17, detail, selected ? Ink : disconnected ? Coral : Dim, 12);
                 Cell(251, y + 4, 122, option == null ? $"{baseline.Payout:N0}" : Compare(option.Payout, baseline.Payout), color);
                 Cell(377, y + 4, 123, option == null ? $"{baselineTrips:N0}" : Compare(option.Trips, baselineTrips), color);
                 int deltaColor = selected || option == null ? color : option.SeatChange < 0 ? Coral : option.SeatChange > 0 ? Teal : Dim;
@@ -150,15 +219,15 @@ public sealed partial class TransitPanel
                 pick == choice && pick != null ? Gold : White, 16);
             if (pick == null)
             {
-                string hint = advice.Options.Count == 0 ? "暂无可调船只或可运行的小交路。" : choice == null ?
-                    $"保持外围通航时，没有能增加{(request.RidersFirst ? "送达人数" : "入账")}的方案。可切换目标再看。" : "选择左侧方案查看外围航段。";
+                string hint = advice.Options.Count == 0 ? "暂无可调船只或合适区间。" : choice == null ?
+                    $"保持外围通航时，没有能增加{(request.Goal == Goal.Riders ? "送达人数" : request.Goal == Goal.Profit ? "入账" : "综合表现")}的方案。可切换目标再看。" : "选择左侧方案查看外围航段。";
                 Label(654, 137, 278, 57, hint, Dim, 15);
             }
             else
             {
                 string status = !pick.Dispatch ? "停班 · 当日运输送达为 0" : pick.LostService > 0 ?
                     $"外围 {pick.LostService} 段座位降至 0" : pick == advice.Full ?
-                    "统计原小交路未覆盖的航段" : "外围航段 · 座位调整前／后";
+                    "原区间外的航段" : "外围航段 · 座位调整前／后";
                 Label(654, 132, 278, 26, status, pick.Dispatch && pick.LostService == 0 ? Dim : Coral, 14);
                 int shown = Math.Min(4, pick.OuterChanges.Count);
                 if (shown == 0) Label(654, 162, 278, 28, "外围座位无变化", Dim, 14);
@@ -178,7 +247,7 @@ public sealed partial class TransitPanel
                 if (pick == choice)
                     Button(654, 324, 278, 38, "一键应用推荐", () => Apply(order), Teal, Ink);
                 else if (pick == advice.Full)
-                    Button(654, 324, 278, 38, "确认全部恢复大交路", () => Apply(advice.FullOrder), Tile, Gold);
+                    Button(654, 324, 278, 38, "确认全部恢复全程", () => Apply(advice.FullOrder), Tile, Gold);
             }
             Button(654, 379, 278, 34, "保留原排班", Back, Tile, Blue, 14);
         });

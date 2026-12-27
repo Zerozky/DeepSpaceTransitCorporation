@@ -8,13 +8,16 @@ internal sealed class TurnaroundAdvice
     internal sealed class Option
     {
         internal readonly string Name, Detail;
-        internal readonly int Payout, Trips, SeatChange, LostService;
+        internal readonly ServiceSpan Span;
+        internal readonly int Ships, Payout, Trips, SeatChange, LostService;
         internal readonly bool Dispatch;
         internal readonly List<(int Edge, int Before, int After)> OuterChanges = new();
 
-        internal Option(string name, string detail, Traffic baseline, Traffic result, Itinerary line, Predicate<int> outside)
+        internal Option(ServiceSpan span, int ships, string detail, Traffic baseline, Traffic result, Itinerary line, Predicate<int> outside)
         {
-            Name = name;
+            Span = span;
+            Ships = ships;
+            Name = span.Full ? "全部恢复全程" : span.Title(line);
             Detail = detail;
             Payout = result.Payout;
             Trips = result.Dispatch ? result.Trips : 0;
@@ -35,21 +38,23 @@ internal sealed class TurnaroundAdvice
     }
 
     internal readonly List<Option> Options = new();
-    internal Option Recommended, MostTrips, Full;
-    internal Investment RecommendedOrder, MostTripsOrder, FullOrder;
+    internal Option Balanced, Recommended, MostTrips, Full;
+    internal Investment BalancedOrder, RecommendedOrder, MostTripsOrder, FullOrder;
 
     internal IEnumerable<int> Evaluate(Ledger source, int day, Traffic baseline, int id, ServiceSpan focus)
     {
         var line = source.Fleet.Route(id);
         var fleet = source.Fleet;
         var full = new Turnaround(fleet, id, default).Full;
-        void Add(string name, string detail, Investment quote, Predicate<int> outside, bool restore = false)
+        int baselineTrips = baseline.Dispatch ? baseline.Trips : 0;
+        long bestScore = 0;
+        void Add(ServiceSpan span, int ships, string detail, Investment quote, Predicate<int> outside)
         {
-            var option = new Option(name, detail, baseline, quote.Result, line, outside);
+            var option = new Option(span, ships, detail, baseline, quote.Result, line, outside);
             Options.Add(option);
-            if (restore) { Full = option; FullOrder = quote; }
+            if (span.Full) { Full = option; FullOrder = quote; }
             if (!option.Dispatch || option.LostService != 0) return;
-            if (option.Trips > (baseline.Dispatch ? baseline.Trips : 0) && (MostTrips == null ||
+            if (option.Trips > baselineTrips && (MostTrips == null ||
                 option.Trips > MostTrips.Trips ||
                 (option.Trips == MostTrips.Trips && option.Payout > MostTrips.Payout)))
             {
@@ -63,13 +68,30 @@ internal sealed class TurnaroundAdvice
                 Recommended = option;
                 RecommendedOrder = quote;
             }
+            // Equal weight for relative gains, using a common denominator
+            // and a one-unit base for zero income or zero delivered riders.
+            if (option.Payout < baseline.Payout || option.Trips < baselineTrips) return;
+            long score = (long)(option.Payout - baseline.Payout) * Math.Max(1, baselineTrips)
+                       + (long)(option.Trips - baselineTrips) * Math.Max(1, baseline.Payout);
+            if (score > bestScore || (score == bestScore && Balanced != null && option.Ships < Balanced.Ships))
+            {
+                bestScore = score;
+                Balanced = option;
+                BalancedOrder = quote;
+            }
         }
         void Try(Turnaround draft)
         {
-            string detail = "";
+            int ships = 0;
+            string detail = "改跑这段";
             for (int kind = 0; kind < full.Length; kind++)
-                if (draft.Change(kind) > 0) detail += $"{Fleet.Classes[kind]} {draft.Change(kind)}  ";
-            Add(draft.Span.Title(line), "大 → 小 · " + detail, Investment.Roster(source, day, draft),
+            {
+                int count = draft.Change(kind);
+                if (count <= 0) continue;
+                ships += count;
+                detail += $"  {Fleet.Classes[kind]} {count} 艘";
+            }
+            Add(draft.Span, ships, detail, Investment.Roster(source, day, draft),
                 i => i < draft.Span.First || i >= draft.Span.Last);
         }
 
@@ -125,8 +147,8 @@ internal sealed class TurnaroundAdvice
         }
         if (shortCount > 0)
         {
-            Add("全部恢复大交路", $"小 → 大 · {shortCount} 艘", Investment.RestoreFullRoster(source, day, line),
-                i => i < latestStart || i >= earliestEnd, restore: true);
+            Add(default, shortCount, $"{shortCount} 艘船改跑全程", Investment.RestoreFullRoster(source, day, line),
+                i => i < latestStart || i >= earliestEnd);
             yield return Options.Count;
         }
     }

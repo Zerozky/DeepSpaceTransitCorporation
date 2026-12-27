@@ -56,8 +56,8 @@ public sealed partial class TransitPanel
             {
                 int segment = analysisSegment >= 0 ? analysisSegment : report.Peak;
                 var focus = segment >= 0 ? report.BusySpan(line, segment) : default;
-                Button(360, 52, 125, 28, "智能交路推荐", () => StartAdvice(analysisSegment >= 0 ? focus : default), Gold, Ink, 14);
-                Button(491, 52, 107, 28, segment < 0 ? "调整交路" : "调度区间", () => StartTurns(focus), Tile, Blue, 14);
+                Button(360, 52, 125, 28, "智能调度", () => StartAdvice(analysisSegment >= 0 ? focus : default), Gold, Ink, 14);
+                Button(491, 52, 107, 28, segment < 0 ? "调整区间" : "调度区间", () => StartTurns(focus), Tile, Blue, 14);
             }
             Label(14, 132, 570, 22, "区间热力图  ·  灰色无班次，青色至红色表示占用率升高", Dim, 13);
             if (report.Peak >= 0)
@@ -85,9 +85,9 @@ public sealed partial class TransitPanel
                 if (ship.Span.Full) full++; else shortRuns++;
             }
             Glyph(TransitGlyph.Full, 427, 410, 24, Blue);
-            Label(456, 410, 109, 25, $"大交路 {full} 艘", Blue, 14);
+            Label(456, 410, 109, 25, $"全程 {full} 艘", Blue, 14);
             Glyph(TransitGlyph.Short, 568, 410, 24, Teal);
-            Label(597, 410, 110, 25, $"小交路 {shortRuns} 艘", Teal, 14);
+            Label(597, 410, 110, 25, $"区间 {shortRuns} 艘", Teal, 14);
         });
     }
 
@@ -166,7 +166,7 @@ public sealed partial class TransitPanel
 
     private void DrawServiceOperations(LineOperations report)
     {
-        Label(721, 181, 220, 26, "按种别计收支", White, 17);
+        Label(721, 181, 220, 26, "按停站方式计收支", White, 17);
         for (int k = 0; k < report.Classes.Length; k++)
         {
             var service = report.Classes[k];

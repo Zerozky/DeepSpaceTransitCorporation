@@ -27,6 +27,7 @@ public sealed partial class TransitPanel
     private void Navigate(Page target)
     {
         if (target is Page.Map or Page.Fleet) RememberData();
+        ResetDispatch();
         ResetStationDetail();
         draft = null;
         turns = null;
@@ -55,11 +56,10 @@ public sealed partial class TransitPanel
     {
         ResetFleetSelection();
         page = Page.Fleet;
-        fleetPage = FleetPage.Shop;
+        fleetPage = FleetPage.Routes;
         fleetLine = id;
-        fleetKind = 0;
-        compareModels = false;
-        BeginPurchase(0);
+        previewFirstShip = true;
+        Draw();
     }
 
     private int BusiestStop(Itinerary line)
@@ -83,7 +83,7 @@ public sealed partial class TransitPanel
         Draw();
     }
 
-    private void ManageLine(int id, bool analysis = false)
+    private void ManageLine(int id, bool analysis = false, int edge = -1)
     {
         RememberData();
         ResetFleetSelection();
@@ -91,6 +91,7 @@ public sealed partial class TransitPanel
         fleetPage = FleetPage.Routes;
         page = Page.Fleet;
         analysisOpen = analysis;
+        dispatchFocus = edge;
         Draw();
     }
 
@@ -168,7 +169,7 @@ public sealed partial class TransitPanel
                 var edge = Network.Routes[id];
                 int line = Congestion.Service(traffic, id);
                 Suggest($"该航段预计有 {block.lost:N0} 人未登船", edge.Name + "    航段运力不足",
-                    line > 0 ? "调配运力" : "查看航段", () => { if (line > 0) ManageLine(line); else Locate(edge.A, id); });
+                    line > 0 ? "调配运力" : "查看航段", () => { if (line > 0) ManageLine(line, edge: id); else Locate(edge.A, id); });
             }
         }
         else if (fleet.Routes.Count == 0)

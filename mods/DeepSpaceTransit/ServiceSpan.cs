@@ -28,7 +28,7 @@ internal readonly struct ServiceSpan : IEquatable<ServiceSpan>
     internal string Title(Itinerary line) => Full ? "全程" :
         Network.Stations[line.Path[First]].Short + " — " + Network.Stations[line.Path[Last]].Short;
 
-    internal string Description(Itinerary line) => (Full ? "大交路 · " : "小交路 · ") + Title(line);
+    internal string Description(Itinerary line) => Full ? "全程运行" : "区间往返 · " + Title(line);
 
     internal Itinerary Service(Itinerary line)
     {

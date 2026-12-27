@@ -171,7 +171,7 @@ public sealed partial class TransitPanel
         Label(654, 278, 280, 26, line.Last == 0 ? "暂无结算" : $"上次 第 {line.Last} 天    {(line.LastRiders < 0 ? "暂无客流" : $"{line.LastRiders} 人   {Signed(line.LastNet)}")}", Dim, 15);
         int service = Congestion.Service(traffic, id);
         if (service > 0)
-            Button(654, 340, 280, 36, "调配 · " + ledger.Fleet.Route(service).Name, () => ManageLine(service), Teal, Ink, 15);
+            Button(654, 340, 280, 36, "调配 · " + ledger.Fleet.Route(service).Name, () => ManageLine(service, edge: id), Teal, Ink, 15);
         Button(654, 386, 280, 38, "星图查看航段", () => Locate(edge.A, id), Tile, Blue);
     }
 }

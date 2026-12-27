@@ -110,6 +110,7 @@ public sealed partial class TransitPanel : MonoBehaviour
         }
         if (window != null && day != StoreStation.GetDayCounter()) { Close(); return; }
         if (window != null && page == Page.Map) AnimateMap();
+        if (window != null && page == Page.Fleet) AnimateDispatch();
         if (window != null && cash != null && balance != PlayerStore.Instance.GetCash())
         {
             balance = PlayerStore.Instance.GetCash();
@@ -516,7 +517,7 @@ public sealed partial class TransitPanel : MonoBehaviour
                 Navigate(Page.Assets);
             }, Tile, Blue, 15);
             if (service > 0)
-                Button(772, 226, 162, 28, "调配飞船", () => ManageLine(service), Tile, Teal, 15);
+                Button(772, 226, 162, 28, "调配飞船", () => ManageLine(service, edge: id), Tile, Teal, 15);
             Label(654, 261, 280, 20, $"自营班次  {flow.Departures} / {Traffic.Slots(line.Grade)}", Blue, 15);
         }
         else

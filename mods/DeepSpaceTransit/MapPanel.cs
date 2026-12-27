@@ -45,6 +45,7 @@ public sealed partial class TransitPanel
         routeMarkers.Clear();
         ships.Clear();
         fleetIcons.Clear();
+        dispatchIcons.Clear();
         ClearCommuteOverlay();
     }
 

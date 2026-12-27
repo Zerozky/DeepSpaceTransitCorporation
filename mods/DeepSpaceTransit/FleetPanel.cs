@@ -46,17 +46,19 @@ public sealed partial class TransitPanel
         if (draft != null) DrawEditor();
         else
         {
-            void Mode(int x, string text, FleetPage mode) =>
-                Button(x, 54, 116, 32, text, () => { ShowFleetPage(mode); },
-                    fleetPage == mode ? Teal : Tile, fleetPage == mode ? Ink : White);
-            Mode(12, "运营线路", FleetPage.Routes);
-            Mode(134, "我的船队", FleetPage.Ships);
-            Mode(256, "采购中心", FleetPage.Shop);
+            bool routes = fleetPage == FleetPage.Routes;
+            void Mode(int x, string text, bool selected, FleetPage mode) =>
+                Button(x, 54, 108, 32, text, () => ShowFleetPage(mode),
+                    selected ? Teal : Tile, selected ? Ink : White);
+            Mode(12, "线路调度", routes, FleetPage.Routes);
+            Mode(126, "我的船库", !routes, routes ? FleetPage.Shop : fleetPage);
+            if (routes) { DrawDispatch(notice); return; }
+
+            Mode(257, "购买飞船", fleetPage == FleetPage.Shop, FleetPage.Shop);
+            Mode(371, "逐艘管理", fleetPage == FleetPage.Ships, FleetPage.Ships);
             int idle = fleet.Ships.FindAll(s => s.Line == 0).Count;
-            string status = cancelled ? "停班" : "排班";
-            Label(380, 54, 254, 32, $"自有 {fleet.Ships.Count}  闲置 {idle}  {status} {traffic.Runs.Count}  维护 {traffic.ChargedFleetCost}", Gold, 14);
-            if (fleetPage == FleetPage.Routes) DrawRoutes();
-            else if (fleetPage == FleetPage.Shop) DrawShop();
+            Label(486, 54, 145, 32, $"自有 {fleet.Ships.Count}   闲置 {idle}", Gold, 14);
+            if (fleetPage == FleetPage.Shop) DrawShop();
             else DrawShips();
         }
         Box(10, 447, 940, 1, Tile);
@@ -67,17 +69,9 @@ public sealed partial class TransitPanel
             notice.Length > 0 || (draft == null && cancelled) ? Gold : Dim, 15);
     }
 
-    private static string PathText(Itinerary l)
-    {
-        if (l.Path.Length > 10)
-            return $"{Network.Stations[l.Path[0]].Short} — {Network.Stations[l.Path[l.Path.Length - 1]].Short}    共 {l.Path.Length} 站次   /   编辑查看全部停靠";
-        string text = "";
-        foreach (var id in l.Path) text += (text.Length == 0 ? "" : " — ") + Network.Stations[id].Short;
-        return text;
-    }
-
     private void BeginItinerary()
     {
+        ResetDispatch();
         ResetStationDetail();
         turns = null;
         targetSpan = null;
@@ -87,89 +81,17 @@ public sealed partial class TransitPanel
         draft = new Itinerary { Replace = true, Name = $"星际 {fleet.NextLine:00} 线", Color = fleet.Routes.Count % Fleet.Colors.Length };
     }
 
-    private void DrawRoutes()
+    private void DrawAdvanced(Itinerary line)
     {
         var fleet = ledger.Fleet;
-        if (fleetLine == 0 && fleet.Routes.Count > 0) fleetLine = fleet.Routes[0].Id;
-        for (int i = 0; i < fleet.Routes.Count; i++)
-        {
-            var l = fleet.Routes[i];
-            int x = 12 + i % 2 * 310, y = 100 + i / 2 * 39;
-            bool chosen = l.Id == fleetLine;
-            Button(x, y, 302, 34, "", () => { fleetLine = l.Id; Draw(); }, chosen ? Blue : Tile);
-            Box(x, y, 6, 34, Fleet.Color(l.Color));
-            int assigned = 0, shortRuns = 0;
-            foreach (var ship in fleet.Ships)
-                if (ship.Line == l.Id) { assigned++; if (!ship.Span.Full) shortRuns++; }
-            Label(x + 14, y, shortRuns > 0 ? 111 : 166, 34, l.Name, chosen ? Ink : White, 15)
-                .overflowMode = TextOverflowModes.Ellipsis;
-            if (shortRuns > 0)
-            {
-                Box(x + 128, y + 6, 52, 22, Teal);
-                Label(x + 128, y + 6, 52, 22, $"小 {shortRuns}", Ink, 13, TextAlignmentOptions.Midline);
-            }
-            bool running = traffic.Runs.Exists(r => r.Route.Id == l.Id);
-            string status = l.Paused ? "暂停" : assigned == 0 ? "待配船" : !running ? "航段停运" : $"{assigned} 艘";
-            if (running)
-            {
-                int used = 0, seats = 0;
-                foreach (var run in traffic.Runs)
-                {
-                    if (run.Route.Id != l.Id) continue;
-                    foreach (int n in run.Used) used += n;
-                    foreach (int n in run.Quota) seats += n;
-                }
-                if (seats > 0) status += $"  {100 * used / seats}%";
-            }
-            Label(x + 182, y, 112, 34, status, chosen ? Ink : running ? Teal : Gold, 14, TextAlignmentOptions.MidlineRight);
-        }
-        if (fleet.Routes.Count < Fleet.MaxLines)
-            IconButton(TransitGlyph.Build, 12, 342, 150, 36, "新建运营线路", () =>
-            {
-                BeginItinerary();
-                Draw();
-            }, Teal, Ink);
-        if (fleetLine != 0)
-        {
-            var active = fleet.Route(fleetLine);
-            IconButton(TransitGlyph.Services, 171, 342, 132, 36, "查看配船", () =>
-            {
-                if (shipFilter != fleetLine) fleetSelection.Clear();
-                shipFilter = fleetLine;
-                revealSelected = false;
-                shipPage = 0;
-                ShowFleetPage(FleetPage.Ships);
-            }, Tile, Blue, 15);
-            IconButton(TransitGlyph.Riders, 312, 342, 151, 36, "运营分析", () => { analysisOpen = true; Draw(); }, Blue, Ink, 15);
-            if (active.Path.Length > 2)
-                IconButton(TransitGlyph.Services, 473, 342, 151, 36, "大小交路", StartTurns, Gold, Ink, 15);
-        }
-        if (fleetLine == 0)
-        {
-            RouteScene(Network.Routes[0].A, Network.Routes[0].B, 18, 100, 600, 104, Planned, 0);
-            Label(26, 207, 575, 32, "开设第一条运营线路", White, 23);
-            Label(26, 240, 580, 90, "选择站点，自动补齐路径。", Dim);
-            Label(654, 72, 274, 32, "等待开线", Teal, 20);
-            Label(654, 126, 270, 118, "确认铺线后，到采购中心配船。", Dim);
-            return;
-        }
-        var line = fleet.Route(fleetLine);
-        int space = 230 - (fleet.Routes.Count + 1) / 2 * 39;
-        if (space >= 60)
-        {
-            var ship = fleet.Ships.Find(v => v.Line == line.Id);
-            int height = Math.Min(space, 104);
-            RouteScene(line.Path[0], line.Path[line.Path.Length - 1], 16, 330 - (space + height) / 2,
-                606, height, Fleet.Color(line.Color), ship?.Model ?? -1);
-        }
-        Label(16, 386, 606, 52, PathText(line), Fleet.Color(line.Color), 15);
         Label(654, 57, 278, 31, line.Name, Fleet.Color(line.Color), 19);
+        Button(860, 58, 74, 28, "返回", () => { desk = Desk.Home; Draw(); }, Tile, Blue, 14);
         Label(654, 90, 278, 26, line.Replace ? "接管区间 · 停开沿线自动接驳" : "增开服务 · 保留沿线自动接驳", Dim, 15);
         Label(654, 126, 48, 24, "服务", Dim, 14);
         Glyph(TransitGlyph.Full, 702, 127, 22, Blue);
         Glyph(TransitGlyph.Short, 755, 127, 22, Teal);
-        Label(727, 126, 24, 24, "大", Blue, 14);
-        Label(780, 126, 24, 24, "小", Teal, 14);
+        Label(724, 126, 32, 24, "全程", Blue, 13);
+        Label(777, 126, 33, 24, "区间", Teal, 13);
         Label(812, 126, 56, 24, "日班次", Dim, 14);
         Label(874, 126, 60, 24, "上座率", Dim, 14);
         for (int k = 0; k < 3; k++)
@@ -201,11 +123,19 @@ public sealed partial class TransitPanel
             edit.Paused = !edit.Paused;
             PreviewFleet(() => Investment.Configure(ledger, day, edit));
         });
-        Button(654, 303, 135, 35, "调配飞船", () => { ShowFleetPage(FleetPage.Ships); }, Blue, Ink);
+        Button(654, 303, 135, 35, "本线飞船", () =>
+        {
+            if (shipFilter != fleetLine) fleetSelection.Clear();
+            shipFilter = fleetLine;
+            revealSelected = false;
+            shipPage = 0;
+            ShowFleetPage(FleetPage.Ships);
+        }, Blue, Ink);
         IconButton(TransitGlyph.Purchase, 798, 303, 135, 35, "采购配船", () => { ShowFleetPage(FleetPage.Shop); }, Teal, Ink);
-        Button(654, 352, 279, 32, "撤销线路并让配船归港", () => PreviewFleet(() => Investment.Withdraw(ledger, day, line.Id)), Tile, Coral, 15);
-        if (!line.Paused && !fleet.Ships.Exists(s => s.Line == line.Id))
-            Button(654, 394, 279, 32, "下一步 · 试算首艘小船", () => QuoteFirstShip(line.Id), Teal, Ink, 15);
+        Button(654, 396, 279, 30, "撤销线路并让配船归港", () => PreviewFleet(() => Investment.Withdraw(ledger, day, line.Id)), Tile, Coral, 15);
+        Button(654, 350, 135, 34, "运营分析", () => { analysisOpen = true; Draw(); }, Tile, Blue, 15);
+        if (line.Path.Length > 2)
+            Button(798, 350, 135, 34, "精细排班", StartTurns, Tile, Blue, 15);
     }
 
     private void DrawModelComparison()
@@ -243,6 +173,7 @@ public sealed partial class TransitPanel
 
     private void ResetFleetSelection()
     {
+        ResetDispatch();
         adviceView = null;
         turns = null;
         analysisOpen = false;
@@ -258,15 +189,18 @@ public sealed partial class TransitPanel
 
     private void ShowFleetPage(FleetPage mode)
     {
+        ResetDispatch();
         chooseLine = chooseModel = keepLines = keepKinds = false;
         showFilters = false;
         if (mode != fleetPage) targetSpan = null;
+        if (mode == FleetPage.Routes) purchaseModel = -1;
         fleetPage = mode;
         Draw();
     }
 
     private void AfterFleetOrder(Investment plan)
     {
+        ResetDispatch();
         turns = null;
         targetSpan = null;
         if (draft != null) fleetLine = draft.Id == 0 ? ledger.Fleet.NextLine : draft.Id;
@@ -362,7 +296,7 @@ public sealed partial class TransitPanel
         DrawTarget(104, true);
         if (fleetLine != 0 && ledger.Fleet.Route(fleetLine).Path.Length > 2)
             PickerButton(654, 183, 278, 29, (targetSpan ?? default).Description(ledger.Fleet.Route(fleetLine)), StartTurns);
-        Label(654, 215, 278, 69, "点选船型后填写采购数量，\n确认前可更改配属并查看试算。\n归港或停航不收维护费。", Dim, 15);
+        Label(654, 215, 278, 69, "点船型试算购买。归港或停航免收维护费。", Dim, 15);
         if (fleetLine != 0)
             Button(654, 287, 278, 35, compareModels ? "查看船型参数" : "比较各船型的全网增量",
                 () => { compareModels = !compareModels; Draw(); }, Teal, Ink);
@@ -552,7 +486,7 @@ public sealed partial class TransitPanel
             refreshDetails?.Invoke();
         }
         if (sorted.Count == 0)
-            Label(18, 140, 602, 40, shipFilter < 0 ? "尚无自购船。点「采购中心」选择第一艘飞船。" : "此配属下没有飞船，可在左下角切换筛选。", Dim);
+            Label(18, 140, 602, 40, shipFilter < 0 ? "尚无自购船。点「购买飞船」选择第一艘飞船。" : "此配属下没有飞船，可在左下角切换筛选。", Dim);
         else
         {
             for (int column = 0; column < 2; column++)
@@ -560,7 +494,7 @@ public sealed partial class TransitPanel
                 int x = 12 + column * 310;
                 Label(x + 27, 88, 44, 22, "船号", Dim, 13);
                 Label(x + 78, 88, 86, 22, "当前线路", Dim, 13);
-                Label(x + 159, 88, 34, 22, "种别", Dim, 13);
+                Label(x + 159, 88, 34, 22, "停站", Dim, 13);
                 Label(x + 191, 88, 70, 22, "船型", Dim, 13);
                 Label(x + 270, 88, 30, 22, "维护", Dim, 13);
             }
@@ -623,7 +557,7 @@ public sealed partial class TransitPanel
         if (chooseModel)
         {
             Label(654, 58, 278, 30, $"换购新船型 · 已选 {fleetSelection.Count} 艘", White, 18);
-            Label(654, 90, 278, 58, "旧船按七折回收，保留线路和种别。\n同型船跳过，新船重新累计业绩。", Dim, 14);
+            Label(654, 90, 278, 58, "旧船按七折回收，保留线路和停站方式。\n同型船跳过，新船重新累计业绩。", Dim, 14);
             for (int i = 0; i < Fleet.Models.Length; i++)
             {
                 int model = i;
@@ -657,7 +591,7 @@ public sealed partial class TransitPanel
         {
             Label(654, 58, 278, 32, $"船队调配    已选 {fleetSelection.Count} 艘", White, 19);
             if (fleetSelection.Count == 0)
-                Label(654, 96, 278, 65, "点船名可单选，勾选左侧方块可跨页多选。选择「不变」保留各自种别。", Dim, 15);
+                Label(654, 96, 278, 65, "点船名可单选，勾选左侧方块可跨页多选。选择「不变」保留停站方式。", Dim, 15);
             else
             {
                 int active = 0, boardings = 0, upkeep = 0;
@@ -672,7 +606,7 @@ public sealed partial class TransitPanel
                 Label(654, 124, 278, 27, $"今日维护 {(traffic.Dispatch ? upkeep : 0)} 点", Dim, 14);
             }
         }
-        Label(654, 171, 278, 25, "目标线路与种别", Gold, 15);
+        Label(654, 171, 278, 25, "目标线路与停站方式", Gold, 15);
         DrawTarget(199, false);
         if (fleetSelection.Count > 0)
         {
@@ -683,7 +617,7 @@ public sealed partial class TransitPanel
             Button(796, 282, 136, 35, "换购船型", () => { chooseModel = true; Draw(); }, Gold, Ink);
         }
         if (fleetLine > 0 && !keepLines && fleetSelection.Count > 0 && fleet.Route(fleetLine).Path.Length > 2)
-            PickerButton(654, 323, 278, 29, targetSpan.HasValue ? targetSpan.Value.Description(fleet.Route(fleetLine)) : "选择交路 · 同线默认保留", StartTurns);
+            PickerButton(654, 323, 278, 29, targetSpan.HasValue ? targetSpan.Value.Description(fleet.Route(fleetLine)) : "选择区间 · 同线默认保留", StartTurns);
         if (fleetLine > 0 && !keepLines && !keepKinds && !targetSpan.HasValue)
             Button(654, 357, 278, 28, "自动选船  /  从闲置船中试算",
                 () => PreviewFleet(() => Investment.AutoAssign(ledger, day, fleetLine, fleetKind)), Tile, Blue, 15);
