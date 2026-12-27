@@ -510,7 +510,7 @@ public sealed partial class TransitPanel
             Glyph(TransitGlyph.Fast, 221, 433, 13, Gold);
             Label(37, 433, 80, 14, "核心站", Dim, 12);
             Label(136, 433, 80, 14, "副中心", Dim, 12);
-            Label(238, 433, 380, 14, "快车停靠        点站景选站，灰色待建，悬停看产业", Dim, 12);
+            Label(238, 433, 380, 14, "快车停靠        灰色待建", Dim, 12);
         }
         else if (layer == Layer.Commute) DrawCommuteLegend();
         else

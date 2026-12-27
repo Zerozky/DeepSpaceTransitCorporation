@@ -76,6 +76,20 @@ internal static partial class Program
             reports.Sum(r => r.StationDenied + r.SeatDenied) == trace.Missed,
             "missed fleet journeys are reported at the first full resource only");
 
+        var ranked = Congestion.Ranked(trace);
+        Check(ranked.Count > 0 && ranked.Sum(b => b.lost) == trace.Missed &&
+            ranked.SequenceEqual(ranked.OrderByDescending(b => b.lost)) &&
+            ranked.All(b => b.lost == (b.stop ? trace.Stops[b.id].Blocked : trace.Lines[b.id].Blocked)),
+            "guide and traffic list rank actual bottlenecks without duplicating lost riders");
+        int target = Congestion.Service(trace, 0);
+        Check((target == first.Id || target == third.Id) &&
+            trace.Operations.Get(target).SeatDenied[0] == onSharedEdge.Max(r => r.Activity.SeatDenied[0]) &&
+            Congestion.Service(trace, 1) == second.Id && Congestion.Service(trace, 2) == 0,
+            "shared track opens the service with most denials, never a similarly numbered route");
+        trace.Expenses = int.MaxValue / 2;
+        Check(!trace.Dispatch && Congestion.Ranked(trace).Count == 0,
+            "suspended forecasts never recommend adding capacity for planned traffic");
+
         foreach (var ship in state.Fleet.Ships) ship.Model = 5;
         state.Levels[0] = 1;
         trace = new Traffic(state, 1, analyze: true);
@@ -91,6 +105,7 @@ internal static partial class Program
             paused.Classes.All(k => k.CorridorCost == 0 && k.Departures == 0),
             "paused companies do not inherit traffic or expenses from an active line on the same track");
 
+        Check(Congestion.Service(trace, 0) == first.Id, "paused service cannot hijack dispatch shortcut");
         CheckTurnaroundAdvice();
     }
 

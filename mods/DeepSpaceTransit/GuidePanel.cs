@@ -4,16 +4,49 @@ namespace DeepSpaceTransit;
 
 public sealed partial class TransitPanel
 {
-    private bool firstVisit;
+    private Page? returnPage;
+    private (int station, int route, int parcel) returnSelection;
+
+    private void RememberData()
+    {
+        if (!InData) return;
+        returnPage = page;
+        returnSelection = (station, route, parcel);
+    }
+
+    private void ReturnToData()
+    {
+        page = returnPage.Value;
+        (station, route, parcel) = returnSelection;
+        ResetFleetSelection();
+        draft = null;
+        stationDetail = StationDetail.Overview;
+        Draw();
+    }
 
     private void Navigate(Page target)
     {
+        if (target is Page.Map or Page.Fleet) RememberData();
         ResetStationDetail();
         draft = null;
         turns = null;
         adviceView = null;
         analysisOpen = false;
-        reportOffset = 0;
+        if (target == Page.Guide) returnPage = null;
+        if (target == Page.Assets && page == Page.Guide) { ranking = Ranking.Forecast; assetPage = 0; route = -1; }
+        if (target == Page.Land) { SelectDistrict(station); return; }
+        if (target == Page.Flow)
+        {
+            congestionPage = 0;
+            var blocks = Congestion.Ranked(traffic);
+            if (blocks.Count > 0)
+            {
+                var first = blocks[0];
+                if (first.stop) station = first.id;
+                route = first.stop ? -1 : first.id;
+            }
+            else route = -1;
+        }
         page = target;
         Draw();
     }
@@ -37,86 +70,128 @@ public sealed partial class TransitPanel
         return best;
     }
 
+    private void Locate(int id, int edge = -1, bool estate = false)
+    {
+        RememberData();
+        ResetStationDetail();
+        page = Page.Map;
+        station = id;
+        route = edge;
+        if (estate) stationDetail = StationDetail.Estate;
+        mapZoom = LocalZoom;
+        mapOffset = edge < 0 ? FocusMap(id) : (FocusMap(id) + FocusMap(Network.Routes[edge].Other(id))) * .5f;
+        Draw();
+    }
+
+    private void ManageLine(int id, bool analysis = false)
+    {
+        RememberData();
+        ResetFleetSelection();
+        fleetLine = id;
+        fleetPage = FleetPage.Routes;
+        page = Page.Fleet;
+        analysisOpen = analysis;
+        Draw();
+    }
+
+    private void GuideTile(int index, int art, string title, string caption, Action action)
+    {
+        int y = 108 + index * 107;
+        var tile = Surface(650, y, 288, 96, action == null ? Panel : 0x1E4057);
+        if (action != null)
+        {
+            Link(tile, action);
+            Label(913, y, 23, 96, ">", Teal, 18);
+        }
+        if (art < 9) StationScene(art, 697, y + 79, 90, 70);
+        else if (art >= TransitArt.ShipStart) Picture(art, 648, y + 23, 50);
+        else Picture(art, 654, y + 7, 82);
+        Label(749, y + 11, 168, 32, title, action == null ? Dim : White, 17);
+        Label(749, y + 42, 165, 42, caption, action == null ? Dim : Blue, 14);
+    }
+
     private void DrawGuide()
     {
         var fleet = ledger.Fleet;
         var starter = Network.Routes[0];
         bool fresh = !Array.Exists(ledger.Lines, l => l.Built) && fleet.Routes.Count == 0;
         var waiting = fleet.Routes.Find(l => !l.Paused && !fleet.Ships.Exists(s => s.Line == l.Id));
-        var active = fleet.Routes.Find(l => !l.Paused && fleet.Ships.Exists(s => s.Line == l.Id));
-        var target = waiting ?? active;
+        var active = fleet.Routes.Find(l => traffic.Runs.Exists(r => r.Route.Id == l.Id));
         int district = active == null ? starter.A : BusiestStop(active);
-        bool owned = Array.Exists(ledger.Land.Plots, p => p.Owned);
-        int step = target == null ? 1 : waiting != null ? 2 : !owned ? 3 : 0;
-        Label(22, 51, 580, 36, step == 0 ? "经营指南" : $"经营指南    建议先做第 {step} 步", White, 22);
-        void Card(int number, TransitGlyph icon, string title, string detail, string action, Action open)
-        {
-            int y = 98 + (number - 1) * 114;
-            bool next = number == step;
-            Surface(12, y, 612, 104);
-            if (next) Box(12, y, 4, 104, Teal);
-            Glow(100, y + 55, 176, 116, next ? 0x185560 : 0x193854);
-            if (number == 1) StationScene(TransitArt.Station(2, 4), 100, y + 100, 168, 96);
-            else if (number == 2)
-            {
-                if (!Picture(TransitArt.ShipStart, 0, y + 2, 100)) Glyph(icon, 70, y + 24, 56, Blue);
-            }
-            else if (!Picture(TransitArt.Building(Use.Housing), 41, y - 12, 118))
-                Glyph(icon, 70, y + 24, 56, Blue);
-            Label(190, y + 8, 254, 30, $"{number}    {title}", White, 19);
-            Label(190, y + 39, 262, 60, detail, Dim, 14);
-            if (open != null)
-                Button(462, y + 32, 146, 40, action, open, next ? Teal : Tile, next ? Ink : Blue, 15);
-        }
-        Card(1, TransitGlyph.Build, "铺线路", fresh ?
-            $"先连接{starter.Name}。可在星图上改站。\n核对右侧预算后再确认建设。" :
-            $"已有 {fleet.Routes.Count} 条运营线路。\n选择相邻站点或让星图自动补齐路径。", fresh ? "试铺第一条线" : "查看运营线路", () =>
+        int price = Fleet.Models[0].Price;
+        bool starting = fresh || active == null && (waiting != null || fleet.Routes.Count == 0);
+        bool suspended = !traffic.Dispatch && traffic.Expenses > 0;
+        var blocks = Congestion.Ranked(traffic);
+
+        void Start()
         {
             ResetFleetSelection();
-            fleetPage = FleetPage.Routes;
-            if (!fresh) { Navigate(Page.Fleet); return; }
             BeginItinerary();
-            LinePlanning.Extend(draft, starter.A);
-            LinePlanning.Extend(draft, starter.B);
-            mapZoom = LocalZoom;
-            mapOffset = FocusMap(starter.A);
+            if (fresh)
+            {
+                LinePlanning.Extend(draft, starter.A);
+                LinePlanning.Extend(draft, starter.B);
+                mapZoom = LocalZoom;
+                mapOffset = FocusMap(starter.A);
+            }
             Draw();
-        });
-        Card(2, TransitGlyph.Purchase, "买飞船", target == null ?
-            "先开通或恢复一条线路。\n配上第一艘普通船，就能沿途站站停。" :
-            $"{target.Name}   ·   {(waiting == null ? "可增购" : "等待配船")}\n试算一艘小船，每天能多送多少人？",
-            "试算一艘小船", target == null ? null : () => QuoteFirstShip(target.Id));
-        Card(3, TransitGlyph.Develop, "开发地产", active == null ?
-            "等有了稳定客流再买地。\n郊区适合住宅，枢纽适合商办和酒店。" :
-            $"去{Network.Stations[district].Short}看看地块和适合的业态。\n持续运送乘客，城市发展会提高租金。",
-            "查看沿线地块", active == null ? null : () => SelectDistrict(district));
-        if (fresh)
+        }
+
+        Surface(10, 50, 618, 390, 0x0E2641);
+        Box(12, 52, 614, 235, Blue).sprite = Sky();
+        Glow(466, 187, 330, 212, 0x246484);
+        Glow(174, 203, 318, 128, 0x154669);
+        StationScene(TransitArt.Station(district, traffic.Areas[district].Level), 466, 269, 274, 194);
+        Picture(TransitArt.ShipStart + (starting ? 0 : 1), -6, 116, 170);
+        Glyph(TransitGlyph.Spark, 36, 72, 18, Gold);
+        Label(64, 65, 246, 32, starting ? "新手起步" : "今日建议", Teal, 16);
+        void Suggest(string title, string reason, string action, Action open)
         {
-            int price = Fleet.Models[0].Price;
-            Label(658, 73, 275, 34, "起步预算", Gold, 20);
-            Label(658, 126, 275, 86, $"铺设一段航道      {starter.Cost} 点\n小型接驳船一艘    {price} 点", White);
-            Label(658, 224, 275, 40, $"合计   {starter.Cost + price} 点", Teal, 23);
-            Label(658, 283, 270, 130, "试铺和试算都不扣款。\n\n配好船后过夜结算，第二天在经营日报查看送达人数和收入。", Dim);
+            Label(36, 287, 570, 42, title, White, 26);
+            Label(36, 334, 570, 29, reason, Blue, 16);
+            Button(36, 376, 245, 43, action, open, Teal, Ink, 18);
+        }
+        if (fresh)
+            Suggest("开通第一条航线", $"{starter.Name}    铺线 {starter.Cost} 点   ·   首船 {price} 点", "试铺航线", Start);
+        else if (suspended)
+            Suggest("今日预计停班", $"净租抵扣后还差 {-traffic.Net - traffic.Rent:N0} 点，今日只收租金", "检查运输收支", () => Navigate(Page.Flow));
+        else if (waiting != null)
+            Suggest("为线路配船", $"{waiting.Name}    小型接驳船 {price} 点", "试算首艘小船", () => QuoteFirstShip(waiting.Id));
+        else if (blocks.Count > 0)
+        {
+            var block = blocks[0];
+            int id = block.id;
+            if (block.stop)
+                Suggest(Network.Stations[id].Short + "站吞吐已满", $"预计流失 {block.lost:N0} 人", "查看车站设施", () => Locate(id));
+            else
+            {
+                var edge = Network.Routes[id];
+                int line = Congestion.Service(traffic, id);
+                Suggest($"该航段预计有 {block.lost:N0} 人未登船", edge.Name + "    航段运力不足",
+                    line > 0 ? "调配运力" : "查看航段", () => { if (line > 0) ManageLine(line); else Locate(edge.A, id); });
+            }
+        }
+        else if (fleet.Routes.Count == 0)
+            Suggest("规划运营线路", "可沿已建航道选站配船", "规划线路", Start);
+        else if (active == null)
+            Suggest("当前没有排班", "检查暂停的线路与沿线航段", "检查线路", () => ManageLine(fleet.Routes[0].Id));
+        else
+            Suggest("当前运力充足", $"预计送达 {traffic.Trips:N0} 人    入账 +{traffic.Payout:N0} 点", "查看经营数据", () => Navigate(Page.Data));
+
+        Label(656, 60, 168, 38, starting ? "起步清单" : "经营速览", White, 19);
+        Label(851, 62, 88, 34, "入睡结算", Dim, 14);
+        if (starting)
+        {
+            GuideTile(0, 4, "01   铺设航线", fresh ? starter.Name : "规划运营线路", fresh || waiting == null ? Start : () => ManageLine(waiting.Id));
+            GuideTile(1, TransitArt.ShipStart, "02   配备飞船", waiting == null ? "开线后可用" : waiting.Name,
+                waiting == null ? null : () => QuoteFirstShip(waiting.Id));
+            GuideTile(2, TransitArt.Building(Use.Housing), "选做   开发地产", "查看沿线地块", () => Locate(district, estate: true));
         }
         else
         {
-            Label(658, 70, 270, 34, "今日全网预计", Gold, 20);
-            Label(658, 119, 275, 48, $"送达   {(traffic.Dispatch ? traffic.Trips : 0):N0} 人", Teal, 22);
-            Label(658, 172, 275, 62, $"入账   +{traffic.Payout:N0} 点\n其中地产净租   +{traffic.Rent:N0} 点", White);
-            Label(658, 242, 270, 81, active == null ? "线路配船后，先看每天有多少人坐上了船。" :
-                "客流集中在中间几站时，试试小交路。比较入账、送达人数和外围座位再决定。", Dim, 15);
-            if (active != null)
-                Button(657, 335, 272, 36, "查看运营分析", () =>
-                {
-                    ResetFleetSelection();
-                    fleetLine = active.Id;
-                    fleetPage = FleetPage.Routes;
-                    page = Page.Fleet;
-                    analysisOpen = true;
-                    Draw();
-                }, Tile, Blue);
-            Button(657, 382, 272, 36, "查看经营日报", () => Navigate(Page.Report), Tile, Teal);
+            GuideTile(0, 8, "客流缺口", suspended ? "停班保护" : $"未登船 {traffic.Missed:N0} 人", () => Navigate(Page.Flow));
+            GuideTile(1, TransitArt.ShipStart + 1, "航线收益", $"运输净额 {Signed(traffic.Payout - traffic.Rent)} 点", () => Navigate(Page.Assets));
+            GuideTile(2, TransitArt.Building(Use.Housing), "沿线地产", $"日净租 +{traffic.Rent:N0} 点", () => SelectDistrict(district));
         }
-        Label(18, 450, 917, 28, "可以随时从右上角打开指南。星图用滚轮缩放，按住空白处拖动，点击车站查看详情。", Dim, 14);
     }
 }

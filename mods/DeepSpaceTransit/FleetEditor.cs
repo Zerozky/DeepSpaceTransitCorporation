@@ -238,8 +238,10 @@ public sealed partial class TransitPanel
         string outcome = plan.Cost <= 0 ? "一次性交易不计入每日盈亏" :
             days < 0 ? "以当前收益无法回本" : $"预计 {days} 天回本";
         Label(654, 190, 278, 30, outcome, White);
-        Label(654, 235, 278, 64, !next.Dispatch && next.Expenses > 0 ? $"停班保护，尚差 {-next.Net - next.Rent} 点。\n计划船队维护 {next.FleetCost} 点，未扣款。" :
-            "按今日条件估算，实际客流随\n票价、班次和周末变化。", Dim, 15);
+        bool reserve = draft != null && ledger.Fleet.Ships.Count == 0 && balance >= plan.Cost &&
+            balance - plan.Cost < Fleet.Models[0].Price;
+        Label(654, 235, 278, 64, reserve ? $"建成后不足 {Fleet.Models[0].Price} 点，暂时买不起首艘船。" : !next.Dispatch && next.Expenses > 0 ? $"停班保护，尚差 {-next.Net - next.Rent} 点。\n计划船队维护 {next.FleetCost} 点，未扣款。" :
+            "", reserve || !next.Dispatch && next.Expenses > 0 ? Gold : Dim, 15);
         if (plan.Cost <= balance)
             Button(654, turns == null ? 316 : 367, 278, 42, "确认" + plan.Name, () => Act(() =>
             {

@@ -127,11 +127,11 @@ public sealed partial class TransitPanel
         Button(468, 406, 158, 32, "查看航线盈利榜", () =>
         {
             page = Page.Assets;
+            assetPage = 0;
+            route = -1;
             ranking = preview ? Ranking.Forecast : Ranking.Week;
             Draw();
         }, Tile, Teal);
-        Box(10, 448, 940, 1, Tile);
-        Label(16, 450, 928, 30, "入账 = 运输净额 + 地产净租    |    盈利榜按航段统计，不含船队维护、站内收支及资产交易。", Dim, 15);
     }
 
     // Recover lifetime milestones from the cumulative totals, including days

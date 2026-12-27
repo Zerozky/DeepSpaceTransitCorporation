@@ -34,7 +34,7 @@ public sealed partial class TransitPanel
         if (analysisOpen && fleetLine > 0 && proposal == null)
         {
             DrawLineAnalysis(fleet.Route(fleetLine), () => { analysisOpen = false; Draw(); });
-            Label(16, 450, 928, 30, "点选热力条后可直接调度。相邻占用率达到 70% 的航段一起预选，确认前可更换端点。", Dim, 14);
+            Label(16, 450, 928, 30, "选中拥挤航段可直接调度区间。", Dim, 14);
             return;
         }
         if (proposal == null && draft == null && fleetPage == FleetPage.Shop && purchaseModel >= 0)
@@ -61,10 +61,9 @@ public sealed partial class TransitPanel
         }
         Box(10, 447, 940, 1, Tile);
         Label(16, 450, 928, 30, notice.Length > 0 ? notice : draft != null ?
-            "点击星图选站，自动补齐最短路径。再次点首站闭环。点快慢停站调整急行和特急。确认前不扣款。" :
+            "点站铺线，再点首站闭环。确认前不扣款。" :
             cancelled ? $"亏损停班保护，今日不发船。计划船队维护 {traffic.FleetCost} 点，实际扣费 0 点。" :
-            fleetPage == FleetPage.Ships ? "大 = 全程，小 = 区间往返。点船名查看交路端点，勾选左侧方块可跨页多选。" :
-            "线路开通后请采购或调配飞船。停运只影响经过该航段的交路。",
+            fleetPage == FleetPage.Ships ? "大 · 全程     小 · 区间     勾选可跨页多选" : "",
             notice.Length > 0 || (draft == null && cancelled) ? Gold : Dim, 15);
     }
 
@@ -149,9 +148,9 @@ public sealed partial class TransitPanel
         {
             RouteScene(Network.Routes[0].A, Network.Routes[0].B, 18, 100, 600, 104, Planned, 0);
             Label(26, 207, 575, 32, "开设第一条运营线路", White, 23);
-            Label(26, 240, 580, 90, "点击新建运营线路，在星图上选择站点并自动补齐路径。\n普通船沿途站站停，急行和特急可分别指定停站。\n同一条线路可同时配备三种服务。", Dim);
+            Label(26, 240, 580, 90, "选择站点，自动补齐路径。", Dim);
             Label(654, 72, 274, 32, "等待开线", Teal, 20);
-            Label(654, 126, 270, 118, "在地图上设计路径，同时查看铺设预算。\n确认后前往采购中心，为线路配船。", Dim);
+            Label(654, 126, 270, 118, "确认铺线后，到采购中心配船。", Dim);
             return;
         }
         var line = fleet.Route(fleetLine);
@@ -207,8 +206,6 @@ public sealed partial class TransitPanel
         Button(654, 352, 279, 32, "撤销线路并让配船归港", () => PreviewFleet(() => Investment.Withdraw(ledger, day, line.Id)), Tile, Coral, 15);
         if (!line.Paused && !fleet.Ships.Exists(s => s.Line == line.Id))
             Button(654, 394, 279, 32, "下一步 · 试算首艘小船", () => QuoteFirstShip(line.Id), Teal, Ink, 15);
-        else
-            Label(654, 394, 278, 28, "大交路跑全程，小交路只跑选定区间", Dim, 14);
     }
 
     private void DrawModelComparison()
@@ -406,7 +403,7 @@ public sealed partial class TransitPanel
         Button(654, 199, 46, 34, "−", () => input.text = Math.Max(1, purchaseQuantity - 1).ToString());
         Button(886, 199, 46, 34, "+", () => input.text = (purchaseQuantity + 1).ToString());
         Button(654, 389, 278, 34, "返回选择船型", () => { purchaseModel = -1; Draw(); });
-        Label(16, 450, 920, 28, notice.Length > 0 ? notice : "按整批配船后的全网客流预测。确认只扣一次总价，完成后留在采购中心。", notice.Length > 0 ? Gold : Dim, 15);
+        Label(16, 450, 920, 28, notice.Length > 0 ? notice : "确认后按整批总价扣款。", notice.Length > 0 ? Gold : Dim, 15);
 
         // Keep the input field and keyboard focus alive while replacing the forecast and confirm button together.
         var refresh = CaptureRegion(() =>

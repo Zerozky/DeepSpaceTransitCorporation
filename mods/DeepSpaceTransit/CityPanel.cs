@@ -47,10 +47,6 @@ public sealed partial class TransitPanel
         Action refreshDetails = null, refreshList = null;
         refreshDetails = CaptureRegion(() => DrawCityDetails(station, () => refreshDetails()));
         refreshList = CaptureRegion(() => DrawCityList(order, history, () => refreshList(), refreshDetails));
-        Box(12, 447, 938, 1, Tile);
-        Label(16, 450, 930, 30, history ?
-            $"近七日包含 {region.Week.Count} 次结算，内部迁移全网相抵。点击表头排序，选择城市查看发展与民间建设。" :
-            "首次结算后开始记录迁移与发展趋势。点击表头排序，选择城市查看发展条件。", Dim, 15);
     }
 
     private const int CitiesPerPage = 12;
@@ -198,8 +194,7 @@ public sealed partial class TransitPanel
             IconButton(TransitGlyph.Network, 652, 394, 137, 34, "查看星图", () =>
             {
                 layer = Layer.Cities;
-                mapOffset = FocusMap(id);
-                SelectStation(id);
+                Locate(id);
             });
             IconButton(TransitGlyph.Land, 798, 394, 137, 34, "开发地产", () => SelectDistrict(id), Tile, Teal);
         }

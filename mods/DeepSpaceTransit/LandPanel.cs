@@ -84,7 +84,7 @@ public sealed partial class TransitPanel
         Draw();
     }
 
-    private void DrawEstate(string order, Action accept)
+    private void DrawEstate(string order, Action accept, string notice)
     {
         var land = ledger.Land;
         var area = traffic.Areas[station];
@@ -106,12 +106,11 @@ public sealed partial class TransitPanel
         Label(14, 122, 610, 28, $"地价 {land.LandPrice(station)}    人口 {area.Population:N0}    岗位 {area.Jobs:N0}    繁荣 {area.Prosperity}    本区日净租 +{land.DistrictRent(station):N0}", White, 15);
         DrawParcels(false);
         Label(14, 386, 610, 26, $"全公司   持有 {owned} 块    今晚净租 +{traffic.Rent:N0}    累计净租 +{land.TotalRent:N0}", Teal);
-        Label(14, 414, 610, 24, $"区位租金 {land.RentRate(station)}% / 上限 {Estate.MaxRentRate(station)}%    持续到发、人口与繁荣增长可提高租金", Dim, 15);
+        Label(14, 414, 610, 24, notice.Length > 0 ? notice : $"区位租金 {land.RentRate(station)}% / 上限 {Estate.MaxRentRate(station)}%", notice.Length > 0 ? Gold : Dim, 15);
         DrawProperty(false, order, accept, (text, action) => Draw(order: text, accept: action));
         IconButton(TransitGlyph.Network, 654, 388, 280, 36, "查看本站航线", () =>
         {
-            mapOffset = FocusMap(station);
-            SelectStation(station);
+            Locate(station);
         });
     }
 
