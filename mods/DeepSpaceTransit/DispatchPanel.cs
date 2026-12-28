@@ -146,7 +146,7 @@ public sealed partial class TransitPanel
         if (notice.Length > 0 || warning.Length > 0)
             Label(17, 447, 924, 32, notice.Length == 0 ? warning : notice, Gold, 15);
         else if (desk == Desk.Upgrade)
-            Label(17, 447, 924, 32, "各段同时施工，沿用原等级运营。已达标和施工中的航段跳过。", Dim, 15);
+            Label(17, 447, 924, 32, "按今天的条件试算竣工效果，次日客流可能变化。施工期沿用原等级，已达标和在建航段跳过。", Dim, 15);
         else if (quick?.Span.Full == true)
             Label(17, 447, 924, 32, quick.Changed ? $"调入闲置 {quick.Reused} 艘     新购 {quick.Purchased} 艘     归港 {quick.Returned} 艘" :
                 "优先调入闲置船，缺船再买。减船只归港。", Blue, 15);

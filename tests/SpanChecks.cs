@@ -103,6 +103,17 @@ internal static partial class Program
 
     private static void CheckTrackUpgrades()
     {
+        var sunday = Ledger.Decode(7, null);
+        var opening = Investment.FirstService(sunday, 7);
+        opening.Apply(sunday, false);
+        var quote = Investment.UpgradeLine(sunday, 7, 1, 2);
+        quote.Apply(sunday, false);
+        var night = DailySimulation.Advance(sunday, 7);
+        var monday = new Traffic(Ledger.Decode(8, sunday.Encode()), 8);
+        Check(quote.Result.Weekend && quote.Result.Lines[0].Grade == 2 && night.Lines[0].Grade == 1 &&
+            night.Paid == opening.Result.Payout && !monday.Weekend && monday.Lines[0].Grade == 2 &&
+            monday.Trips != quote.Result.Trips, "weekend upgrade quote holds the day fixed, settles the old track and reforecasts on Monday");
+
         var company = Ledger.Decode(1, null);
         Investment.OpenItinerary(company, 1, new Itinerary { Name = "干线", Path = new[] { 4, 10, 11, 12, 13, 14 } }).Apply(company, false);
         Investment.OpenItinerary(company, 1, new Itinerary { Name = "支线", Path = new[] { 10, 4, 0 } }).Apply(company, false);
