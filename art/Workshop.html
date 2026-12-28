@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>深空运输公司 · 创意工坊</title>
+<style>
+* { margin: 0; box-sizing: border-box }
+body { font-family: "Noto Sans SC","Microsoft YaHei",sans-serif; color: #fff6de; background: #041023 }
+main, article { position: relative; overflow: hidden; isolation: isolate }
+main {
+    width: 900px; height: 900px;
+    background: radial-gradient(ellipse at 81% 51%, #2c7c95 0, #14456b 26%, transparent 61%),
+                linear-gradient(150deg, #040e23 16%, #0a2347 52%, #05152c 76%);
+}
+main > * { position: absolute }
+#planet {
+    width: 1110px; height: 1110px; top: 648px; left: 6px; border-radius: 50%;
+    background: radial-gradient(ellipse farthest-side at 65% 70%, #092039 77%, #185675 93%, #269db5 100%);
+    box-shadow: inset 0 6px 2px #9effff, inset 0 21px 30px #39b3d2, 0 -10px 35px #13b8f28f;
+}
+svg { inset: 0; width: 100% }
+#station { width: 443px; right: -8px; top: 123px; filter: drop-shadow(2px 24px 22px #02102a99) }
+#ship { width: 850px; left: 29px; bottom: 4px; transform: rotate(-9deg); filter: drop-shadow(0 16px 13px #021024aa) }
+h1 {
+    left: 73px; top: 112px; line-height: 1.04; letter-spacing: 1px; font-weight: 900;
+    font-size: 197px; text-shadow: 0 9px 0 #051739, 0 6px 20px #021027cc; transform: skew(-7deg);
+}
+h1 b { display: block; font-size: 109px; font-weight: 900; margin-top: 19px; color: #ffc955 }
+p { font: 800 23px/1 Bahnschrift,sans-serif; left: 88px; top: 63px; letter-spacing: 5px; color: #93ffeb }
+p:before { content: ""; width: 34px; height: 6px; display: inline-block; margin-right: 12px; vertical-align: middle; background: currentColor; transform: skewX(-34deg) }
+article {
+    width: 1280px; height: 720px; padding: 0 115px;
+    background: radial-gradient(ellipse at 85% 0, #123c52, transparent 68%), #081528;
+}
+header, footer { display: flex; align-items: center; justify-content: space-between }
+header { height: 90px; font-weight: 800; letter-spacing: 1px; font-size: 33px }
+i { color: #5ce9ce; font: bold 30px Bahnschrift,sans-serif; margin-right: 18px; border-right: 2px solid #397382; padding-right: 18px }
+small { font: 700 17px Bahnschrift,sans-serif; letter-spacing: 4px; color: #8ccdd9 }
+figure { width: 1050px; height: 574px; overflow: hidden; outline: 1px solid #3d6d84 }
+figure img { display: block; margin: -74px 0 0 -115px }
+footer { height: 56px; color: #c4d8eb; font-size: 19px }
+footer span { color: #83a6c0; font-size: 15px }
+</style>
+<main>
+    <div id="planet"></div>
+    <canvas width="900" height="900"></canvas>
+    <svg viewBox="0 0 900 900" fill="none">
+        <g transform="translate(0 209) rotate(-9 480 465)">
+            <ellipse cx="505" cy="459" rx="765" ry="153" stroke="#71ebe9" stroke-width="3" opacity=".6"/>
+            <ellipse cx="505" cy="463" rx="785" ry="182" stroke="#94e1ff" opacity=".55"/>
+            <ellipse cx="505" cy="465" rx="780" ry="198" stroke="#fecc6b" stroke-width="7"/>
+            <ellipse cx="505" cy="465" rx="780" ry="211" stroke="#ff9447" stroke-width="2"/>
+            <circle cx="264" cy="277" r="13" fill="#07243e" stroke="#ffce65" stroke-width="6"/>
+            <circle cx="445" cy="268" r="11" fill="#07243e" stroke="#ffce65" stroke-width="6"/>
+        </g>
+    </svg>
+    <img id="station" src="masters/central-3.png" alt="">
+    <img id="ship" src="masters/liner.png" alt="">
+    <h1>深空<b>运输公司</b></h1>
+    <p>DEEP SPACE TRANSIT</p>
+</main>
+<script>
+const ctx = document.querySelector("canvas").getContext("2d")
+let seed = 77
+const next = () => ((seed = seed * 16807 % 2147483647) - 1) / 2147483646
+for (let i = 0; i < 670; i++) {
+    const x = Math.floor(next() * 900), y = Math.floor(next() * 900), r = next() ** 6 * 3.7 + .7
+    ctx.fillStyle = i % 3 === 1 ? "#ffe5a4" : "#b2ecff"
+    ctx.globalAlpha = next() * .68 + .23
+    ctx.fillRect(x, y, r, r)
+    if (r > 4) { ctx.fillRect(x - 7, y + 1, 18, 2); ctx.fillRect(x + 1, y - 8, 2, 20) }
+}
+
+// The game window stays at its native size. Keep the desktop overlay out of the gallery.
+const screens = [
+    ["map20", "铺一条穿过星系的私铁", "从两座车站起步，逐段接通主线、支线和中央环线。"],
+    ["origins20", "看看乘客从哪里来", "新希望今天预计迎来 2,274 人。选一个出发站，沿线追踪他们的换乘路径。"],
+    ["fleet20", "把船派到最挤的地方", "远帆到船坞预计有 1,016 人登不了船。增派全程船，还是安排区间往返？"],
+    ["track20", "动工之前，先算一笔账", "把九段航道升为双向复线，预计每天多送达 307 人，多入账 370 点。"]
+]
+if (location.search === "?gallery") screens.forEach(([image, title, caption], index) => {
+    const panel = document.createElement("article")
+    panel.id = image
+    panel.innerHTML = `<header><div><i>0${index + 1}</i>${title}</div><small>DEEP SPACE TRANSIT</small></header>
+        <figure><img src="../dist/${image}.jpg" alt="${title}"></figure>
+        <footer>${caption}<span>深空运输公司　实机画面 v0.20.0</span></footer>`
+    document.body.appendChild(panel)
+})
+</script>
+</html>

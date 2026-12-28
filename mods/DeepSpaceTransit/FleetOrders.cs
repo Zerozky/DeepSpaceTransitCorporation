@@ -36,13 +36,15 @@ internal sealed partial class Investment
         string target = Target(source, line, kind);
         if (!span.Full) target += " · " + span.Title(source.Fleet.Route(line));
         return new Investment(source, day, "购入" + spec.Name, $"{count} 艘 · 每艘 {spec.Seats} 座   /   {target}",
-            count * spec.Price, ledger =>
-            {
-                var fleet = ledger.Fleet;
-                for (int i = 0; i < count; i++)
-                    fleet.Ships.Add(new Vessel { Id = fleet.NextShip++, Model = model, Line = line, Class = kind, Span = span });
-                fleet.Validate(ledger, day);
-            });
+            count * spec.Price, ledger => AddShips(ledger, day, model, line, kind, count, span));
+    }
+
+    private static void AddShips(Ledger ledger, int day, int model, int line, int kind, int count, ServiceSpan span)
+    {
+        var fleet = ledger.Fleet;
+        for (int i = 0; i < count; i++)
+            fleet.Ships.Add(new Vessel { Id = checked(fleet.NextShip++), Model = model, Line = line, Class = kind, Span = span });
+        fleet.Validate(ledger, day);
     }
 
     internal static Investment SellShip(Ledger source, int day, int id)

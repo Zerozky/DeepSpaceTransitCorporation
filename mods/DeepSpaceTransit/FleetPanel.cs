@@ -77,8 +77,7 @@ public sealed partial class TransitPanel
         targetSpan = null;
         page = Page.Fleet;
         fleetPage = FleetPage.Routes;
-        var fleet = ledger.Fleet;
-        draft = new Itinerary { Replace = true, Name = $"星际 {fleet.NextLine:00} 线", Color = fleet.Routes.Count % Fleet.Colors.Length };
+        draft = Itinerary.NewLine(ledger.Fleet);
     }
 
     private void DrawAdvanced(Itinerary line)

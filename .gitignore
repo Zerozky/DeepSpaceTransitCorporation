@@ -5,6 +5,7 @@ dist/
 *.user
 .vs/
 *.local.ps1
+*.local.vdf
 *.es3
 *.dll
 *.pdb

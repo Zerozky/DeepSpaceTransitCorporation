@@ -7,7 +7,7 @@ internal static partial class Program
     private static void CheckScenarios()
     {
         foreach (int seed in new[] { 903, 904, 905 }) ExerciseOrders(seed);
-        foreach (string strategy in new[] { "standard", "discount", "premium", "fleet", "land", "mixed" })
+        foreach (string strategy in new[] { "starter", "standard", "discount", "premium", "fleet", "land", "mixed" })
             RunStrategy(strategy);
         CheckFareSensitivity();
     }
@@ -47,7 +47,9 @@ internal static partial class Program
     {
         const int capital = 800;
         Reset(1, capital);
-        if (strategy != "land")
+        if (strategy == "starter")
+            Ledger.Invest(Investment.FirstService(Ledger.Load(1), 1));
+        else if (strategy != "land")
         {
             Ledger.Build(0);
             Ledger.Upgrade(0, 1);
@@ -105,6 +107,8 @@ internal static partial class Program
                 Console.WriteLine($"Strategy {strategy} day={day} spent={spent} cash={cash} paid={paid} " +
                     $"rent={state.Land.TotalRent} trips={trips} protection={stopped} payback={(payback == 0 ? "-" : payback.ToString())}");
         }
+        if (strategy == "starter")
+            Check(spent == 180 && payback > 0 && stopped == 0, "first service supports itself without further investment");
         Check(spent > 0 && spent <= capital, $"{strategy} 1000 nights from {capital} without cash injection");
     }
 

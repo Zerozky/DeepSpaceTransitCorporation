@@ -7,14 +7,17 @@ public sealed class ModEntry : IMod
 {
     private ModLog log;
     private TransitPanel panel;
+    private bool subscribed;
 
     public void Init(ModManifest manifest) => log = new ModLog(manifest);
 
     public void OnEnable()
     {
+        if (subscribed) return;
         ModHook.OnGameLoadedLate += Attach;
         ModHook.OnNewGameStarted += StartRun;
         ModHook.OnGoingSleepEarly += EndDay;
+        subscribed = true;
     }
 
     public void OnDisable()
@@ -22,10 +25,12 @@ public sealed class ModEntry : IMod
         ModHook.OnGameLoadedLate -= Attach;
         ModHook.OnNewGameStarted -= StartRun;
         ModHook.OnGoingSleepEarly -= EndDay;
+        subscribed = false;
         if (panel != null)
         {
             panel.Close();
             UnityEngine.Object.Destroy(panel.gameObject);
+            panel = null;
         }
     }
 

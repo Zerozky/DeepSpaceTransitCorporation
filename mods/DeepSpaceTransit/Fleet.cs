@@ -40,6 +40,11 @@ internal sealed class Itinerary
     internal const int MaxStops = 31;
     internal bool Closed => Path.Length >= 4 && Path[0] == Path[Path.Length - 1];
 
+    internal static Itinerary NewLine(Fleet fleet) => new()
+    {
+        Replace = true, Name = $"星际 {fleet.NextLine:00} 线", Color = fleet.Routes.Count % Fleet.Colors.Length
+    };
+
     internal Itinerary Copy()
     {
         var copy = (Itinerary)MemberwiseClone();

@@ -3,8 +3,8 @@
   <ID>zeroz_deep_space_transit</ID>
   <Name>深空运输公司</Name>
   <Author>zeroz</Author>
-  <ModVersion>0.20.0</ModVersion>
-  <Description>进入店铺按 Home 经营星际私铁。72 站 77 段、828 块土地，五条放射主线、三条支线与中央环线。分析线路拥堵，调配快慢车与大小交路，观察城市兴衰与通勤流向。兼容旧版公司存档。</Description>
+  <ModVersion>0.21.0</ModVersion>
+  <Description>在店铺按 Home 经营星际私铁。打开经营指南试算首航，用 180 点开通新希望至天狼星并配一艘船。规划 72 站、77 段航道，调配快慢车，开发沿线地产。与当铺共用余额，入睡结算。简体中文，无前置模组。</Description>
   <GameVersions><Version>1.0.1.5</Version></GameVersions>
   <Prerequisites />
   <Assemblies><Assembly>DeepSpaceTransit.dll</Assembly></Assemblies>

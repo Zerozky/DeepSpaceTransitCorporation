@@ -257,7 +257,7 @@ public sealed partial class TransitPanel : MonoBehaviour
 
     private void DrawContent(int? choice, string notice, string order, Action accept, Investment proposal)
     {
-        if (page == Page.Guide) { DrawGuide(); return; }
+        if (page == Page.Guide) { DrawGuide(proposal, notice); return; }
         if (page == Page.Cities) { DrawCities(); return; }
         if (page == Page.Fleet)
         {

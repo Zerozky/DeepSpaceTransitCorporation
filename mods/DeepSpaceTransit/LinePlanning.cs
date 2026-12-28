@@ -120,16 +120,28 @@ internal sealed partial class Investment
     internal static Investment OpenItinerary(Ledger source, int day, Itinerary draft) =>
         QuoteItinerary(source, day, draft, true);
 
-    private static Investment QuoteItinerary(Ledger source, int day, Itinerary draft, bool build)
+    // Quote the complete service once. The ordinary investment transaction then
+    // commits the tracks, timetable, ship and cash together, or none of them.
+    internal static Investment FirstService(Ledger source, int day)
+    {
+        if (!source.CanStartService) throw new InvalidOperationException("已有航线或飞船，请到船队调度安排运营。");
+        var edge = Network.Routes[0];
+        var line = Itinerary.NewLine(source.Fleet);
+        line.Path = new[] { edge.A, edge.B };
+        return QuoteItinerary(source, day, line, true, firstShip: true);
+    }
+
+    private static Investment QuoteItinerary(Ledger source, int day, Itinerary draft, bool build, bool firstShip = false)
     {
         var snapshot = draft.Copy();
         bool create = snapshot.Id == 0;
         if (create) snapshot.Id = source.Fleet.NextLine;
         var works = build ? new LineWorks(source, snapshot) : null;
         string detail = snapshot.Name + (snapshot.Paused ? " · 暂停" : snapshot.Replace ? " · 船队接管" : " · 保留接驳");
-        if (create) detail += " · 待配船";
+        if (create) detail += firstShip ? " · " + Fleet.Models[0].Name : " · 待配船";
         if (works != null) detail += $" · 新建 {works.NewTracks} 段 · 扩站 {works.Expansions} 次 · 复开 {works.Resumed} 段";
-        return new Investment(source, day, create ? "开设线路" : "更新线路", detail, works?.Cost ?? 0, state =>
+        int cost = (works?.Cost ?? 0) + (firstShip ? Fleet.Models[0].Price : 0);
+        return new Investment(source, day, firstShip ? "开通首航" : create ? "开设线路" : "更新线路", detail, cost, state =>
         {
             works?.Apply(state, day, snapshot.Replace);
             snapshot.Validate(state);
@@ -139,6 +151,7 @@ internal sealed partial class Investment
                 if (fleet.Routes.Count >= Fleet.MaxLines) throw new InvalidOperationException("运营线路已满。");
                 fleet.NextLine = checked(fleet.NextLine + 1);
                 fleet.Routes.Add(snapshot.Copy());
+                if (firstShip) AddShips(state, day, 0, snapshot.Id, 0, 1, default);
             }
             else
             {

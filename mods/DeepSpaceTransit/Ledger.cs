@@ -28,6 +28,8 @@ internal sealed class Ledger
     internal readonly Reports History = new Reports();
     internal readonly Service[] Lines = new Service[Network.Routes.Length];
     internal readonly int[] Levels = new int[Network.Stations.Length];
+    internal bool HasTracks => Array.Exists(Lines, line => line.Built);
+    internal bool CanStartService => !HasTracks && Fleet.Routes.Count == 0 && Fleet.Ships.Count == 0;
 
     internal readonly Facility[] Equipment = new Facility[Network.Stations.Length];
 

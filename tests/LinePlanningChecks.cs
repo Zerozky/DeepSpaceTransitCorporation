@@ -4,6 +4,74 @@ using DeepSpaceTransit;
 
 internal static partial class Program
 {
+    private static void CheckFirstService(Action sleep, Action save, Action restore)
+    {
+        int Cash() => PlayerStore.Instance.GetCash();
+        string Raw() => ModHelper.GetModData(Ledger.ModId, Ledger.Key, null);
+        void Refuse(Action submit, string message)
+        {
+            string before = Raw();
+            int cash = Cash();
+            try { submit(); }
+            catch (InvalidOperationException)
+            {
+                Check(Raw() == before && Cash() == cash, message);
+                return;
+            }
+            throw new Exception(message);
+        }
+
+        // Compare with the two real, separately confirmed editor orders on every weekday.
+        for (int day = 1; day <= 7; day++)
+        {
+            Reset(day, 180);
+            var start = Ledger.Load(day);
+            var order = Investment.FirstService(start, day);
+            Check(order.Cost == 180 && Raw() == null && start.CanStartService && Cash() == 180 &&
+                order.Result.Trips > 0 && order.Result.Payout > 0, $"first service day {day} preview is free and profitable");
+            var line = new Itinerary { Name = "星际 01 线", Replace = true, Path = new[] { 0, 1 } };
+            Ledger.Invest(Investment.OpenItinerary(start, day, line));
+            Refuse(() => Ledger.Invest(order), "manual opening invalidates the combined order");
+            Ledger.Invest(Investment.Purchase(Ledger.Load(day), day, 0, 1, 0));
+            string manual = Raw();
+            int remaining = Cash();
+            sleep();
+            string settled = Raw();
+            int paid = Cash();
+
+            Reset(day, 179);
+            Refuse(() => Ledger.Invest(order), "one credit short leaves both the track and ship unbuilt");
+            PlayerStore.Instance.playerCash++;
+            Ledger.Invest(order);
+            save();
+            restore();
+            Check(Raw() == manual && Cash() == remaining && remaining == 0 && !Ledger.Load(day).CanStartService,
+                $"first service day {day} exact funds matches separate orders after ES3 reload");
+            Refuse(() => Ledger.Invest(order), "duplicate first service order cannot charge twice");
+            sleep();
+            save();
+            restore();
+            sleep();
+            Check(Raw() == settled && Cash() == paid && paid == order.Result.Payout &&
+                Ledger.Load(day).History.Latest.Trips == order.Result.Trips, $"first service day {day} single payout after repeated sleep and reload");
+        }
+
+        Reset(1, 600);
+        var stale = Investment.FirstService(Ledger.Load(1), 1);
+        StoreStation.Instance.dayCounter++;
+        Refuse(() => Ledger.Invest(stale), "unconfirmed first service cannot carry over to another day");
+        Ledger.Invest(Investment.Purchase(Ledger.Load(2), 2, 0, 0, 0));
+        Refuse(() => Investment.FirstService(Ledger.Load(2), 2), "preserve an existing idle fleet");
+        Reset(1, 600);
+        Ledger.Buy(0, Ledger.Load(1).Land.Value(0));
+        var estate = Ledger.Load(1);
+        var together = Investment.FirstService(estate, 1);
+        Ledger.Invest(together);
+        sleep();
+        Check(Ledger.Load(1).Land.Plots[0].Owned && Ledger.Load(1).History.Latest.Paid == together.Result.Payout,
+            "estate-first company keeps its holding and receives the quoted combined payout");
+    }
+
     private static void CheckLinePlanning()
     {
         const int day = 1, budget = 280;
