@@ -17,14 +17,10 @@ internal static partial class Program
         Check(TransitPanel.AnalysisStations(ring, 0).SequenceEqual(new[] { 2, 0, 4, 5 }),
             "one-page ring lists its terminus once");
         for (int i = 0; i < 3; i++) state.Levels[i] = 3;
-        for (int i = 0; i < 2; i++)
-        {
-            state.OpenLine(i, 1);
-            state.Lines[i].Frequency = Service.FleetOnly;
-        }
+        for (int i = 0; i < 2; i++) state.OpenLine(i, 1);
         Itinerary Route(string name, int kind, int hull, params int[] path)
         {
-            var line = new Itinerary { Id = state.Fleet.NextLine++, Name = name, Path = path, Replace = true };
+            var line = new Itinerary { Id = state.Fleet.NextLine++, Name = name, Path = path };
             state.Fleet.Routes.Add(line);
             state.Fleet.Ships.Add(new Vessel { Id = state.Fleet.NextShip++, Line = line.Id, Class = kind, Model = hull });
             return line;
@@ -113,7 +109,7 @@ internal static partial class Program
     {
         const int day = 1;
         var state = Ledger.Decode(day, null);
-        Investment.OpenItinerary(state, day, new Itinerary { Name = "北段", Replace = true,
+        Investment.OpenItinerary(state, day, new Itinerary { Name = "北段",
             Path = new[] { 4, 10, 11, 12, 13 } }).Apply(state, false);
         var line = state.Fleet.Route(1);
         var focus = ServiceSpan.Between(line, 1, 3);

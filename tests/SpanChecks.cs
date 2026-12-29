@@ -8,7 +8,7 @@ internal static partial class Program
     {
         CheckTrackUpgrades();
         var state = Ledger.Decode(1, null);
-        var draft = new Itinerary { Name = "北段", Replace = true,
+        var draft = new Itinerary { Name = "北段",
             Path = new[] { 4, 10, 11, 12, 13, 14, 15 }, Express = 4, Limited = 8 };
         Investment.OpenItinerary(state, 1, draft).Apply(state, false);
         var line = state.Fleet.Route(1);
@@ -169,11 +169,11 @@ internal static partial class Program
             bool proportional = traffic.Runs.All(run => Math.Abs(run.Quota[Array.IndexOf(run.Edges, first)] -
                 run.Ship.Spec.Seats * run.Departures * fraction) < 1);
             if (Traffic.Slots(grade) != departures[grade] || assigned != expected || !proportional ||
-                flow.Capacity != assigned + Traffic.Seats(flow.Frequency, grade) ||
+                !flow.Manual || flow.Capacity != assigned ||
                 Traffic.MaxCapacity(grade) != limits[grade] + Traffic.Seats(2, grade) ||
                 (grade == 2 && model == 1 && (flow.Departures <= 22 || assigned != scheduled)))
                 throw new Exception($"incorrect mixed-service track quota grade={grade}, model={model}");
         }
-        Check(true, "shared fleet quotas admit extra commuter departures, reserve shuttles and respect v13 seat ceilings");
+        Check(true, "shared fleet quotas admit extra commuter departures, exclude shuttles and respect v13 seat ceilings");
     }
 }

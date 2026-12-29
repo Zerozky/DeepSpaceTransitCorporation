@@ -29,7 +29,7 @@ internal static partial class Program
             var order = Investment.FirstService(start, day);
             Check(order.Cost == 180 && Raw() == null && start.CanStartService && Cash() == 180 &&
                 order.Result.Trips > 0 && order.Result.Payout > 0, $"first service day {day} preview is free and profitable");
-            var line = new Itinerary { Name = "星际 01 线", Replace = true, Path = new[] { 0, 1 } };
+            var line = new Itinerary { Name = "星际 01 线", Path = new[] { 0, 1 } };
             Ledger.Invest(Investment.OpenItinerary(start, day, line));
             Refuse(() => Ledger.Invest(order), "manual opening invalidates the combined order");
             Ledger.Invest(Investment.Purchase(Ledger.Load(day), day, 0, 1, 0));
@@ -91,7 +91,7 @@ internal static partial class Program
             throw new Exception("expected rejection: " + label);
         }
 
-        var intro = new Itinerary { Name = "星际 01 线", Replace = true };
+        var intro = new Itinerary { Name = "星际 01 线" };
         var edge = Network.Routes[0];
         LinePlanning.Extend(intro, edge.A);
         LinePlanning.Extend(intro, edge.B);
@@ -103,7 +103,7 @@ internal static partial class Program
             firstShip.Result.Trips > 0 && firstShip.Result.Net > 0 && Cash() == budget - 1 && Read().Fleet.Routes.Count == 0,
             "guide opens a profitable 180 credit starter route on a copy and previews do not spend cash");
 
-        var draft = new Itinerary { Name = "田园", Color = 0x1000000 | 0x1234AB, Replace = true };
+        var draft = new Itinerary { Name = "田园", Color = 0x1000000 | 0x1234AB };
         LinePlanning.Extend(draft, 4);
         LinePlanning.Extend(draft, 11);
         Check(draft.Path.SequenceEqual(new[] { 4, 10, 11 }) && draft.Express == 2,
@@ -130,13 +130,17 @@ internal static partial class Program
         Check(crowded.Lines[15].Capacity == 640 && crowded.Lines[16].Capacity == 640 &&
             crowded.Runs.All(r => r.Used[0] <= r.Quota[0] && r.Used[1] <= r.Quota[1]),
             "200 small ships share all 640 seats even with fractional quotas above one");
-        var withShuttle = line.Copy();
-        withShuttle.Replace = false;
-        var shuttle = Investment.OpenItinerary(built, day, withShuttle);
-        Check(shuttle.Result.Trips > 0 && !shuttle.Result.Lines[15].Manual && shuttle.Cost == 0,
-            "explicit shuttle opt-in can serve a new route without construction charges");
+        var builtRecord = built.Encode();
+        var previous = builtRecord.Replace(",1,0,田园,", ",0,0,田园,");
+        var migrated = Ledger.Decode(day, previous);
+        var noShuttle = new Traffic(migrated, day);
+        Check(previous != builtRecord && migrated.Encode() == builtRecord && noShuttle.Trips == 0 &&
+            noShuttle.Lines[15].Manual && noShuttle.Lines[15].Capacity == 0,
+            "old opt-in bit normalizes to fleet operation without creating a free shuttle");
+        Reject(() => Ledger.Decode(day, previous.Replace(",0,0,田园,", ",2,0,田园,")),
+            "retired shuttle flag still rejects malformed legacy records");
         Check(Cash() == 0 && built.Levels[4] == 1 && built.Levels[10] == 2 && built.Levels[11] == 1 &&
-            built.Lines[15].Running && built.Lines[16].Running && line.Path.Length == 3 && line.Replace &&
+            built.Lines[15].Running && built.Lines[16].Running && line.Path.Length == 3 &&
             line.Color == 0x11234AB && Fleet.Color(line.Color) == 0x1234AB &&
             new Traffic(built, day).Payout == quote.Result.Payout,
             "one payment opens the route with stops and custom RGB retained across reload");

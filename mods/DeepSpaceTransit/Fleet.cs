@@ -33,7 +33,7 @@ internal sealed class Vessel
 internal sealed class Itinerary
 {
     internal int Id, Color, Express, Limited;
-    internal bool Replace, Paused;
+    internal bool Paused;
     internal string Name;
     internal int[] Path = Array.Empty<int>();
 
@@ -42,7 +42,7 @@ internal sealed class Itinerary
 
     internal static Itinerary NewLine(Fleet fleet) => new()
     {
-        Replace = true, Name = $"星际 {fleet.NextLine:00} 线", Color = fleet.Routes.Count % Fleet.Colors.Length
+        Name = $"星际 {fleet.NextLine:00} 线", Color = fleet.Routes.Count % Fleet.Colors.Length
     };
 
     internal Itinerary Copy()
@@ -54,6 +54,16 @@ internal sealed class Itinerary
 
     internal bool Calls(int index, int kind) => index == 0 || index == Path.Length - 1 || kind == 0 ||
         ((kind == 1 ? Express : Limited) & (1 << index)) != 0;
+
+    internal bool ToggleCall(int index, int kind)
+    {
+        if (index <= 0 || index >= Path.Length - 1 || kind is not (1 or 2)) return false;
+        int next = (kind == 1 ? Express : Limited) ^ (1 << index);
+        if (Closed && next == 0) return false;
+        if (kind == 1) Express = next;
+        else Limited = next;
+        return true;
+    }
 
     internal int Edge(int index)
     {
@@ -148,7 +158,7 @@ internal sealed class Fleet
         buffer.Append(FormattableString.Invariant($"|V{NextShip},{NextLine}"));
         foreach (var l in Routes)
         {
-            buffer.Append(FormattableString.Invariant($";L{l.Id},{l.Color},{l.Express},{l.Limited},{(l.Replace ? 1 : 0)},{(l.Paused ? 1 : 0)},{l.Name},"));
+            buffer.Append(FormattableString.Invariant($";L{l.Id},{l.Color},{l.Express},{l.Limited},1,{(l.Paused ? 1 : 0)},{l.Name},"));
             buffer.Append(string.Join(".", l.Path));
         }
         foreach (var v in Ships)
@@ -175,8 +185,11 @@ internal sealed class Fleet
                 var path = version >= 10 ? Array.ConvertAll(f[7].Split('.'), Ledger.Number) : new int[f[7].Length];
                 if (version < 10)
                     for (int k = 0; k < path.Length; k++) path[k] = f[7][k] - '0';
+                // v7–v13 used field 4 to opt into extra shuttles. Read both valid
+                // values but always write fleet operation for older readers.
+                _ = Flag(4);
                 Routes.Add(new Itinerary { Id = Num(0), Color = Num(1), Express = Num(2), Limited = Num(3),
-                    Replace = Flag(4), Paused = Flag(5), Name = f[6], Path = path });
+                    Paused = Flag(5), Name = f[6], Path = path });
             }
             else if (i > 0 && type == 'S' && (f.Length == 7 || (version >= 12 && f.Length == 9)) &&
                 long.TryParse(f[5], NumberStyles.None, CultureInfo.InvariantCulture, out long riders) &&

@@ -46,14 +46,20 @@ internal static partial class Program
             "wheel zoom anchors the cursor, reverses, centers the overview and clamps edges");
         var corridor = Ledger.Decode(1, null);
         Array.Fill(corridor.Levels, 4);
-        for (int i = 15; i <= 21; i++) corridor.OpenLine(i, 1);
+        for (int i = 15; i <= 21; i++) corridor.OpenLegacyLine(i, 1);
         var fastLine = new Itinerary { Id = 1, Name = "接续", Path = new[] { 10, 11, 12, 13, 14, 15, 16 }, Express = 8 };
         corridor.Fleet.Routes.Add(fastLine);
         corridor.Fleet.Ships.Add(new Vessel { Id = 1, Model = 3, Line = 1, Class = 1 });
+        var expressOnly = new Traffic(corridor, 1);
+        Check(!expressOnly.Stops[12].Active && !expressOnly.Stops[13].Connection &&
+            expressOnly.Lines[fastLine.Edge(2)].Capacity == expressOnly.Runs[0].Quota[2],
+            "no automatic local service doubles an express ship's capacity");
+        corridor.Fleet.Ships.Add(new Vessel { Id = 2, Model = 0, Line = 1,
+            Span = ServiceSpan.Between(fastLine, 0, 3) });
         var mixed = new Traffic(corridor, 1);
         Check(mixed.Stops[13].Connection && !mixed.Stops[12].Connection &&
             mixed.Stops[13].TransferCost == 2 && mixed.LocalToFast > 0 && mixed.LocalToFast <= mixed.Transfers,
-            "local feeders board express at served stops and count against transfers");
+            "ordinary short-turn ships feed express services at served stops and count against transfers");
         corridor.Equipment[13] = Facility.Transfer;
         Check(new Traffic(corridor, 1).Stops[13].TransferCost == 0, "transfer facility stacks with timed connection");
         fastLine.Paused = true;
@@ -64,7 +70,7 @@ internal static partial class Program
         Array.Fill(all.Levels, 5);
         for (int i = 0; i < all.Lines.Length; i++)
         {
-            all.OpenLine(i, 1);
+            all.OpenLegacyLine(i, 1);
             all.Lines[i].Grade = 3;
         }
         var stations = Network.Stations;
@@ -78,7 +84,9 @@ internal static partial class Program
         all.Fleet.Ships.Add(new Vessel { Id = 1, Model = 4, Line = 1, Class = 1 });
         all.Fleet.Routes.Add(new Itinerary { Name = "中央环线", Id = 2, Express = 84, Limited = 16, Path = new[] { 4, 5, 6, 3, 8, 7, 1, 0, 4 } });
         all.Fleet.Ships.Add(new Vessel { Id = 2, Model = 3, Line = 2 });
-        all.Fleet.NextLine = all.Fleet.NextShip = 3;
+        all.Fleet.Ships.Add(new Vessel { Id = 3, Model = 1, Line = 1 });
+        all.Fleet.NextLine = 3;
+        all.Fleet.NextShip = 4;
         var t = new Traffic(all, 1);
         Check(t.Runs[1].Edges.Distinct().Count() == 8 && t.Runs[1].Boardings > 0, "closed ring serves all eight edges");
         Check(t.Dispatch && t.ServiceAreas().Distinct().Count() == 1 && t.Stops[35].Fast && !t.Stops[34].Fast,
@@ -115,12 +123,14 @@ internal static partial class Program
             for (int i = 14; i <= 17; i++) trial.Levels[i] = 5;
             for (int i = 20; i <= 22; i++)
             {
-                trial.OpenLine(i, 1);
+                trial.OpenLegacyLine(i, 1);
                 trial.Lines[i].Grade = 4;
             }
             trial.Fleet.Routes.Add(new Itinerary { Name = "区间", Id = 1, Path = new[] {14,15,16,17}, Express = calls ? 2 : 0 });
             trial.Fleet.Ships.Add(new Vessel { Id = 1, Model = 3, Line = 1, Class = 1 });
-            trial.Fleet.NextLine = trial.Fleet.NextShip = 2;
+            trial.Fleet.Ships.Add(new Vessel { Id = 2, Model = 1, Line = 1 });
+            trial.Fleet.NextLine = 2;
+            trial.Fleet.NextShip = 3;
             for (int day = 1; day <= 90; day++) DailySimulation.Advance(trial, day);
             return trial.Land.Region.Towns[15].Residents;
         }

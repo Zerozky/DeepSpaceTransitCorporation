@@ -174,7 +174,7 @@ public sealed partial class TransitPanel
                 score.GrowthPercent < 100 ? $"拥堵限制迁入和新增岗位至 {score.GrowthPercent}%" :
                 score.Target <= area.Population && score.Target == area.Housing ? "住房已满，考虑开发住宅" :
                 score.Target <= area.Population && score.Target == score.JobsLimit ? "岗位不足，改善通勤或建设办公楼" :
-                score.Target <= area.Population ? "到发量限制增长，改善接驳" :
+                score.Target <= area.Population ? "客流不足，增开班次" :
                 score.Price >= 8 ? "高地价降低了居住吸引力" :
                 score.Access >= 20 ? "沿线就业可达性有利于迁入" : "扩大可达就业范围有助吸引居民";
             Row(266, reason, Gold);
@@ -228,7 +228,7 @@ public sealed partial class TransitPanel
         {
             var next = TomorrowLand().Region.Week;
             var change = next[next.Count - 1];
-            Label(652, 310, 282, 28, $"今晚试算    人口 {Signed(change.Population[id])}", Blue);
+            Label(652, 310, 282, 28, $"预计明日人口变化   {Signed(change.Population[id])}", Blue);
             Label(652, 342, 282, 25, $"内部净迁 {Signed(change.Internal[id])}    外部净增 {Signed(change.Population[id] - change.Internal[id])}", White, 15);
         }
     }

@@ -1,52 +1,44 @@
-# 深空运输公司 · 工坊首发验收
+# 深空运输公司 · 工坊发布与验收
 
-当前候选版 **v0.21.0**，适配《深空当铺》正式版 1.0.1.5。以下为待验收项目。自动化结果见[验证记录](../docs/VERIFICATION.md)。
+v0.22.0 已在《深空当铺》正式版 1.0.1.5 对应的创意工坊隐藏发布。可见性为 `2`，物品 ID 保存在作者本机被 Git 忽略的 `DeepSpaceTransit.local.vdf`。不要用新的 ID 重发。上传验证与游戏内验收分开记录，详见[验证记录](../docs/VERIFICATION.md)。
 
-## 先试本机安装版
+## 先用本机版核对新版交互
 
-进入游戏前备份要测试的存档。只用指定测试槽，按文件槽号核对。不要为测试新手流程覆盖已有进度。若公司已有航道或飞船，指南会直接显示经营建议。
+备份进度，只使用指定的测试副本。下面四步可以在同一条有三个以上站点和多艘飞船的线路上完成。
 
 | 场景 | 操作和预期 |
 | --- | --- |
-| 已有公司 | 在店铺按 Home，确认线路、船数及预计收入。在「船队调度」选一条可升级线路，点「整线升级」，记下总价、工期和余额。取消应保持原状，重新报价并确认应只扣一次，施工中的航段不再重复计价。 |
-| 新公司 | 在独立的空白测试环境进入「经营指南 → 试算首航」。返回应不扣款，余额不足 180 点时显示差额。确认后只扣 180 点，新希望至天狼星一条线、一艘小型接驳船。画面应能读清两项费用和剩余当铺资金。 |
-| 入睡与重载 | 记下最终排班的今晚预计入账，入睡后看「数据中心 → 收支」。按日报核对，当铺其他收支另算。新公司可直接点「首份日报」。存档重进后核对公司余额变动、船数、日报期数和施工剩余时间。重载不应再扣款或重复入账。 |
-| 停用与恢复 | 备份测试进度，停用模组并重启。读档后 Home 不再打开运输窗口，停用不会撤销已发生的交易。只在测试副本过夜并保存，重新启用并重启，确认旧公司仍可读取、停用日无补发。 |
+| 改线路和快慢车 | 在调度首页点「调整停站」查看站序，返回后进「更多设置 → 安排快慢车」。让一艘普通船跑急行，给急行和特急选不同的停靠站。先取消确认没有变化，再确认调整。首末站必停。 |
+| 调区间和看轨道 | 在「区间往返」用线路图或站点表点两站，调入一艘船。检查它在两端停靠，原班次不变。对照星图检查每段轨道等级。施工完成后仅对应航段变化，共线线路同步。 |
+| 看客流和地产 | 在星图「来往」选站。金色表示抵达，粉色表示出发。点右侧车站可缩小到该站与选中站之间的行程。进「经营指南 → 沿线地产」，应先在星图看地。点「查看全部地产」到数据中心，同一地块保持选中，不扣款。 |
+| 过夜与重载 | 记录今晚预计入账，入睡后核对「数据中心 → 收支」的日报，当铺其他收支另算。重进存档确认班次、停站、往返区间、工期与日报一致，无重复扣款或入账。 |
 
-整线升级页的竣工数字假设今天已经完工。施工当晚以主窗口顶部的预计入账核对日报，次日会重新计算客流。
+空白公司可在「经营指南 → 查看首航方案」核对 100 点航道和两座简易站、80 点首船。取消不付款，确认共 180 点。旧公司若曾叠加接驳，升级前后请比较实际派船和中间站服务。停用模组不会退回投资。
 
-若发现余额、日报或公司记录异常，先停止覆盖存档。记录游戏与模组版本、游戏日、具体按钮和预期/实际金额。保留升级前的文件和对应版本以便回退。v0.20.0 与本版同用 v13，v0.13.1 及更早版本无法读取 v13。
+## 订阅版验收
 
-## 首次隐藏发布
+1. 完全退出游戏，把相同 ID 的本地模组文件夹移到游戏 `Mods` 目录之外。只改文件夹名仍会被扫描。请留好副本。
+2. 在发布账号的工坊物品中找到隐藏条目，订阅并等下载完成。主菜单确认来源、Steam 图标和版本，启用后重启。核对上述操作，尤其是保存重载。订阅验收期间不要运行 `build.ps1 -Deploy`。
+3. 恢复本地开发时先退出游戏，再将本地版放回原位置。来源改变可能需要重新审核并启用。工坊切换公开需作者另行决定。
 
-1. 在仓库根目录构建并运行以下命令。它们只做本机检查和准备，不登录 Steam。
+## 本机检查与后续更新
 
-   ```powershell
-   .\build.ps1
-   .\tests\WorkshopChecks.ps1
-   .\scripts\Prepare-Workshop.ps1
-   ```
+```powershell
+.\build.ps1
+.\tests\WorkshopChecks.ps1
+.\scripts\Prepare-Workshop.ps1 -VerifyOnly
+```
 
-2. 检查本机生成的 `workshop/DeepSpaceTransit.local.vdf`。首次创建用 `publishedfileid = 0` 和 `visibility = 2`（隐藏），应用 ID 为 `4348910`。仅将 `dist/DeepSpaceTransit` 作为内容目录，直接包含清单和 DLL。[封面](preview.png)单独作为预览图。[介绍](description.txt)使用 Steam 格式。不要上传整个 dist、源码、ZIP 或本地 VDF。
-3. 确认要在自己的 Steam 账号创建隐藏物品时，使用拥有正式版的账号和 [SteamCMD](https://developer.valvesoftware.com/wiki/SteamCMD)。在仓库根目录运行下方命令，按 Steam 提示交互登录。请勿在脚本或命令行写密码和验证码。
+上面三条不会登录或上传。只读预检核对清单、DLL、ZIP、封面、五张详情图和双语介绍。去掉 `-VerifyOnly` 会尝试生成**首次创建**用的隐藏 VDF，已有物品请保留本机 VDF 和其中的非零 ID。脚本遇到已分配或已手改的文件会停止，避免误覆盖。
 
-   ```powershell
-   $account = Read-Host 'Steam account'
-   $config = (Resolve-Path -LiteralPath '.\workshop\DeepSpaceTransit.local.vdf').Path
-   & .\.tools\steamcmd\steamcmd.exe +login $account +workshop_build_item $config +quit
-   ```
+更新时先在作者账号核对物品 ID、应用 ID `4348910` 和可见性。使用原物品的更新功能，内容目录只指向 `dist/DeepSpaceTransit`，根层仅有 `manifest.xml` 和 `DeepSpaceTransit.dll`。页面素材分开设置，勿把 ZIP、VDF、临时目录或存档放进内容包。上传后核对作者、版本、可见性、文件大小、标题、完整介绍和图片顺序。网络中断先查询原物品，避免重复创建。
 
-4. 首次成功后立即保存 SteamCMD 回填的物品 ID 和 VDF。若网络中断、状态不明，先核对账号下已有物品及日志，避免再次用 0 创建。之后更新使用同一 ID。预检脚本遇到已回填或手改过的文件会停止并保留原件。公开后更新时请从 VDF 移除 `visibility` 和不想覆盖的页面字段。首次发布依 Steam 提示由作者确认协议。
-5. 仍保持隐藏，检查标题、封面和介绍的中文换行，在物品页面依次添加[星图](gallery/01-map.jpg)、[客流来路](gallery/02-origins.jpg)、[船队调度](gallery/03-fleet.jpg)、[整线升级](gallery/04-track.jpg)。
+[游戏官方模组手册](https://github.com/dragonpan2/probably-stolen-modding/blob/main/ModdingGuide.zh-CN.md#steam-创意工坊) · [Steamworks 物品更新接口](https://partner.steamgames.com/doc/api/ISteamUGC#StartItemUpdate)
 
-## 订阅来源确认
+## 页面素材
 
-完全退出游戏，把同 ID 本地模组文件夹完整暂存到游戏 `Mods` 目录**之外**。只改文件夹名仍会被扫描。订阅隐藏物品，等下载完成后打开游戏，在模组菜单确认 Steam 图标、物品来源和版本，启用后重启。重复前面的关键步骤，确认本地版没有遮住订阅版。验证更新时沿用原 ID，核对下载后的版本及存档。确认无误后才由作者选择公开。
+[封面](preview.png) · [中英文介绍](description.txt) · [01 首航](gallery/01-map.jpg) · [02 双向客流](gallery/02-origins.jpg) · [03 安排快慢车](gallery/03-fleet.jpg) · [04 线路调度](gallery/04-track.jpg) · [05 沿线地产](gallery/05-estate.jpg)
 
-恢复本地开发时先退出游戏，再将暂存的本地版放回原位置。来源改变可能需要重新审核并启用。使用订阅版验收期间不要执行 `build.ps1 -Deploy`，以免再次装回本地版。
+[排版源文件](../art/Workshop.html)读取项目的站景、飞船和地产原画。[功能示意数据](../art/WorkshopDemo.js)来自离线示例路网和面板绘制记录，使用 960×484 的窗口坐标。详情图注明「功能示意 / PREVIEW」，无玩家存档或游戏截图。
 
-[游戏官方模组手册](https://github.com/dragonpan2/probably-stolen-modding/blob/main/ModdingGuide.zh-CN.md#steam-创意工坊)说明加载优先级和启用步骤。[Steamworks 发布说明](https://partner.steamgames.com/doc/features/workshop/implementation?l=english#SteamCmd)说明如何创建和更新物品。
-
-## 素材来源
-
-[本地排版文件](../art/Workshop.html)引用项目内的中央站和巨型客轮母图。用浏览器按原尺寸导出 `main` 区域可得到 900 × 900 的封面。已有宣传图取自 v0.20.0，保留实际游戏面板和版本标注。用 `?gallery` 打开同一文件，依次按 1280 × 720 导出各 `article` 区域。重做时需将同版本原始实机截图 `map20.jpg`、`origins20.jpg`、`fleet20.jpg` 和 `track20.jpg` 放在 `dist`。原图未随仓库发布。
+可在有 Node.js、Playwright 和 Chromium 的环境运行 `node scripts/Render-Workshop.cjs --check`。可用 `TRANSIT_BROWSER` 指定 Edge 可执行文件。字节比对要求相同字体和浏览器环境。修改排版后用 `--export` 导出 900×900 封面及五张 1600×900 详情图，再运行只读预检。

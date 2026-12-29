@@ -252,7 +252,7 @@ public sealed partial class TransitPanel
             foreach (var track in tracks) ScaleTrack(track);
             for (int i = 0; i < routeMarkers.Count; i++) ScaleMarker(i);
             foreach (var detail in stationDetails) detail.enabled = mapZoom >= CaptionZoom;
-            if (arrivalRails.Count > 0) LabelArrivalPath();
+            if (arrivalRails.Count > 0) { PositionFlows(); LabelArrivalPath(); }
         }
         mapOffset = new Vector2(
             MapPosition(offset.x, cursor.x, ratio, MapLayout.Width * zoom, ViewWidth),
@@ -361,10 +361,11 @@ public sealed partial class TransitPanel
             var line = ledger.Lines[i];
             if (layer == Layer.Arrivals)
             {
-                if (line.Built) Track(edge, RailStyle.Service, 0x34516C, 10);
-                var path = Track(edge, RailStyle.Service, Teal, 16);
-                path.enabled = false;
-                arrivalRails.Add(path);
+                if (line.Built)
+                {
+                    Track(edge, RailStyle.Service, 0x293D54, 10);
+                    arrivalRails.Add((i, Box(0, 0, 1, 1, Inbound), Box(0, 0, 1, 1, Outbound)));
+                }
             }
             else if (!line.Built)
             {
@@ -379,10 +380,7 @@ public sealed partial class TransitPanel
                         if (!l.Paused && traffic.Runs.Exists(r => r.Route.Id == l.Id && System.Array.IndexOf(r.Edges, i) >= 0))
                             colors.Add(Fleet.Color(l.Color));
                 if (colors.Count > 0) tint = colors[0];
-                var style = line.Grade switch
-                {
-                    2 => RailStyle.Double, 3 => RailStyle.Quad, 4 => RailStyle.Express, _ => RailStyle.Single
-                };
+                var style = RailArt.Style(line.Grade);
                 var track = Track(edge, style, tint);
                 if (style == RailStyle.Express) Track(edge, RailStyle.Service, White, 7);
                 for (int j = 1; j < colors.Count; j++)
@@ -460,8 +458,8 @@ public sealed partial class TransitPanel
             {
                 var edge = Network.Routes[i];
                 bool built = ledger.Lines[i].Built;
-                Track(edge, built ? RailStyle.Double : RailStyle.Planned, built ? Teal : Planned);
-                rails[i] = Track(edge, RailStyle.Single, Blue);
+                Track(edge, built ? RailArt.Style(ledger.Lines[i].Grade) : RailStyle.Planned, built ? Teal : Planned);
+                rails[i] = Track(edge, built ? RailArt.Style(ledger.Lines[i].Grade) : RailStyle.Single, Blue);
             }
             for (int i = 0; i < Network.Stations.Length; i++) DrawMapStation(i, select, true);
             UpdatePath();
@@ -484,7 +482,8 @@ public sealed partial class TransitPanel
                 {
                     if (route >= 0) station = Network.Routes[route].A;
                     route = -1;
-                    arrivalOrigin = -1;
+                    arrivalPeer = -1;
+                    arrivalPage = 0;
                     ResetStationDetail();
                 }
                 layer = target;
@@ -493,7 +492,7 @@ public sealed partial class TransitPanel
         Toggle(0, TransitGlyph.Network, "路网", Layer.Network);
         Toggle(1, TransitGlyph.Riders, "客流", Layer.Riders);
         Toggle(2, TransitGlyph.Congestion, "拥堵", Layer.Congestion);
-        Toggle(3, TransitGlyph.Commute, "来路", Layer.Arrivals);
+        Toggle(3, TransitGlyph.Commute, "来往", Layer.Arrivals);
         Toggle(4, TransitGlyph.Population, "人口", Layer.Cities);
         Toggle(5, TransitGlyph.Price, "地价", Layer.Price);
     }

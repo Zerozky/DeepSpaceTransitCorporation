@@ -64,7 +64,7 @@ internal static partial class Program
         Check(Today().Trips == 112 && Today().Payout == 12 && Read().History.Latest.Paid == 8 &&
             Read().Fleet.Ships.Count == 0 && State() == legacy, "v0.6 automatic service, history and cash unchanged on view");
         Ledger.Upgrade(0, 1);
-        Ledger.Build(1);
+        LegacyTracks.Build(1);
         var auto = Today();
         var draft = new Itinerary { Name = "通勤快线", Path = new[] { 1, 0, 2 }, Color = 2, Express = 2 };
         var plan = Investment.Configure(Read(), 2, draft);
@@ -81,9 +81,9 @@ internal static partial class Program
         Check(options.Length == Fleet.Models.Length && ReferenceEquals(options, forecast.PurchaseOptions(1, 0)) &&
               !ReferenceEquals(options, forecast.PurchaseOptions(1, 1)), "purchase comparison cache scoped to service");
         var buy = Investment.Purchase(Read(), 2, 1, 1, 0);
-        Check(buy.Result.Lines[0].Capacity == auto.Lines[0].Capacity + buy.Result.Runs[0].Departures * Fleet.Models[1].Seats &&
+        Check(buy.Result.Lines[0].Capacity == buy.Result.Runs[0].Departures * Fleet.Models[1].Seats &&
               options[5].Result.Lines[0].Capacity > buy.Result.Lines[0].Capacity,
-              "private departures add seats independently and larger hulls carry more");
+              "private departures replace legacy service and larger hulls carry more");
         int cash = Cash();
         Ledger.Invest(buy);
         var service = Today();
@@ -103,8 +103,6 @@ internal static partial class Program
               "v0.7 ES3 replay, per-vessel statistics and settlement");
 
         var work = Read().Fleet.Route(1).Copy();
-        work.Replace = true;
-        Ledger.Invest(Investment.Configure(Read(), 2, work));
         Ledger.Invest(Investment.Assign(Read(), 2, 1, 1, 2));
         var nonstop = Today();
         Check(nonstop.Stops[0].Used == 0 && !nonstop.Stops[0].Active && nonstop.Through == nonstop.Trips &&
@@ -168,11 +166,11 @@ internal static partial class Program
         }
         ModHelper.SetModData(Ledger.ModId, "company", pristine);
         Ledger.Upgrade(2, 1);
-        Ledger.Build(2);
+        LegacyTracks.Build(2);
         Ledger.Upgrade(3, 1);
-        Ledger.Build(3);
+        LegacyTracks.Build(3);
         Ledger.Upgrade(0, 2);
-        Ledger.Build(4);
+        LegacyTracks.Build(4);
         Ledger.Invest(Investment.Configure(Read(), 2, new Itinerary { Name = "跨区", Path = new[] { 4, 0, 2, 3, 9 },
             Color = 1, Express = 6, Limited = 4 }));
         for (int m = 0; m < 6; m++) Ledger.Invest(Investment.Purchase(Read(), 2, m, 3, m % 3));
@@ -228,7 +226,6 @@ internal static partial class Program
         for (int i = 0; i < 1000; i++)
         {
             foreach (var v in sample.Fleet.Ships) { v.Class = rng.Next(3); v.Line = rng.Next(2, 4); }
-            foreach (var l in sample.Fleet.Routes) l.Replace = rng.Next(2) == 0;
             foreach (var l in sample.Lines)
             {
                 l.Grade = rng.Next(1, 5);
@@ -278,8 +275,8 @@ internal static partial class Program
             "40 ships on overlapping routes save, reload and stay capacity bounded");
 
         Reset(1, 20000);
-        Ledger.Build(0);
-        Ledger.Build(2);
+        LegacyTracks.Build(0);
+        LegacyTracks.Build(2);
         Ledger.Invest(Investment.Configure(Read(), 1, new Itinerary { Name = "甲", Path = new[] { 0, 1 } }));
         Ledger.Invest(Investment.Configure(Read(), 1, new Itinerary { Name = "乙", Path = new[] { 2, 3 } }));
         Ledger.Invest(Investment.Purchase(Read(), 1, 1, 2, 2, 2));
@@ -322,7 +319,7 @@ internal static partial class Program
               "single-order forecast guard is not a fleet size cap after reload");
 
         Reset(1, 5000);
-        Ledger.Build(14);
+        LegacyTracks.Build(14);
         Ledger.Invest(Investment.Configure(Read(), 1, new Itinerary { Name = "边境", Path = new[] { 8, 9 } }));
         Ledger.Invest(Investment.Purchase(Read(), 1, 5, 1, 1));
         cash = Cash();
@@ -434,23 +431,24 @@ internal static partial class Program
         Check(!draft.Changed && draft.Ships.Count == 6 && draft.Ships[1].Class == 2 && draft.Ships[1].Span.Equals(span) &&
               source.Encode() == original && Ledger.Load(1).Encode() == original, "interleaved undo restores exact assignments");
 
-        var turn = new QuickRoster(source, 1, 1, span);
-        turn.Move(-1, 1);
-        turn.Move(-1, 1);
-        var shift = turn.Order;
-        Check(turn.Full == 0 && turn.Short == 3 && !turn.CanMove(-1, 1) && !turn.CanMove(0, 1) && shift.Cost == 0 &&
-              turn.Ships[3].Span.Equals(other) && turn.Ships.Select(v => v.Class).SequenceEqual(source.Fleet.Ships.Select(v => v.Class)),
-            "single short-turn count preserves classes, overlapping runs and other lines");
-        turn.Move(-1, -1);
-        turn.Move(-1, -1);
-        Check(!turn.Changed && turn.Full == 2 && turn.Short == 1, "short turn fully reversible");
-        turn.Move(-1, -1);
-        Check(turn.Short == 0 && turn.Full == 3 && !turn.CanMove(-1, -1) && turn.Ships[1].Span.Full &&
-              turn.Ships[1].Class == 2, "short turn can restore an existing limited ship");
+        var turn = new Turnaround(source.Fleet, 1, span);
+        turn.Move(1, 1);
+        turn.Move(2, 1);
+        var shift = Investment.Roster(source, 1, turn);
+        Check(turn.Full.Sum() == 2 && turn.Short.Sum() == 1 && turn.Change(1) + turn.Change(2) == 2 &&
+              shift.Cost == 0 && !turn.Orders(source.Fleet).ContainsKey(4),
+            "combined short turns preserve classes, overlapping runs and other lines");
+        turn.Move(1, -1);
+        turn.Move(2, -1);
+        Check(!turn.Changed && turn.Full.Sum() == 2 && turn.Short.Sum() == 1, "short turn fully reversible");
+        turn.Move(2, -5);
+        Check(turn.Change(2) == -1 && turn.Orders(source.Fleet).Single().Key == 2 && turn.Orders(source.Fleet)[2].Full,
+            "short turn can restore an existing limited ship and cannot overdraw that class");
         var preview = source.CopyForPlan();
         shift.Apply(preview, false);
         var shifted = Ledger.Decode(1, preview.Encode());
         Check(shifted.Fleet.Ships.Take(3).All(v => v.Span.Equals(span)) && shifted.Fleet.Ship(4).Span.Equals(other) &&
+              shifted.Fleet.Ships.Select(v => v.Class).SequenceEqual(source.Fleet.Ships.Select(v => v.Class)) &&
               new Traffic(shifted, 1).Payout == shift.Result.Payout, "short-turn quote survives later edits and reload");
         var exhausted = source.CopyForPlan();
         exhausted.Fleet.NextShip = int.MaxValue;
@@ -477,8 +475,8 @@ internal static partial class Program
     {
         Ledger Read() => Ledger.Load(1);
         Reset(1, 10000);
-        Ledger.Build(0);
-        Ledger.Invest(Investment.Configure(Read(), 1, new Itinerary { Name = "接管", Path = new[] { 0, 1 }, Replace = true }));
+        LegacyTracks.Build(0);
+        Ledger.Invest(Investment.Configure(Read(), 1, new Itinerary { Name = "接管", Path = new[] { 0, 1 } }));
         Ledger.Invest(Investment.Purchase(Read(), 1, 0, 1, 0));
         Investment Upgrade() => Investment.RouteOptions(Read(), 1, 0).Single(o => o.Nights > 0);
         var quote = Upgrade();
@@ -490,10 +488,10 @@ internal static partial class Program
         Check(Upgrade().Detail.Contains("停运"), "paused upgrade does not promise active service");
 
         Reset(1, 10000);
-        Ledger.Build(2);
+        LegacyTracks.Build(2);
         Ledger.Upgrade(2, 1);
         Ledger.Upgrade(3, 1);
-        Ledger.SetFrequency(2, 0);
+        LegacyTracks.SetFrequency(2, 0);
         Ledger.Invest(Investment.RouteOptions(Read(), 1, 2).Single(o => o.Name.StartsWith("优惠")));
         Ledger.Invest(Investment.Configure(Read(), 1, new Itinerary { Name = "分配", Path = new[] { 2, 3 } }));
         Ledger.Invest(Investment.Purchase(Read(), 1, 1, 0, 0));
@@ -512,7 +510,7 @@ internal static partial class Program
         {
             sample.Lines[2].Fare = i % 5;
             sample.Lines[2].Frequency = i / 5 % 3;
-            sample.Fleet.Route(1).Replace = i >= 45;
+            sample.Lines[2].Grade = i < 45 ? 1 : 2;
             int kind = i / 15 % 3;
             var expected = sample.Fleet.Ships.Where(v => v.Line == 0)
                 .Select(v => (v.Id, Value: Investment.Assign(sample, 1, v.Id, 1, kind).Result.Payout))
@@ -523,6 +521,6 @@ internal static partial class Program
                 sample.Fleet.Ship(1).Line != 0 || sample.Fleet.Ship(3).Line != 0)
                 throw new Exception("auto-assign mismatch in case " + i);
         }
-        Check(true, "90 fare, frequency, class and replacement combinations maximize payout with stable ties");
+        Check(true, "90 fare, legacy frequency, class and track grade combinations maximize payout with stable ties");
     }
 }

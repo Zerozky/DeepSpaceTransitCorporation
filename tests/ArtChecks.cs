@@ -23,6 +23,18 @@ internal static partial class Program
         Check(TransitPanel.Pressure(320, 30, 1000) == 35 && TransitPanel.Pressure(1000, 30, 1000) == 103 &&
             TransitPanel.Pressure(1000, 200, 1000) == 120 && TransitPanel.Pressure(0, 0, 0) < 0,
             "congestion reports demand relative to shared capacity, with no divide by zero");
+        Check(Enumerable.Range(1, 4).Select(RailArt.Style).SequenceEqual(new[] { RailStyle.Single,
+            RailStyle.Double, RailStyle.Quad, RailStyle.Express }), "station map and dispatch share the actual four track grades");
+        bool separated = TransitPanel.Inbound != TransitPanel.Outbound;
+        foreach (float zoom in new[] { .05f, .1f, .3f, .36f, .52f, 1f, 2f })
+        foreach (int count in new[] { 1, 500, 10000 })
+        {
+            var a = TransitPanel.FlowStripe(count, 10000, zoom, false);
+            var b = TransitPanel.FlowStripe(10000, 10000, zoom, true);
+            separated &= a.offset < 0 && b.offset > 0 && a.width <= b.width && a.width * zoom >= 1.3f &&
+                (b.offset - a.offset - .5f * (a.width + b.width)) * zoom >= 1.49f;
+        }
+        Check(separated, "opposite flows stay visible and separate at every map scale");
         var styles = Enum.GetValues<RailStyle>();
         int BrightRails(RailStyle style)
         {
@@ -88,7 +100,7 @@ internal static partial class Program
             "16px station silhouettes, service endpoints and stop rings remain distinct without color");
 
         var state = Ledger.Decode(1, null);
-        state.OpenLine(0, 1);
+        state.OpenLegacyLine(0, 1);
         DailySimulation.Advance(state, 1);
         Check(TransitPanel.ReportHighlight(state, 0).title.StartsWith("首航"), "first sailing from actual dispatch");
         for (int day = 2; day <= Reports.Limit + 1; day++) DailySimulation.Advance(state, day);
@@ -104,7 +116,7 @@ internal static partial class Program
             "actual first rent highlighted on a property-only day");
         estate.Land.TotalRent++;
         Check(TransitPanel.ReportHighlight(estate, 0).title == null, "earlier rent before report window respected");
-        estate.OpenLine(0, 2);
+        estate.OpenLegacyLine(0, 2);
         estate.Lines[0].Count = 1;
         DailySimulation.Advance(estate, 2);
         Check(TransitPanel.ReportHighlight(estate, 1).title.Contains("近 2 期新高"),

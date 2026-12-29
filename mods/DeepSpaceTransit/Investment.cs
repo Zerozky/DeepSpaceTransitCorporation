@@ -51,7 +51,7 @@ internal sealed partial class Investment
         {
             var line = ledger.Lines[id];
             if (!line.Built || line.Remaining != 0 || line.Grade != Source.Lines[id].Grade)
-                throw new InvalidOperationException("航道状态已变化，请重新试算。");
+                throw new InvalidOperationException("航道状态已变化，请重新查看报价。");
             if (completed) line.Grade++;
             else line.Remaining = Infrastructure.Nights(line.Grade);
         }
@@ -75,15 +75,11 @@ internal sealed partial class Investment
         return best;
     }
 
-    internal static Investment Construct(Ledger source, int day, int id, bool shuttle = false)
+    internal static Investment Construct(Ledger source, int day, int id)
     {
         if (source.Lines[id].Built) throw Ledger.Invalid();
-        return new Investment(source, day, "建设航线", shuttle ? "含简易站及接驳" : "含简易站，须另行配船", Network.Routes[id].Cost,
-            l =>
-            {
-                l.OpenLine(id, day);
-                if (!shuttle) l.Lines[id].Frequency = Service.FleetOnly;
-            });
+        return new Investment(source, day, "建设航线", "含简易站，须另行配船", Network.Routes[id].Cost,
+            l => l.OpenLine(id, day));
     }
 
     internal static Investment Expand(Ledger source, int day, int id)

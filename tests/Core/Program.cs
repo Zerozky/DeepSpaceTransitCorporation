@@ -34,9 +34,9 @@ internal static partial class Program
         CheckSpans();
         CheckHistory();
         CheckTransactions();
-        Ledger.Build(0);
+        LegacyTracks.Build(0);
         Ledger.Upgrade(0, 1);
-        Ledger.Build(1);
+        LegacyTracks.Build(1);
         var account = GameAccount.Current;
         Check(account.Balance == 680, "construction and expansion use the quoted price");
         var state = Ledger.Load(1);

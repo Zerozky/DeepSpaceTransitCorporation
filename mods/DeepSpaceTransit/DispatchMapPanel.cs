@@ -22,7 +22,7 @@ public sealed class RouteWheel : MonoBehaviour, IScrollHandler
 public sealed partial class TransitPanel
 {
     private const int StripLegs = 3;
-    private int stripStart, selectedLeg = -1, dispatchFocus = -1, firstStop = -1;
+    private int stripStart, selectedLeg = -1, dispatchFocus = -1;
     private readonly List<(RectTransform icon, DispatchMotion motion)> dispatchIcons = new();
     private RectTransform dispatchContent, stripThumb;
     private float stripLeft, stripStep, visibleStart;
@@ -65,7 +65,7 @@ public sealed partial class TransitPanel
         return load >= 95 ? Coral : load >= 70 ? Gold : Teal;
     }
 
-    private void DrawStrip(Itinerary line, Traffic plan, ServiceSpan span, bool interactive)
+    private void DrawStrip(Itinerary line, Traffic plan, ServiceSpan span, bool interactive, Action<int> choose = null)
     {
         int legs = stripLength = line.Path.Length - 1;
         int shown = Math.Min(StripLegs, legs);
@@ -104,7 +104,7 @@ public sealed partial class TransitPanel
             hit.color = Color.clear;
             Link(hit, action);
         }
-        bool choosing = interactive && desk == Desk.Interval;
+        bool choosing = choose != null;
         for (int i = 0; i < legs; i++)
         {
             int index = i, edge = line.Edge(i), x = X(i), width = X(i + 1) - x, center = x + width / 2;
@@ -112,7 +112,11 @@ public sealed partial class TransitPanel
             int color = StripTint(plan, edge);
             bool selected = !span.Full && i >= span.First && i < span.Last;
             if (i == selectedLeg) Glow(center, 104, width + 28, 92, 0x345976);
-            Box(x, 89, width, 32, color).sprite = RailArt.Get(RailStyle.Double);
+            var track = ledger.Lines[edge];
+            var style = RailArt.Style(track.Grade);
+            Box(x, 89, width, 32, color).sprite = RailArt.Get(style);
+            if (style == RailStyle.Express) Box(x, 101, width, 8, White).sprite = RailArt.Get(RailStyle.Service);
+            if (track.Remaining > 0) Box(x, 89, width, 32, Gold).sprite = RailArt.Get(RailStyle.Work);
             if (selected || shortLeg[i])
                 Box(x, 111, width, 12, selected ? Gold : Teal).sprite = RailArt.Get(RailStyle.Service);
             if (f.Blocked > 0 && plan.Dispatch)
@@ -125,7 +129,7 @@ public sealed partial class TransitPanel
             bool focus = i == selectedLeg || selected;
             if (focus) Skin(Box(x + 2, 151, width - 4, 34, White), Finish.Key);
             Skin(Box(x + 5, 154, width - 10, 28, color), Finish.Key);
-            Label(x + 5, 153, width - 10, 30, load, Ink, 16, TextAlignmentOptions.Midline);
+            Label(x + 5, 153, width - 10, 30, $"{Infrastructure.Tracks[track.Grade]}   {load}", Ink, 15, TextAlignmentOptions.Midline);
             if (interactive && !choosing)
             {
                 Target(x, 151, width, 37, () => SelectLeg(line, index));
@@ -135,7 +139,7 @@ public sealed partial class TransitPanel
         for (int i = 0; i <= legs; i++)
         {
             int visit = i, id = line.Path[i], x = X(i);
-            bool pin = firstStop == i || !span.Full && (i == span.First || i == span.Last);
+            bool pin = choosing && anchor == i || !span.Full && (i == span.First || i == span.Last);
             if (pin) Glow(x, 94, 138, 112, 0x9E7234);
             StationScene(TransitArt.Station(id, plan.Areas[id].Level), x, 120, 131, 70);
             string name = Network.Stations[id].Short;
@@ -145,7 +149,7 @@ public sealed partial class TransitPanel
             if (interactive)
                 Target(x - 49, 50, 98, 100, () =>
                 {
-                    if (choosing) SelectStop(line, visit);
+                    if (choosing) choose(visit);
                     else SelectLeg(line, Math.Min(visit, legs - 1));
                 });
         }
@@ -157,8 +161,22 @@ public sealed partial class TransitPanel
                 dispatchIcons.Add((icon, motion));
             }
         board = skyBox.rectTransform;
+        // Adjacent segments extend underneath the first and last stations.
+        // Mask their clipped numbers (63% must not read as 3%) with scroll controls.
+        if (legs > shown)
+        {
+            void Arrow(int left, string text, int step)
+            {
+                int inset = (int)stripLeft;
+                Box(left, 180, inset, 38, Ink);
+                Button(left + 5, 184, inset - 10, 28, text,
+                    () => stripStart = Roll(legs, stripStart, step), Tile, Blue, 17);
+            }
+            Arrow(0, "<", -1);
+            Arrow(614 - (int)stripLeft, ">", 1);
+        }
         Label(14, 2, 320, 27, line.Paused ? "已暂停" : $"全程 {full} 艘     区间 {partial} 艘", White, 16);
-        string tip = choosing ? firstStop < 0 ? "点两站划区间" : "再点一站" :
+        string tip = choosing ? anchor < 0 ? "点两站划区间" : "再点一站" :
             legs > shown ? interactive ? "滚轮横移   ·   点色条定位" : "滚轮横移" : interactive ? "点色条选择航段" : "";
         Label(311, 2, 289, 27, tip, Blue, 14, TextAlignmentOptions.MidlineRight);
         for (int i = 0; i < legs; i++)

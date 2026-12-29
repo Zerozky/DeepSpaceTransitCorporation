@@ -70,7 +70,7 @@ public sealed partial class TransitPanel : MonoBehaviour
         mapOffset = FocusMap(2);
         citySort = CitySort.People;
         cityDetail = CityDetail.Analysis;
-        arrivalOrigin = -1;
+        arrivalPeer = -1;
         layer = Layer.Network;
         ranking = Ranking.Forecast;
         route = -1;
@@ -196,7 +196,7 @@ public sealed partial class TransitPanel : MonoBehaviour
     private void SelectStation(int id)
     {
         ResetStationDetail();
-        if (station != id) arrivalOrigin = -1;
+        if (station != id) arrivalPeer = -1;
         station = id;
         route = -1;
         if (refreshSelection != null) { refreshSelection(); return; }
@@ -303,7 +303,7 @@ public sealed partial class TransitPanel : MonoBehaviour
             Label(16, 450, 928, 30, notice.Length > 0 ? notice : "运输亏损超过净租，今日停班。请检查班次与票价。", Gold, 15);
         else
         {
-            Button(12, 452, 136, 28, "全域地产", () => SelectDistrict(station), Tile, Teal, 14);
+            Button(12, 452, 136, 28, "地产总览", () => SelectDistrict(station), Tile, Teal, 14);
             Button(156, 452, 136, 28, "城市图册", () => Navigate(Page.Cities), Tile, Blue, 14);
             if (traffic.Missed > 0)
                 Button(732, 452, 214, 28, $"未登船 {traffic.Missed:N0} 人   查看拥堵", () => Navigate(Page.Flow), Tile, Gold, 14);
@@ -407,10 +407,10 @@ public sealed partial class TransitPanel : MonoBehaviour
         void Sort(int x, string label, Ranking mode) =>
             Button(x, 52, 96, 30, label, () => { ranking = mode; assetPage = 0; Draw(); },
                 ranking == mode ? Teal : Tile, ranking == mode ? Ink : White, 15);
-        Sort(320, "今日试算", Ranking.Forecast);
+        Sort(320, "今日预计", Ranking.Forecast);
         Sort(424, "近七日", Ranking.Week);
         Sort(528, "历史累计", Ranking.Lifetime);
-        string hint = ranking == Ranking.Forecast ? (traffic.Dispatch || active == 0 ? "航段计划净额" : "计划亏损，今日停班。以下为试算净额") :
+        string hint = ranking == Ranking.Forecast ? (traffic.Dispatch || active == 0 ? "航段计划净额" : "今日因亏损停班。以下为正常运营时的预计净收入") :
             ranking == Ranking.Week ? (ledger.History.Latest == null ? "首次结算后显示" : $"截至第 {ledger.History.Latest.Day} 天的七日实收净额") :
             $"全线累计净额 {Signed(earnings)}，含旧档";
         Pager(500, 85, assetPage, (count + AssetsPerPage - 1) / AssetsPerPage, p => { assetPage = p; Draw(); });
@@ -486,12 +486,12 @@ public sealed partial class TransitPanel : MonoBehaviour
         var plan = line.Running || full >= 0 ? traffic : view.Preview(id);
         var flow = plan.Lines[id];
         Label(654, 56, 280, 32, $"{id + 1:00}    {edge.Name}", White, 20);
-        RouteScene(edge.A, edge.B, 650, 87, 288, 68, line.Running ? Teal : Planned);
+        RouteScene(edge.A, edge.B, 650, 87, 288, 68, line.Running ? Teal : Planned, grade: line.Grade);
         Label(654, 156, 280, 20, $"{line.Status}    每百人 {Infrastructure.Rate(edge, line.Fare)} 点    航程 {Infrastructure.Minutes(edge, line.Grade)} 分", Dim, 15);
         if (full >= 0)
         {
             Label(654, 177, 280, 20, $"{(line.Built ? "停运" : $"建设 {edge.Cost}")}    需要航站席位");
-            Label(654, 198, 280, 20, "腾出席位后可试算客流", Gold);
+            Label(654, 198, 280, 20, "腾出站位后可查看预计客流", Gold);
         }
         else
         {
@@ -526,9 +526,9 @@ public sealed partial class TransitPanel : MonoBehaviour
         {
             string hint = flow.Manual && flow.Departures == 0 ? "待配船 · 在船队调度中安排班次" :
                 !plan.Dispatch ? "租金不足抵亏，当天停班" : plan.Net < 0 ? "由地产净租补贴运输亏损" :
-                flow.Manual ? "由自有船队运营" : "保留沿线接驳";
+                flow.Manual ? "由自有船队运营" : "原有班船运营";
             Label(654, 282, 280, 24, hint, plan.Net < 0 ? Coral : Dim);
-            if (!line.Built) Button(654, 310, 280, 36, $"建设试算   /   {edge.Cost} 信用点", () => Draw(-1), Teal, Ink);
+            if (!line.Built) Button(654, 310, 280, 36, $"查看建设方案   /   {edge.Cost} 信用点", () => Draw(-1), Teal, Ink);
             else Button(654, 310, 280, 36, line.Running ? "暂停运营" : "恢复运营",
                         () => Act(() => Ledger.SetRunning(id, !line.Running)), line.Running ? Gold : Teal, Ink);
         }

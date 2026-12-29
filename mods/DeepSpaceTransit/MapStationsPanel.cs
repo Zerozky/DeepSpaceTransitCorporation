@@ -110,7 +110,7 @@ public sealed partial class TransitPanel
             Layer.Price => $"地价 {ledger.Land.LandPrice(id):N0} 点 / 宗",
             Layer.Riders => $"预计到发与换乘 {stop.Used:N0} / {stop.Capacity:N0}",
             Layer.Congestion => $"预计因航站满载流失 {stop.Blocked:N0} 人",
-            Layer.Arrivals => "点选为目的站",
+            Layer.Arrivals => "点击查看本站的到达和出发客流",
             _ => $"{Speciality(id)}  ·  L{area.Level}  ·  人口 {area.Population:N0}"
         };
         Hint(target, $"{location.Name}  ·  {location.Zone}\n{info}");

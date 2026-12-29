@@ -23,7 +23,7 @@ internal sealed class Improvement
 
 internal static class Infrastructure
 {
-    internal static readonly string[] Tracks = { "", "单线航道", "双向复线", "快慢分离四线", "高速跃迁航道" };
+    internal static readonly string[] Tracks = { "", "单轨", "双轨", "四轨", "高速跃迁" };
     internal static readonly string[] Terminals = { "", "简易停靠站", "标准航站楼", "综合交通站", "星际交通枢纽", "巨型中央航站" };
     internal static readonly string[] Fares = { "惠民", "优惠", "标准", "高价", "溢价" };
     internal static readonly int[] Percent = { 70, 85, 100, 120, 150 };

@@ -16,15 +16,15 @@ internal static partial class Program
         var empty = new Traffic(district, 1);
         Check(empty.Demand == 0 && empty.Trips == 0 && empty.ServiceAreas().Distinct().Count() == empty.Stops.Length,
             "new districts have no roads or intercity travel before construction");
-        district.OpenLine(0, 1);
-        district.OpenLine(2, 1);
+        district.OpenLegacyLine(0, 1);
+        district.OpenLegacyLine(2, 1);
         var separate = new Traffic(district, 1);
         var islands = separate.ServiceAreas();
         Check(separate.Dispatch && islands[0] == islands[1] && islands[2] == islands[3] && islands[0] != islands[2] &&
             separate.Stops.Skip(4).All(s => !s.Active && s.Requests == 0 && s.Used == 0 && s.ReachableJobs == 0),
             "only company services connect districts");
         district.Levels[0] = district.Levels[2] = 2;
-        district.OpenLine(1, 1);
+        district.OpenLegacyLine(1, 1);
         var joined = new Traffic(district, 1).ServiceAreas();
         Check(joined[0] == joined[3], "the first connecting service joins both markets");
         // Give one mature district spare housing, offices and workers. Vary
@@ -174,9 +174,9 @@ internal static partial class Program
               "commercial demand supports all four types of private development");
 
         Reset(1, 2000);
-        Ledger.Build(2);
+        LegacyTracks.Build(2);
         Ledger.Upgrade(3, 1);
-        Ledger.Build(3);
+        LegacyTracks.Build(3);
         Ledger.Upgrade(2, 1);
         Ledger.Upgrade(9, 1);
         Ledger.Settle();
@@ -243,11 +243,11 @@ internal static partial class Program
         }
 
         Reset(1, 9000);
-        Ledger.Build(0);
+        LegacyTracks.Build(0);
         Ledger.Upgrade(0, 1);
-        Ledger.Build(1);
+        LegacyTracks.Build(1);
         Ledger.Invest(Investment.Configure(Read(), 1, new Itinerary
-            { Name = "跨站", Path = new[] { 1, 0, 2 }, Replace = true }));
+            { Name = "跨站", Path = new[] { 1, 0, 2 } }));
         Ledger.Invest(Investment.Purchase(Read(), 1, 0, 1, 0));
         Next(15);
         var served = Read().Land.Region.Towns[0];

@@ -111,8 +111,8 @@ public sealed partial class TransitPanel
         if (notice.Length > 0) Label(16, 448, 926, 30, notice, Gold, 14);
         if (request.Source != ledger || request.Error != null)
         {
-            Label(16, 106, 886, 32, request.Source != ledger ? "经营状况已变化，请重新试算。" : request.Error, Gold);
-            Button(16, 154, 160, 34, "重新试算", () =>
+            Label(16, 106, 886, 32, request.Source != ledger ? "公司情况已变化，请重新获取建议。" : request.Error, Gold);
+            Button(16, 154, 160, 34, "重新获取建议", () =>
             {
                 if (request.Source != ledger) turns = new Turnaround(ledger.Fleet, line.Id, default);
                 StartAdvice(turns.Span);
@@ -176,7 +176,7 @@ public sealed partial class TransitPanel
             }
             if (notice.Length == 0)
                 Label(16, 448, 926, 30, request.Goal == Goal.Balance ?
-                    "均衡运营   ·   不减少送达和入账，保留外围服务" : "按今日全网客流试排   ·   确认前不改动现有班次", Dim, 15);
+                    "均衡运营   ·   不减少送达和入账，保留外围服务" : "按今天的客流预计   ·   确认前不改动现有班次", Dim, 15);
             return;
         }
 

@@ -23,6 +23,7 @@ try {
     $version = ([xml](Get-Content -LiteralPath "$package\manifest.xml" -Raw -Encoding UTF8)).Manifest.ModVersion
     Copy-Item -LiteralPath "$repo\dist\DeepSpaceTransit-$version.zip" -Destination "$fixture\dist"
     Copy-Item -LiteralPath "$repo\workshop\preview.png","$repo\workshop\description.txt" -Destination $media
+    Copy-Item -LiteralPath "$repo\workshop\gallery" -Destination $media -Recurse
     $extra = Join-Path $package 'private.txt'
     [IO.File]::WriteAllText($extra, 'never upload')
     Assert-WorkshopRefusal 'Unexpected package contents'
@@ -33,6 +34,16 @@ try {
     [IO.File]::WriteAllBytes("$media\preview.png", (New-Object byte[] 1MB))
     Assert-WorkshopRefusal 'square Workshop preview'
     Copy-Item -LiteralPath "$repo\workshop\preview.png" -Destination $media -Force
+    $last = "$media\gallery\05-estate.jpg"
+    Copy-Item -LiteralPath "$media\preview.png" -Destination $last -Force
+    Assert-WorkshopRefusal '1600x900 JPEG'
+    Copy-Item -LiteralPath "$media\gallery\01-map.jpg" -Destination $last -Force
+    Assert-WorkshopRefusal 'Duplicate gallery image'
+    Copy-Item -LiteralPath "$repo\workshop\gallery\05-estate.jpg" -Destination $last -Force
+    [IO.File]::WriteAllText("$media\description.txt", 'English only')
+    Assert-WorkshopRefusal 'bilingual description'
+    Copy-Item -LiteralPath "$repo\workshop\description.txt" -Destination $media -Force
+    & $script -VerifyOnly
     if (Test-Path -LiteralPath $vdf) { throw 'Failed preflight created a descriptor' }
     & $script
     & $script
@@ -44,9 +55,10 @@ try {
     }
     $assigned = $text -replace '("publishedfileid"\s+)"0"', '$1"1234567890"'
     [IO.File]::WriteAllText($vdf, $assigned)
+    & $script -VerifyOnly
     Assert-WorkshopRefusal 'existing VDF'
     if ([IO.File]::ReadAllText($vdf) -cne $assigned) { throw 'Lost publishedfileid' }
-    Write-Output 'PASS extra file, archive mismatch, preview, hidden VDF, idempotence and assigned ID protection'
+    Write-Output 'PASS extra file, archive mismatch, cover, gallery, bilingual description, read-only verification, hidden VDF, idempotence and assigned ID protection'
 }
 finally {
     $resolved = (Resolve-Path -LiteralPath $fixture).Path

@@ -40,23 +40,38 @@ internal sealed class ArrivalMap
         legs.Clear();
     }
 
-    internal List<(int origin, int riders)> Sources(int destination, int[] loads, int select = -1)
+    // The return journey may be unserved or take an entirely different path.
+    // Keep the ranked list complete while filtering only the highlighted tracks.
+    internal List<(int peer, int arrivals, int departures)> Connections(int station, int[] incoming, int[] outgoing, int select = -1)
     {
-        System.Array.Clear(loads, 0, loads.Length);
-        var result = new List<(int origin, int riders)>();
-        for (int id = 0; id < Network.Stations.Length; id++)
+        System.Array.Clear(incoming, 0, incoming.Length);
+        System.Array.Clear(outgoing, 0, outgoing.Length);
+        var result = new List<(int peer, int arrivals, int departures)>();
+        int Count(int from, int to, int[] loads, bool include)
         {
-            if (!journeys.TryGetValue((id, destination), out var paths)) continue;
+            if (!journeys.TryGetValue((from, to), out var paths)) return 0;
             int total = 0;
             foreach (var path in paths)
             {
                 total += path.Riders;
-                if (select < 0 || id == select)
+                if (include)
                     foreach (int edge in path.Edges) loads[edge] += path.Riders;
             }
-            result.Add((id, total));
+            return total;
         }
-        result.Sort((a, b) => a.riders == b.riders ? a.origin.CompareTo(b.origin) : b.riders.CompareTo(a.riders));
+        for (int id = 0; id < Network.Stations.Length; id++)
+        {
+            if (id == station) continue;
+            bool include = select < 0 || id == select;
+            int arrivals = Count(id, station, incoming, include);
+            int departures = Count(station, id, outgoing, include);
+            if (arrivals + departures > 0) result.Add((id, arrivals, departures));
+        }
+        result.Sort((a, b) =>
+        {
+            int order = (b.arrivals + b.departures).CompareTo(a.arrivals + a.departures);
+            return order == 0 ? a.peer.CompareTo(b.peer) : order;
+        });
         return result;
     }
 }

@@ -1,6 +1,6 @@
 # Offline preflight. No Steam login, upload, or file changes inside the mod.
 [CmdletBinding()]
-param()
+param([switch]$VerifyOnly)
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\Deploy.ps1"
 $repo = (Get-Item -LiteralPath "$PSScriptRoot\..").FullName
@@ -37,8 +37,30 @@ if ($png.Length -lt 24 -or $png.Length -ge 1MB -or
     [BitConverter]::ToUInt32($png,16) -ne [BitConverter]::ToUInt32($png,20)) {
     throw 'Expected a square Workshop preview PNG below 1 MiB.'
 }
+# The five gallery files are page media. Never add them to the game package.
+Add-Type -AssemblyName System.Drawing
+$gallery = '01-map.jpg','02-origins.jpg','03-fleet.jpg','04-track.jpg','05-estate.jpg'
+$hashes = foreach ($name in $gallery) {
+    $file = Get-Item -LiteralPath "$media\gallery\$name"
+    if (($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $file.Length -ge 1MB) {
+        throw "Invalid gallery image: $name"
+    }
+    $image = [Drawing.Image]::FromFile($file.FullName)
+    try {
+        if ($image.RawFormat.Guid -ne [Drawing.Imaging.ImageFormat]::Jpeg.Guid -or
+            $image.Width -ne 1600 -or $image.Height -ne 900) { throw "Expected a 1600x900 JPEG: $name" }
+    } finally { $image.Dispose() }
+    (Get-FileHash -LiteralPath $file.FullName).Hash
+}
+if (@($hashes | Sort-Object -Unique).Count -ne $gallery.Length) { throw 'Duplicate gallery image.' }
 $description = (Get-Content -LiteralPath "$media\description.txt" -Raw -Encoding UTF8).Trim().Replace("`r`n","`n")
 if (!$description -or $description -match '["\\\x00]') { throw 'Invalid description for quoted VDF value.' }
+if ($description -notmatch '[\u4e00-\u9fff]' -or $description -notmatch '\[h1\]Deep Space Transit\[/h1\]' -or
+    [Text.Encoding]::UTF8.GetByteCount($description) -ge 8000) { throw 'Check bilingual description and byte length.' }
+if ($VerifyOnly) {
+    Write-Output "Verified v$version / ZIP / 2 files / cover / 5 gallery images / bilingual description. No VDF changes or upload."
+    return
+}
 $title = $manifest.Name + ' | Deep Space Transit'
 if ($title -match '["\\\r\n]') { throw 'Invalid Workshop title.' }
 $text = @"
@@ -54,7 +76,7 @@ $text = @"
     "changenote"      "Deep Space Transit v$version"
 }
 "@
-# SteamCMD writes the newly assigned ID back to this file. Never reset an
+# Keep the item ID from the publishing client in this file. Never reset an
 # assigned ID or replace an author's edited visibility, title or description.
 if (Test-Path -LiteralPath $vdf) {
     if ([IO.File]::ReadAllText($vdf).Replace("`r`n","`n") -cne $text.Replace("`r`n","`n")) {

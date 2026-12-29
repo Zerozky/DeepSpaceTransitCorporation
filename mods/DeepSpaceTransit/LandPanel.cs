@@ -69,12 +69,12 @@ public sealed partial class TransitPanel
 
     private const int DistrictColumns = 6, DistrictsPerPage = DistrictColumns * 3;
 
-    private void SelectDistrict(int id)
+    private void SelectDistrict(int id, int plot = 0)
     {
         station = id;
         landPage = id / DistrictsPerPage;
         route = -1;
-        parcel = 0;
+        parcel = plot;
         page = Page.Land;
         Draw();
     }
@@ -238,12 +238,15 @@ public sealed partial class TransitPanel
             Label(654, y + 37, 280, 26, Network.Stations[station].Hub ?
                 "商圈优先办公、综合体与酒店。" : "郊区优先住宅与社区商铺。", Dim, 15);
         }
+        int width = compact ? 163 : 280;
+        if (compact)
+            Button(824, y + 110, 110, 36, "查看全部地产", () => SelectDistrict(station, parcel), Tile, Blue, 14);
         if (!p.Owned)
-            Button(654, y + 110, 280, 36, $"购入  /  {price} 信用点",
+            Button(654, y + 110, width, 36, compact ? $"购入  {price:N0} 点" : $"购入  /  {price} 信用点",
                 () => review($"购入{p.Project.Name}，扣除 {price} 信用点\n交易后余额 {balance - price:N0}",
                     () => Ledger.Buy(selected, price)), Teal, Ink);
         else if (p.Remaining == 0)
-            Button(654, y + 110, 280, 36, $"转售  /  到手 {sale} 信用点",
+            Button(654, y + 110, width, 36, compact ? $"转售  +{sale:N0} 点" : $"转售  /  到手 {sale} 信用点",
                 () => review($"按估值的 85% 转售，入账 {sale} 点\n原有建筑保留，租金归新业主。",
                     () => Ledger.Sell(selected, sale)), Gold, Ink);
     }

@@ -81,7 +81,7 @@ internal sealed partial class Investment
     }
 
     private static Investment Roster(Ledger source, int day, string detail, Dictionary<int, ServiceSpan> orders) =>
-        new Investment(source, day, "调整交路", detail, 0, ledger =>
+        new Investment(source, day, "调整区间", detail, 0, ledger =>
         {
             foreach (var ship in ledger.Fleet.Ships)
                 if (orders.TryGetValue(ship.Id, out var span)) ship.Span = span;

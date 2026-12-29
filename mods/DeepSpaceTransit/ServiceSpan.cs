@@ -39,7 +39,7 @@ internal readonly struct ServiceSpan : IEquatable<ServiceSpan>
         int mask = (1 << (path.Length - 1)) - 2;
         return new Itinerary
         {
-            Id = line.Id, Name = line.Name, Color = line.Color, Replace = line.Replace, Paused = line.Paused,
+            Id = line.Id, Name = line.Name, Color = line.Color, Paused = line.Paused,
             Path = path, Express = (line.Express >> First) & mask, Limited = (line.Limited >> First) & mask
         };
     }
@@ -51,7 +51,7 @@ internal readonly struct ServiceSpan : IEquatable<ServiceSpan>
         int start = Array.IndexOf(next.Path, previous.Path[First]);
         int end = Array.LastIndexOf(next.Path, previous.Path[Last]);
         if (start < 0 || end <= start || (start == 0 && end == next.Path.Length - 1))
-            throw new InvalidOperationException($"线路变更会移除区间「{Title(previous)}」，请先调整交路或恢复全程。");
+            throw new InvalidOperationException($"线路变更会移除区间「{Title(previous)}」，请先更改往返区间或恢复全程。");
         return Between(next, start, end);
     }
 

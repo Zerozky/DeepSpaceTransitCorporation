@@ -57,7 +57,7 @@ public sealed partial class TransitPanel
         Box(12, 164, 614, 234, Panel);
         if (preview)
         {
-            Label(34, 222, 570, 36, "暂无日报    /    右侧为今晚试算", White, 20);
+            Label(34, 222, 570, 36, "还没有日报，右侧是今晚的预计收支", White, 20);
             Label(34, 264, 570, 64, "持有航线或地产后，入睡时自动生成首份日报。\n旧档保留累计收益，从下次结算开始绘制曲线。", Dim);
             DrawReportDetails(DailyReport.Capture(day, traffic), -1);
         }
@@ -164,7 +164,7 @@ public sealed partial class TransitPanel
     private void DrawReportDetails(DailyReport report, int selected)
     {
         bool preview = selected < 0;
-        Label(654, 60, 280, 30, $"第 {report.Day} 天    /    " + (preview ? "今晚试算" : "经营日报"), White, 20);
+        Label(654, 60, 280, 30, $"第 {report.Day} 天    /    " + (preview ? "今晚预计收支" : "经营日报"), White, 20);
         string state = report.Shortfall > 0 ? $"停班保护    尚差 {report.Shortfall} 点" :
             report.Expenses == 0 ? "当日无班次" : report.Net < 0 ? "地产补贴运输" : "正常运营";
         Label(654, 92, 280, 26, state, report.Shortfall > 0 ? Coral : Dim);

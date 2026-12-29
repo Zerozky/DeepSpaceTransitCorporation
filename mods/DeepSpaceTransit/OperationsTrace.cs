@@ -30,9 +30,7 @@ internal sealed class OperationsTrace
             foreach (int edge in run.Edges)
             {
                 var flow = flows[edge];
-                // Legacy shuttles with their own slots keep their existing
-                // operating cost. Split only fleet-only track costs.
-                if (!flow.Manual || flow.Departures == 0) continue;
+                if (flow.Departures == 0) continue;
                 long cost = flow.Cost * 100L;
                 long before = cost * departures[edge] / flow.Departures;
                 departures[edge] += run.Departures;

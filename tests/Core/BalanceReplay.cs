@@ -14,7 +14,7 @@ internal static class BalanceReplay
             $"seats={t.Lines.Sum(l => l.Capacity)} fullStations={t.Stops.Count(s => s.Active && s.Used == s.Capacity)} " +
             $"limitedTracks={t.Lines.Count(l => l.Departures > Traffic.Slots(l.Grade))}");
         Show("loaded", new Traffic(state, day));
-        var line = new Itinerary { Name = "起步线", Path = new[] { 0, 2, 3 }, Replace = true };
+        var line = new Itinerary { Name = "起步线", Path = new[] { 0, 2, 3 } };
         var opening = Ledger.Decode(1, null);
         var build = Investment.OpenItinerary(opening, 1, line);
         build.Apply(opening, false);

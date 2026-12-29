@@ -135,11 +135,11 @@ public sealed partial class TransitPanel
         if (!Picture(index, x, y, size)) Glyph(TransitGlyph.Wind + slot, x, y, size, Blue);
     }
 
-    private void RouteScene(int a, int b, int x, int y, int width, int height, int color, int model = -1)
+    private void RouteScene(int a, int b, int x, int y, int width, int height, int color, int model = -1, int grade = 1)
     {
         int span = Mathf.Min(width / 2, height * 2);
         int left = x + span / 2, right = x + width - span / 2;
-        Box(left, y + height * .72f - 10, right - left, 20, color).sprite = RailArt.Get(RailStyle.Double);
+        Box(left, y + height * .72f - 10, right - left, 20, color).sprite = RailArt.Get(RailArt.Style(grade));
         foreach (int id in new[] { a, b })
             StationScene(TransitArt.Station(id, traffic.Areas[id].Level), id == a ? left : right, y + height, span, height);
         if (model >= 0)

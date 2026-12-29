@@ -41,9 +41,9 @@ internal static partial class Program
         Check(unserved.Land.RentRate(central) == Estate.BaseRentRate && unserved.Land.Region.Towns[central].ServiceDays == 0,
             "skipping to day 119 without served trips earns no location premium");
 
-        state.OpenLine(1, 2);
+        state.OpenLegacyLine(1, 2);
         state.Levels[central] = 3;
-        state.OpenLine(2, 2);
+        state.OpenLegacyLine(2, 2);
         for (int day = 2; day <= 26; day++) DailySimulation.Advance(state, day);
         int matureRate = state.Land.RentRate(central);
         Check(matureRate > 100 && state.Land.Rent > hotel.NetAt(100, 100) && state.History.Days[0].Rent == 14,

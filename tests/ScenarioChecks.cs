@@ -25,7 +25,7 @@ internal static partial class Program
             for (int i = 0; i < 4; i++) state.Levels[i] = expanded ? 5 : (i is 0 or 2 ? 2 : 1);
             for (int i = 0; i < 3; i++)
             {
-                state.OpenLine(i, 1);
+                state.OpenLegacyLine(i, 1);
                 state.Lines[i].Grade = expanded ? 4 : 1;
                 state.Lines[i].Fare = fare;
             }
@@ -51,11 +51,11 @@ internal static partial class Program
             Ledger.Invest(Investment.FirstService(Ledger.Load(1), 1));
         else if (strategy != "land")
         {
-            Ledger.Build(0);
+            LegacyTracks.Build(0);
             Ledger.Upgrade(0, 1);
-            Ledger.Build(1);
+            LegacyTracks.Build(1);
             Ledger.Upgrade(2, 1);
-            Ledger.Build(2);
+            LegacyTracks.Build(2);
         }
         if (strategy is "discount" or "premium")
         {
@@ -116,7 +116,7 @@ internal static partial class Program
     {
         var rng = new Random(seed);
         Reset(1, 5000);
-        Ledger.Build(0);
+        LegacyTracks.Build(0);
         int day = 1, op = 0, step = 0;
         int Cash() => PlayerStore.Instance.GetCash();
         string Raw() => ModHelper.GetModData(Ledger.ModId, Ledger.Key, null);
@@ -133,7 +133,7 @@ internal static partial class Program
                 switch (op)
                 {
                     case 0:
-                        Ledger.SetFrequency(0, rng.Next(3));
+                        LegacyTracks.SetFrequency(0, rng.Next(3));
                         break;
                     case 1:
                         Ledger.SetRunning(0, !state.Lines[0].Running);
@@ -162,7 +162,7 @@ internal static partial class Program
                         Ledger.Sell(id, -cost);
                         break;
                     case 4:
-                        try { Ledger.SetFrequency(0, 3); throw new Exception("invalid frequency accepted"); }
+                        try { LegacyTracks.SetFrequency(0, 3); throw new Exception("invalid frequency accepted"); }
                         catch (InvalidOperationException) { if (Raw() != raw) throw new Exception("failed order changed slot"); }
                         break;
                     default:

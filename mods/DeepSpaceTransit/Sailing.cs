@@ -40,9 +40,7 @@ internal sealed class Sailing
         {
             int id = Edges[i] = route.Edge(i);
             var leg = lines[id];
-            // A fast ship can overtake the local shuttle on a four-track corridor.
             int cap = leg.Grade switch { 1 => 105, 2 => 125, 3 => 160, _ => 180 };
-            if (leg.Grade < 3 && !leg.Manual && ship.Class > 0) cap -= 5;
             int speed = Math.Min(ship.Spec.Speed, cap);
             int flight = Infrastructure.Minutes(Network.Routes[id], leg.Grade);
             Minutes[i] = (flight * 100 + speed / 2) / speed;
@@ -133,11 +131,6 @@ internal sealed partial class Traffic
     private void Schedule(Fleet fleet)
     {
         var active = new List<(Vessel ship, Itinerary route)>();
-        // An explicit request to retain local service also works on newly
-        // laid track. A competing active takeover still wins below.
-        foreach (var line in fleet.Routes)
-            if (!line.Replace && !line.Paused)
-                for (int i = 0; i + 1 < line.Path.Length; i++) Lines[line.Edge(i)].Manual = false;
         foreach (var ship in fleet.Ships)
         {
             if (ship.Line == 0) continue;
@@ -147,8 +140,7 @@ internal sealed partial class Traffic
             for (int k = 0; k < route.Path.Length - 1; k++) open &= Lines[route.Edge(k)].Capacity > 0;
             if (!open) continue;
             active.Add((ship, route));
-            if (route.Replace)
-                for (int k = 0; k < route.Path.Length - 1; k++) Lines[route.Edge(k)].Manual = true;
+            for (int k = 0; k < route.Path.Length - 1; k++) Lines[route.Edge(k)].Manual = true;
             for (int i = 0; i < route.Path.Length; i++)
                 if (route.Calls(i, ship.Class))
                 {
@@ -167,7 +159,7 @@ internal sealed partial class Traffic
         }
 
         // Every service using the same physical corridor shares both limits.
-        // Local shuttles retain their reserved capacity outside the fleet pool.
+        // Old standalone routes can run only where no fleet service operates.
         var quota = new (long Planned, long Carry)[Lines.Length];
         foreach (var run in Runs)
             for (int k = 0; k < run.Edges.Length; k++)

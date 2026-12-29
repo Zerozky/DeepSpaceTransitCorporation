@@ -19,7 +19,7 @@ public sealed partial class TransitPanel
         int index = choice < 0 ? Math.Max(0, options.IndexOf(best)) : Math.Min(choice, options.Count - 1);
         refreshBudget = () => Draw(index);
         string title = stop ? Network.Stations[station].Name : $"{route + 1:00}   {Network.Routes[route].Name}";
-        Label(16, 52, 505, 32, title + "    /    投资试算", White, 20);
+        Label(16, 52, 505, 32, title + "    /    建设与收益预览", White, 20);
         string subtitle;
         if (stop)
         {
@@ -31,7 +31,7 @@ public sealed partial class TransitPanel
             var line = ledger.Lines[route];
             subtitle = !line.Built ? "仅铺设航道，规划运营线路并配船后才有客流" :
                 $"{Infrastructure.Tracks[line.Grade]}    自营 {traffic.Lines[route].Departures}/{Traffic.Slots(line.Grade)} 班    {Infrastructure.Fares[line.Fare]}票  {Infrastructure.Rate(Network.Routes[route], line.Fare)} 点/百人" +
-                (line.Remaining > 0 ? $"    扩建还需 {line.Remaining} 晚" : "") + (line.Running ? "" : "    停运中，试算不复航");
+                (line.Remaining > 0 ? $"    扩建还需 {line.Remaining} 晚" : "") + (line.Running ? "" : "    停运中，完工后仍需手动复航");
         }
         Label(16, 84, 610, 25, subtitle, Dim, 15);
 
@@ -109,7 +109,7 @@ public sealed partial class TransitPanel
         Label(654, 302, 282, 26, $"投资 {pick.Cost}    交易后余额 {balance - pick.Cost:N0}", White, 15);
         int payback = pick.Payback(traffic);
         Label(654, 329, 282, 26, payback < 0 ? "按当日收入差额无法回本" :
-            payback == 0 ? "无需投资，立即增收" : $"静态回本约 {payback} 天（含工期）", payback < 0 ? Gold : Teal, 15);
+            payback == 0 ? "无需投资，立即增收" : $"预计 {payback} 天回本（含工期）", payback < 0 ? Gold : Teal, 15);
         if (pick.Cost > balance) Label(654, 375, 280, 40, $"还差 {pick.Cost - balance} 信用点", Coral);
         else Button(654, 374, 278, 42, pick.Cost > 0 ? $"确认投资   {pick.Cost} 信用点" : "确认" + pick.Name,
             () => Act(() => Ledger.Invest(pick)), pick.Cost > 0 ? Gold : Teal, Ink);

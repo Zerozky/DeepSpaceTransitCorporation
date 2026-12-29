@@ -30,7 +30,7 @@ internal sealed partial class Investment
         if ((uint)model >= Fleet.Models.Length || count < 1) throw Ledger.Invalid();
         var spec = Fleet.Models[model];
         if (count > PurchaseBatch)
-            throw new InvalidOperationException($"单次试算最多 {PurchaseBatch} 艘，请分批采购。船队总量不限。");
+            throw new InvalidOperationException($"每次最多购买 {PurchaseBatch} 艘，请分批采购。船队总量不限。");
         if (count > int.MaxValue - source.Fleet.NextShip)
             throw new InvalidOperationException("船号超出范围。");
         string target = Target(source, line, kind);
@@ -81,7 +81,7 @@ internal sealed partial class Investment
             throw new InvalidOperationException("已选闲置船，请先指定目标线路。");
         string target = line == 0 ? "归港闲置" :
             (line == -1 ? "保留各自线路" : source.Fleet.Route(line).Name) + " · " +
-            (kind == -1 ? "保留各自种别" : Fleet.Classes[kind]);
+            (kind == -1 ? "保持原班次" : Fleet.Classes[kind]);
         if (span.HasValue)
         {
             if (line <= 0) throw Ledger.Invalid();

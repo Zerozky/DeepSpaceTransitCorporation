@@ -164,7 +164,7 @@ public sealed partial class TransitPanel
         var flow = traffic.Lines[id];
         var line = ledger.Lines[id];
         Label(654, 58, 280, 32, $"{id + 1:00}   {edge.Name}", White, 18);
-        RouteScene(edge.A, edge.B, 650, 94, 288, 86, line.Running ? Teal : Planned);
+        RouteScene(edge.A, edge.B, 650, 94, 288, 86, line.Running ? Teal : Planned, grade: line.Grade);
         Label(654, 189, 280, 26, $"计划 {flow.Riders}/{flow.Capacity} 人    流失 {flow.Blocked}", Blue, 15);
         Label(654, 218, 280, 26, $"计划票款 {flow.Revenue}    成本 {flow.Cost}    净额 {Signed(flow.Net)}", flow.Net < 0 ? Coral : Teal, 14);
         Label(654, 249, 280, 26, $"运营 {line.Count} 天    累计 {Signed(line.Earnings)}", White, 15);

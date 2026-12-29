@@ -92,10 +92,10 @@ internal static partial class Program
         Reset(4, 99);
         Sleep();
         Check(Cash() == 99 && State() == null, "opt-in only");
-        ExpectBlocked(() => Ledger.Build(0), "insufficient funds");
+        ExpectBlocked(() => LegacyTracks.Build(0), "insufficient funds");
         ModHelper.AddCredit(1, false);
-        Ledger.Build(0);
-        Ledger.Build(0);
+        LegacyTracks.Build(0);
+        LegacyTracks.Build(0);
         Traffic Today() => new Traffic(Read(), StoreStation.GetDayCounter());
         static bool Balanced(Traffic t) =>
             t.Demand == t.Requested.Sum() && t.Trips == t.Served.Sum() &&
@@ -179,16 +179,16 @@ internal static partial class Program
 
         Reset(2, 455);
         ModHelper.SetModData(id, "company", "1|1|1|1|1");
-        Ledger.Build(0);
+        LegacyTracks.Build(0);
         Check(Read().Lines[0].Earnings == 10 && State() == "1|1|1|1|1" && Cash() == 455,
               "v0.1 test slot read and duplicate build do not rewrite or charge");
-        ExpectBlocked(() => Ledger.Build(1), "full terminal blocks construction before charging");
+        ExpectBlocked(() => LegacyTracks.Build(1), "full terminal blocks construction before charging");
         Ledger.Upgrade(0, 1);
         Ledger.Upgrade(0, 1);
         Check(Cash() == 395 && State().StartsWith(Ledger.CurrentVersion + "|21" + new string('0', 70) + "|0,1,1,1,1,10,1,-1,0,1,2,0|"), "migration and stale upgrade confirmation");
         var quote = new Traffic(Read(), 2, 1, 1);
         Check(!Read().Lines[1].Built && Read().Levels[2] == 0 && Cash() == 395, "preview cannot change ledger");
-        Ledger.Build(1);
+        LegacyTracks.Build(1);
         var pair = Today();
         Report("01+02 weekday", pair);
         Check(Balanced(pair) && pair.Transfers > 0 && pair.Stops[0].Transfers == pair.Transfers &&
@@ -204,7 +204,7 @@ internal static partial class Program
         Check(Cash() == 235 + pair.Net && Read().Lines.Sum(l => l.Earnings) == 10 + pair.Net,
               "two routes settle once, history preserved");
         Ledger.SetRunning(0, false);
-        Ledger.Build(4);
+        LegacyTracks.Build(4);
         ExpectBlocked(() => Ledger.SetRunning(0, true), "occupied slot blocks resume");
         Sleep();
         Check(Cash() == 155 + pair.Net && Read().Lines[4].Count == 0, "network cannot resell the same passengers after changes");
@@ -217,8 +217,8 @@ internal static partial class Program
               "lifetime includes legacy earnings, forecast puts suspended lines last");
         Ledger.SetRunning(4, false);
         Ledger.SetRunning(0, true);
-        Ledger.SetFrequency(1, 2);
-        ExpectBlocked(() => Ledger.SetFrequency(1, -1), "invalid frequency blocked");
+        LegacyTracks.SetFrequency(1, 2);
+        ExpectBlocked(() => LegacyTracks.SetFrequency(1, -1), "invalid frequency blocked");
         string mixed = State();
         Save();
         Restore();
@@ -245,9 +245,9 @@ internal static partial class Program
         const string old = "2|2110000000|0,1,1,3,3,30|1,3,1,3,1,14";
         ModHelper.SetModData(id, "company", old);
         Check(Today().Net == pair.Net && State() == old && Cash() == 259, "v0.2 test slot previews without rewrite");
-        Ledger.SetFrequency(1, 0);
+        LegacyTracks.SetFrequency(1, 0);
         var low = Today();
-        Ledger.SetFrequency(1, 2);
+        LegacyTracks.SetFrequency(1, 2);
         var high = Today();
         Report("01+02 extra departures", high);
         Check(high.Lines[1].Cost > low.Lines[1].Cost && high.Lines[1].Riders > low.Lines[1].Riders &&
@@ -272,12 +272,12 @@ internal static partial class Program
         Network.Stations[8] = new DeepSpaceTransit.Station("远帆造船港", "远帆", "船舶维修", 1870, 1430, 7300, 9900, 56, 78);
         Network.Stations[9] = new DeepSpaceTransit.Station("晨星边境站", "晨星", "边境补给", 2040, 1300, 2100, 1800, 22, 24);
         Reset(5, 500);
-        Ledger.Build(14);
+        LegacyTracks.Build(14);
         var loss = Today();
         Report("15 alone", loss);
         Sleep();
         Check(loss.Net < 0 && Cash() == 410 && Read().Lines[14].Count == 0, "loss-making network cancels without debiting shop");
-        Ledger.Build(2);
+        LegacyTracks.Build(2);
         Sleep();
         var cancelled = Read().History.Latest;
         Check(cancelled.Day == 5 && cancelled.Shortfall == -loss.Net && cancelled.Trips == 0 &&
@@ -296,7 +296,7 @@ internal static partial class Program
         var green = Network.Stations[4];
         Network.Stations[4] = new DeepSpaceTransit.Station("绿穗农业站", "绿穗", "水培农业", 1530, 1170, 6200, 4800, 34, 35);
         Reset(1, 200);
-        Ledger.Build(4);
+        LegacyTracks.Build(4);
         var even = Today();
         Report("05 weekday", even);
         Sleep();
@@ -311,7 +311,7 @@ internal static partial class Program
             var edge = Network.Routes[i];
             foreach (int end in new[] { edge.A, edge.B })
                 while (Read().CanUpgrade(end) && Network.Capacity(Read().Levels[end]) < Network.Degree(end)) Ledger.Upgrade(end, Read().Levels[end]);
-            Ledger.Build(i);
+            LegacyTracks.Build(i);
         }
         int before = Cash();
         var all = Today();
@@ -344,7 +344,7 @@ internal static partial class Program
         for (int d = 13; d <= 48; d++)
         {
             StoreStation.Instance.dayCounter = d;
-            Ledger.SetFrequency(d % 15, d % 3);
+            LegacyTracks.SetFrequency(d % 15, d % 3);
             var predicted = Today();
             before = Cash();
             Sleep();
@@ -438,7 +438,7 @@ internal static partial class Program
         int vacant = Read().Land.Plots[0].Occupancy;
         StoreStation.Instance.dayCounter++;
         ModHelper.AddCredit(100, false);
-        Ledger.Build(0);
+        LegacyTracks.Build(0);
         int frozen = Read().Land.Value(0);
         Ledger.SetRunning(0, false);
         Ledger.SetRunning(0, true);
@@ -447,7 +447,7 @@ internal static partial class Program
         Check(Read().Land.Plots[0].Occupancy > vacant && Read().Land.Value(0) > frozen, "service attracts tenants and raises land price");
 
         Reset(1, 3000);
-        Ledger.Build(0);
+        LegacyTracks.Build(0);
         for (int i = 0; i < 4; i++)
         {
             Ledger.Buy(i, 62);
@@ -471,7 +471,7 @@ internal static partial class Program
         Check(hotel.Areas[0].Developed == 4 && hotel.Areas[0].Visitors > 0 && hotel.Requested[2] > retail.Requested[2] &&
               hotel.Rent > retail.Rent && Balanced(hotel), "hotel increases tourism and mixed rental income");
         Ledger.SetRunning(0, false);
-        Ledger.Build(14);
+        LegacyTracks.Build(14);
         StoreStation.Instance.dayCounter++;
         var supported = Today();
         int prior = Cash();
@@ -489,7 +489,7 @@ internal static partial class Program
               Read().History.Latest.Paid == onlyRent && Read().History.Latest.Trips == 0, "subsidy and rent-only reports reflect actual payments");
 
         Reset(1, 2000);
-        Ledger.Build(0);
+        LegacyTracks.Build(0);
         for (int i = 0; i < 4; i++)
         {
             Ledger.Buy(i, 62);
@@ -535,7 +535,7 @@ internal static partial class Program
         ModHelper.SetModData(id, "company", legacy4);
         Check(Read().History.Latest == null && Read().Land.TotalRent == 2 && Read().Lines[0].LastNet == 4 &&
               State() == legacy4, "v0.4 reduced timetable and property load without synthetic history");
-        Ledger.SetFrequency(0, 1);
+        LegacyTracks.SetFrequency(0, 1);
         Check(Read().Lines[0].LastNet == 4 && Read().History.Latest == null && State().StartsWith(Ledger.CurrentVersion + "|"),
               "v0.6 still accepts prior reduced cost on an unsettled migrated line");
         var migrated = Today();
@@ -587,10 +587,15 @@ internal static partial class Program
         }
 
         Reset(1, 10000);
-        Ledger.Invest(Investment.Construct(Read(), 1, 0, shuttle: true));
+        var singleTrack = Investment.Construct(Read(), 1, 0);
+        Ledger.Invest(singleTrack);
+        Check(singleTrack.Result.Trips == 0 && singleTrack.Result.Expenses == 0 &&
+              Read().Lines[0].Frequency == Service.FleetOnly && Today().Lines[0].Capacity == 0,
+              "building a single track never adds a scheduled service");
+        LegacyTracks.SetFrequency(0, 1);
         Ledger.Upgrade(0, 1);
-        Ledger.Invest(Investment.Construct(Read(), 1, 1, shuttle: true));
-        Ledger.SetFrequency(1, 2);
+        Ledger.Invest(Investment.Construct(Read(), 1, 1));
+        LegacyTracks.SetFrequency(1, 2);
         var startPair = Today();
         var plans = Investment.StationOptions(Read(), 1, 2);
         var combo = plans.Single(o => o.Name == Infrastructure.Terminals[2]);
@@ -684,9 +689,9 @@ internal static partial class Program
         }
 
         Reset(1, 1200);
-        Ledger.Build(0);
+        LegacyTracks.Build(0);
         Ledger.Buy(0, 62);
-        Ledger.SetFrequency(0, 0);
+        LegacyTracks.SetFrequency(0, 0);
         Ledger.Develop(0, Use.Office);
         Sleep();
         StoreStation.Instance.dayCounter++;
@@ -699,9 +704,9 @@ internal static partial class Program
               Read().Land.Rent == feeder.TomorrowRent, "feeder improves office occupancy and matches next-day rent quote");
 
         Reset(1, 1500);
-        Ledger.Build(14);
+        LegacyTracks.Build(14);
         Ledger.Invest(StationOrder(9, "站内"));
-        Ledger.Invest(RouteOrder(14, "双向"));
+        Ledger.Invest(RouteOrder(14, Infrastructure.Tracks[2]));
         var weak = Today();
         before = Cash();
         Sleep();
@@ -769,6 +774,7 @@ internal static partial class Program
         CheckCommuteMap();
         CheckLineOperations();
         CheckFleet(Sleep, Save, Restore);
+        CheckClassRoster(Sleep, Save, Restore);
         Network.Stations[8] = shipyard;
         Network.Stations[9] = frontier;
         CheckFirstService(Sleep, Save, Restore);
@@ -814,7 +820,7 @@ internal static partial class Program
             "2|1110000000|0,1,1,0,0,0|1,1,1,0,0,0" })
         {
             ModHelper.SetModData(id, "company", record);
-            ExpectBlocked(() => Ledger.Build(0), "reject build on invalid record " + record);
+            ExpectBlocked(() => LegacyTracks.Build(0), "reject build on invalid record " + record);
             ExpectBlocked(() => Ledger.Settle(), "preserve invalid record on sleep");
         }
     }

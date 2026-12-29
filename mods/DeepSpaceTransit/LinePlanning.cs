@@ -40,7 +40,7 @@ internal static class LinePlanning
         if (previous[destination] < 0) return "将重复经过已选站，请撤回或改道。";
         var extension = new Stack<int>();
         for (int id = destination; id != tail; id = previous[id]) extension.Push(id);
-        if (n + extension.Count > Itinerary.MaxStops) return $"最多 {Itinerary.MaxStops} 站次，请分段开线。";
+        if (n + extension.Count > Itinerary.MaxStops) return $"最多 {Itinerary.MaxStops} 站，请分段开线。";
         Array.Resize(ref line.Path, n + extension.Count);
         while (extension.Count > 0)
         {
@@ -99,18 +99,14 @@ internal sealed class LineWorks
         }
     }
 
-    internal void Apply(Ledger state, int day, bool replace)
+    internal void Apply(Ledger state, int day)
     {
         foreach (int station in upgrades)
             state.Levels[station] = Math.Max(1, state.Levels[station]) + 1;
         foreach (int id in tracks)
         {
             if (state.Lines[id].Built) state.Lines[id].Running = true;
-            else
-            {
-                state.OpenLine(id, day);
-                if (replace) state.Lines[id].Frequency = Service.FleetOnly;
-            }
+            else state.OpenLine(id, day);
         }
     }
 }
@@ -137,13 +133,13 @@ internal sealed partial class Investment
         bool create = snapshot.Id == 0;
         if (create) snapshot.Id = source.Fleet.NextLine;
         var works = build ? new LineWorks(source, snapshot) : null;
-        string detail = snapshot.Name + (snapshot.Paused ? " · 暂停" : snapshot.Replace ? " · 船队接管" : " · 保留接驳");
+        string detail = snapshot.Name + (snapshot.Paused ? " · 暂停" : "");
         if (create) detail += firstShip ? " · " + Fleet.Models[0].Name : " · 待配船";
         if (works != null) detail += $" · 新建 {works.NewTracks} 段 · 扩站 {works.Expansions} 次 · 复开 {works.Resumed} 段";
         int cost = (works?.Cost ?? 0) + (firstShip ? Fleet.Models[0].Price : 0);
         return new Investment(source, day, firstShip ? "开通首航" : create ? "开设线路" : "更新线路", detail, cost, state =>
         {
-            works?.Apply(state, day, snapshot.Replace);
+            works?.Apply(state, day);
             snapshot.Validate(state);
             var fleet = state.Fleet;
             if (create)

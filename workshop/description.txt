@@ -1,11 +1,45 @@
 [b]当铺打烊后，开一条自己的星际私铁。[/b]
+简体中文界面 · 无需其他模组 · 支持已有存档
+[i]English guide below. The in-game interface is in Simplified Chinese.[/i]
 
-第一艘接驳船从新希望驶往天狼星。等站台挤满了人，你会多买一艘船，开一班区间车，还是把单线扩成复线？
+新希望发出的第一艘船，下一站是天狼星。生意好起来以后，车站两头还有空座，中间几站却天天有人挤不上船。你会加一班区间车，让特急多停一站，还是把最忙的一段升成双轨？
 
-[h2]从两座站到一张网[/h2]
-在 72 座车站之间规划线路，调配六种飞船。沿着客流来路找出换乘站，试排普通、急行和特急，比较送达人数与收入。沿线还有 828 块土地，可以建住宅、商铺和酒店，观察城市随客流兴衰。
+[h2]从第一班船开始[/h2]
+[list]
+[*]订阅后在主菜单启用模组，重启游戏。进入店铺，按 [b]Home[/b] 打开公司窗口。
+[*]选择 [b]经营指南 → 查看首航方案[/b]。铺线及两座简易站 100 点，第一艘船 80 点。确认后才会付款。公司和当铺共用余额，别忘了留进货款。
+[*]入睡时自动结算。第二天打开 [b]数据中心 → 收支[/b]，查看第一份经营日报。
+[/list]
 
-[h2]第一次开公司[/h2]
-订阅后在主菜单启用模组，重启游戏。进入店铺按 [b]Home[/b]，选择「经营指南 → 试算首航」。铺线 100 点，配船 80 点，确认才扣款。与当铺共用余额，记得留进货款。入睡后到「数据中心 → 收支」看日报。
+[h2]决定每一站的未来[/h2]
+[list]
+[*][b]规划线路[/b]　在 72 座车站和 77 段航道间铺设干线、支线和环线。共用航段只需升级一次。
+[*][b]读懂客流[/b]　打开星图的「来往」，金色表示抵达，粉色表示出发。点选另一座站，就能追踪乘客实际走过的路线。
+[*][b]调度船队[/b]　从六种飞船中选配运力。在「更多设置 → 安排快慢车」分配普通、急行和特急，逐站选择停靠或通过。点「区间往返」为繁忙路段增派短程船。
+[*][b]经营站区[/b]　星图上可以直接买地。全网共有 828 块地，可开发住宅、商铺、办公楼、酒店和综合体。城市会随交通和就业变化，租金也会跟着变。
+[/list]
 
-简体中文，无前置模组。支持已有存档。升级前请备份。停用不会退还投资，想恢复原余额请读回备份。请勿同时安装同名本地版。
+[b]存档提示[/b]　升级前请备份。旧线路如曾保留自动接驳，现由实际派出的飞船提供服务，收益可能变化。停用不会退回投资。若已手动安装，请移走同一模组的本地副本，以免它覆盖订阅版。
+
+[hr][/hr]
+[h1]Deep Space Transit[/h1]
+[b]Run an interstellar railway from your pawnshop.[/b]
+
+Your first shuttle links New Hope and Sirius. Soon the middle of the line is packed while ships at either end are half empty. Would you add a short turn, give the limited express another stop, or lay a second track?
+
+[h2]Your first night[/h2]
+[list]
+[*]Subscribe, enable the mod in the main menu and restart the game. Press [b]Home[/b] in your shop.
+[*]Open [b]经营指南 → 查看首航方案[/b] to preview your first service. The track and two stations cost 100 credits. The shuttle costs 80. You pay only when you confirm. Keep some cash for the shop.
+[*]The company settles its accounts when you sleep. Open [b]数据中心 → 收支[/b] the next morning to read your first report.
+[/list]
+
+[h2]Build your network[/h2]
+[list]
+[*]Connect 72 stations across 77 track segments. Run branches and loops, share tracks and upgrade busy sections.
+[*]Select [b]来往[/b] on the star map. Gold shows arrivals and pink shows departures. Choose another station to follow the routes passengers actually take.
+[*]Choose from six ship types. In [b]更多设置 → 安排快慢车[/b], assign local, express and limited express services and edit their stops. Use [b]区间往返[/b] to run extra ships on just part of a line.
+[*]Buy land directly on the map. Develop housing, shops, offices, hotels and mixed-use complexes on 828 plots. Watch cities and rental income change as jobs and transport links grow.
+[/list]
+
+[b]Compatibility[/b]　Simplified Chinese UI. No other mods required. Existing saves are supported. Back up before upgrading. Older lines that kept automatic shuttles may earn different amounts under fleet-only operation. Disabling the mod does not refund investments. Remove any local copy before using the Workshop version.

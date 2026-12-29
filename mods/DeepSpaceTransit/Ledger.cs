@@ -179,19 +179,11 @@ internal sealed class Ledger
 
     private void Commit(int delta) => GameAccount.Current.Commit(Encode(), delta);
 
-    internal static void Build(int id)
-    {
-        int day = GameAccount.Day;
-        Ledger current = Load(day);
-        if (current.Lines[id].Built) return;
-        Invest(Investment.Construct(current, day, id, shuttle: true));
-    }
-
     internal void OpenLine(int id, int day)
     {
         Route route = Network.Routes[id];
         RequireSlot(route);
-        Lines[id] = new Service { Opened = day, Running = true };
+        Lines[id] = new Service { Opened = day, Running = true, Frequency = Service.FleetOnly };
         if (Levels[route.A] == 0) Levels[route.A] = 1;
         if (Levels[route.B] == 0) Levels[route.B] = 1;
     }
@@ -215,7 +207,7 @@ internal sealed class Ledger
         int day = GameAccount.Day;
         var current = Load(day);
         if (day != order.Day || current.Encode() != order.Source.Encode())
-            throw new InvalidOperationException("经营状况已变化，请重新试算。");
+            throw new InvalidOperationException("公司情况已变化，请重新查看方案。");
         order.Apply(current, false);
         current.Commit(-order.Cost);
     }
@@ -227,16 +219,6 @@ internal sealed class Ledger
         if (!line.Built || line.Running == running) return;
         if (running) current.RequireSlot(Network.Routes[id]);
         line.Running = running;
-        current.Commit(0);
-    }
-
-    internal static void SetFrequency(int id, int frequency)
-    {
-        Ledger current = Load(GameAccount.Day);
-        Service line = current.Lines[id];
-        if (!line.Built || line.Frequency == frequency) return;
-        if ((uint)frequency > 2) throw new InvalidOperationException("班次无效。");
-        line.Frequency = frequency;
         current.Commit(0);
     }
 

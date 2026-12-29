@@ -10,7 +10,7 @@ internal static partial class Program
     {
         Reset(5, 10000);
         var empty = Forecast.Read(null, 5);
-        Ledger.Build(0);
+        LegacyTracks.Build(0);
         var built = Forecast.Read(empty, 5);
         Check(empty != built && built.Today.Trips > 0 && empty.Today.Trips == 0, "build invalidates empty forecast");
         var offers = built.Options(false, 0);
@@ -23,7 +23,7 @@ internal static partial class Program
         try { Ledger.Invest(work); throw new Exception("accepted unaffordable work"); }
         catch (InvalidOperationException) { Check(State() == raw, "cash rechecked before accepting cached quote"); }
         PlayerStore.Instance.playerCash = 10000;
-        Ledger.SetFrequency(0, 2);
+        LegacyTracks.SetFrequency(0, 2);
         var changed = Forecast.Read(built, 5);
         Check(changed != built && changed.Today.Lines[0].Frequency == 2, "frequency change invalidates forecast");
         string after = State();
@@ -50,7 +50,7 @@ internal static partial class Program
 
     private static void RoutingFingerprint()
     {
-        // v0.20.0 reference from exhaustive ride scans with DirectIndex disabled. Review any intentional model changes before updating.
+        // Reference: v0.21.0, fleet takeover on every route, DirectIndex disabled. Review any intentional model changes before updating.
         var rng = new Random(902);
         using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
         void Add(int value) => hash.AppendData(BitConverter.GetBytes(value));
@@ -69,7 +69,7 @@ internal static partial class Program
             foreach (var path in new[] { "1045236987", "4569387102", "9871045236" })
                 state.Fleet.Routes.Add(new Itinerary { Id = state.Fleet.NextLine++, Name = path,
                     Path = path.Select(c => c - '0').ToArray(), Express = rng.Next(256)*2,
-                    Limited = rng.Next(256)*2, Replace = rng.Next(2) == 0 });
+                    Limited = rng.Next(256)*2 });
             int n = rng.Next(6, 33);
             for (int j = 0; j < n; j++)
                 state.Fleet.Ships.Add(new Vessel { Id = state.Fleet.NextShip++, Model = rng.Next(6), Line = rng.Next(1,4), Class = rng.Next(3) });
@@ -84,8 +84,8 @@ internal static partial class Program
             foreach (var f in t.Lines) { Add(f.Riders); Add(f.Revenue); Add(f.Blocked); }
             foreach (var r in t.Runs) { Add(r.Boardings); Add(r.Receipts); foreach (int u in r.Used) Add(u); }
         }
-        Check(Convert.ToHexString(hash.GetHashAndReset()) == "F5E730EA32B8159F8CC309D969989575FA1E9D3B9F3513E50D220F1E7458698A",
-            "180 mixed schedules match v0.20.0 exhaustive routing, fares, passengers and blocked resources (seed 902)");
+        Check(Convert.ToHexString(hash.GetHashAndReset()) == "D3AC4FA760B288E0AA0799D552C7B3DD0C7FCF935A00F1EFE19B720700E6E6BE",
+            "180 fleet schedules match v0.21.0 exhaustive routing, fares, passengers and blocked resources (seed 902)");
     }
 
     private static void Benchmark()

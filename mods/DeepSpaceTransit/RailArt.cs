@@ -12,6 +12,12 @@ internal static class RailArt
     internal const int Width = 512, Height = 48;
     private static Sprite[] sprites;
 
+    internal static RailStyle Style(int grade) => grade switch
+    {
+        1 => RailStyle.Single, 2 => RailStyle.Double, 3 => RailStyle.Quad, 4 => RailStyle.Express,
+        _ => throw new ArgumentOutOfRangeException(nameof(grade))
+    };
+
     internal static Sprite Get(RailStyle style)
     {
         if (sprites == null || sprites[0] == null)
