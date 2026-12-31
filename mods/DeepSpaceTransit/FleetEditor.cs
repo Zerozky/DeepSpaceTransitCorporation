@@ -47,26 +47,26 @@ public sealed partial class TransitPanel
             int length = editing.Path.Length;
             var works = new LineWorks(ledger, editing);
             LineField(652, 60, 188, editing.Name, 10, name => editing.Name = name);
-            Button(847, 60, 88, 32, "放弃编辑", () => { draft = null; Draw(); }, Tile, Dim, 14);
-            string title = length == 0 ? "在星图上点选起点" : length == 1 ?
-                $"从{Network.Stations[editing.Path[0]].Short}出发 · 请选择下一站" :
-                $"{Network.Stations[editing.Path[0]].Short} — {Network.Stations[editing.Path[length - 1]].Short}   /   {length} 站" +
-                (editing.Closed ? " · 环线" : "");
+            Button(847, 60, 88, 32, Tr("放弃编辑"), () => { draft = null; Draw(); }, Tile, Dim, 14);
+            string title = length == 0 ? Tr("在星图上点选起点") : length == 1 ?
+                Fmt($"从{Network.Stations[editing.Path[0]].Short}出发 · 请选择下一站") :
+                Fmt($"{Network.Stations[editing.Path[0]].Short} — {Network.Stations[editing.Path[length - 1]].Short}   /   {length} 站") +
+                (editing.Closed ? Tr(" · 环线") : "");
             Label(652, 96, 282, 28, title, White, 16);
-            string recent = length < 2 ? "可跨站点选，自动补齐沿途站点" : "";
+            string recent = length < 2 ? Tr("可跨站点选，自动补齐沿途站点") : "";
             for (int i = Math.Max(0, length - 4); length >= 2 && i < length; i++)
                 recent += (recent.Length > 0 ? " → " : i > 0 ? "… " : "") + Network.Stations[editing.Path[i]].Short;
             Label(652, 124, 286, 27, hint.Length > 0 ? hint : recent, hint.Length > 0 ? Gold : Dim, 13);
-            Button(652, 156, 95, 30, "撤回末站", () => { LinePlanning.Undo(editing); Changed(""); }, Tile, Gold, 14);
-            Button(753, 156, 70, 30, "清空", () =>
+            Button(652, 156, 95, 30, Tr("撤回末站"), () => { LinePlanning.Undo(editing); Changed(""); }, Tile, Gold, 14);
+            Button(753, 156, 70, 30, Tr("清空"), () =>
             {
                 editing.Path = Array.Empty<int>();
                 editing.Limited = editing.Express = 0;
                 Changed("");
             }, Tile, Dim, 14);
-            Button(829, 156, 106, 30, "快车停站", () =>
+            Button(829, 156, 106, 30, Tr("快车停站"), () =>
             {
-                if (length < 2) { Changed("请先选好起点和终点"); return; }
+                if (length < 2) { Changed(Tr("请先选好起点和终点")); return; }
                 showCalls = true;
                 focusCall = -1;
                 pathPage = 0;
@@ -82,20 +82,20 @@ public sealed partial class TransitPanel
             if (editing.Color >= Fleet.Colors.Length) Box(903, 227, 33, 28, White);
             Button(905, 229, 29, 24, "", () => { showPalette = true; refresh(); }, Tile);
             for (int i = 0; i < 7; i++) Box(906 + 4 * i, 230, 4, 22, Hue(i, 7, .8f, 1));
-            Label(652, 264, 283, 29, "点色块更换线路颜色，点彩条自定义。", Dim, 14);
-            Label(652, 301, 283, 23, $"新建 {works.NewTracks} 段   {works.TrackCost:N0} 点      扩站 {works.Expansions} 次   {works.StationCost:N0} 点", Dim, 14);
-            Label(652, 326, 283, 23, works.Resumed > 0 ? $"将复开沿途已暂停的 {works.Resumed} 段航道" :
-                editing.Id == 0 ? "开线后请采购或调配飞船" : "调整路径不会拆除原有航道", works.Resumed > 0 ? Gold : Blue, 14);
-            string total = $"建设预算   {works.Cost:N0} 点";
-            if (balance < works.Cost) total += $"    还差 {works.Cost - balance:N0}";
+            Label(652, 264, 283, 29, Tr("点色块更换线路颜色，点彩条自定义。"), Dim, 14);
+            Label(652, 301, 283, 23, Fmt($"新建 {works.NewTracks} 段   {works.TrackCost:N0} 点      扩站 {works.Expansions} 次   {works.StationCost:N0} 点"), Dim, 14);
+            Label(652, 326, 283, 23, works.Resumed > 0 ? Fmt($"将复开沿途已暂停的 {works.Resumed} 段航道") :
+                editing.Id == 0 ? Tr("开线后请采购或调配飞船") : Tr("调整路径不会拆除原有航道"), works.Resumed > 0 ? Gold : Blue, 14);
+            string total = Fmt($"建设预算   {works.Cost:N0} 点");
+            if (balance < works.Cost) total += Fmt($"    还差 {works.Cost - balance:N0}");
             Label(652, 353, 283, 30, total, balance < works.Cost ? Coral : Gold, 16);
-            if (length < 2) Label(652, 390, 283, 35, "至少连接两个站点", Dim);
-            else Button(652, 390, 283, 36, "预览线路与费用", () =>
+            if (length < 2) Label(652, 390, 283, 35, Tr("至少连接两个站点"), Dim);
+            else Button(652, 390, 283, 36, Tr("预览线路与费用"), () =>
             {
-                editing.Name = editing.Name.Trim();
-                if (editing.Name.Length == 0 || Array.Exists(editing.Name.ToCharArray(),
+                editing.Name = editing.StoredName.Trim();
+                if (editing.StoredName.Length == 0 || Array.Exists(editing.StoredName.ToCharArray(),
                     c => !char.IsLetterOrDigit(c) && c != ' ' && c != '-' && c != '·'))
-                { Draw(notice: "请输入 1–10 字的线路名称，可用汉字、字母、数字、空格、短横线和间隔号。"); return; }
+                { Draw(notice: Tr("请输入 1–10 字的线路名称，可用汉字、字母、数字、空格、短横线和间隔号。")); return; }
                 PreviewFleet(() => Investment.OpenItinerary(ledger, day, editing));
             }, Teal, Ink);
         });
@@ -127,9 +127,9 @@ public sealed partial class TransitPanel
 
     private void DrawLinePalette(int color, Action<int> choose, Action back)
     {
-        Label(652, 60, 200, 30, "自定义线路颜色", White, 18);
-        Button(860, 60, 74, 30, "返回", back, Tile, Blue);
-        Label(652, 98, 280, 24, "选取色块或输入六位十六进制色值", Dim, 14);
+        Label(652, 60, 200, 30, Tr("自定义线路颜色"), White, 18);
+        Button(860, 60, 74, 30, Tr("返回"), back, Tile, Blue);
+        Label(652, 98, 280, 24, Tr("选取色块或输入六位十六进制色值"), Dim, 14);
         int rgb = Fleet.Color(color);
         var swatch = Box(652, 318, 60, 32, rgb);
         Label(718, 318, 20, 32, "#", Dim);
@@ -147,9 +147,9 @@ public sealed partial class TransitPanel
                 Button(652 + column * 24, 133 + row * 25, 20, 21, "", () => hex.text = sample.ToString("X6"), sample);
             }
         var message = Label(652, 352, 280, 26, "", Coral, 14);
-        Button(652, 388, 282, 36, "应用颜色", () =>
+        Button(652, 388, 282, 36, Tr("应用颜色"), () =>
         {
-            if (rgb < 0) { message.text = "请输入 6 位色值，如 57C8EF"; return; }
+            if (rgb < 0) { message.text = Tr("请输入 6 位色值，如 57C8EF"); return; }
             choose(0x1000000 | rgb);
         }, Teal, Ink);
     }
@@ -157,12 +157,12 @@ public sealed partial class TransitPanel
     private void DrawCalls(Itinerary editing, int focus, Action refresh, Action back)
     {
         int n = editing.Path.Length;
-        Label(652, 61, 188, 27, "快车停站", White, 18);
-        Button(860, 60, 74, 30, "返回", back, Tile, Blue);
-        Label(652, 96, 280, 24, editing.Closed ? "环线急行、特急各需至少一个中途站" : "点图选站 · 普通站站停，首末站必停", Dim, 14);
-        Label(652, 122, 110, 26, "沿线站点", Dim, 14);
-        Label(780, 122, 70, 26, "急行", Blue, 14, TextAlignmentOptions.Midline);
-        Label(862, 122, 70, 26, "特急", Gold, 14, TextAlignmentOptions.Midline);
+        Label(652, 61, 188, 27, Tr("快车停站"), White, 18);
+        Button(860, 60, 74, 30, Tr("返回"), back, Tile, Blue);
+        Label(652, 96, 280, 24, editing.Closed ? Tr("环线急行、特急各需至少一个中途站") : Tr("点图选站 · 普通站站停，首末站必停"), Dim, 14);
+        Label(652, 122, 110, 26, Tr("沿线站点"), Dim, 14);
+        Label(780, 122, 70, 26, Tr("急行"), Blue, 14, TextAlignmentOptions.Midline);
+        Label(862, 122, 70, 26, Tr("特急"), Gold, 14, TextAlignmentOptions.Midline);
         for (int i = pathPage * CallRows; i < n && i < (pathPage + 1) * CallRows; i++)
         {
             int position = i, y = 150 + i % CallRows * 24;
@@ -171,10 +171,10 @@ public sealed partial class TransitPanel
             {
                 int kind = k, x = k == 1 ? 780 : 862;
                 bool calls = editing.Calls(i, k);
-                if (i == 0 || i == n - 1) Label(x, y, 70, 22, "停", Dim, 14, TextAlignmentOptions.Midline);
+                if (i == 0 || i == n - 1) Label(x, y, 70, 22, Tr("停"), Dim, 14, TextAlignmentOptions.Midline);
                 else
                 {
-                    Button(x, y, 70, 22, calls ? "停" : "过", () =>
+                    Button(x, y, 70, 22, calls ? Tr("停") : Tr("过"), () =>
                     {
                         editing.ToggleCall(position, kind);
                         refresh();
@@ -198,7 +198,7 @@ public sealed partial class TransitPanel
     private void DrawForecastTable(Investment plan, bool showShip = false)
     {
         var next = plan.Result;
-        Label(16, 52, showShip ? 438 : 595, 38, plan.Name + "   /   预计经营变化", White, 21);
+        Label(16, 52, showShip ? 438 : 595, 38, plan.Name + Tr("   /   预计经营变化"), White, 21);
         Label(16, 94, showShip ? 438 : 606, 30, plan.Detail, Blue, 14);
         void Compare(int y, string label, int a, int b, int color = White)
         {
@@ -208,44 +208,44 @@ public sealed partial class TransitPanel
             Label(352, y, 112, 28, b.ToString(), color, 16, TextAlignmentOptions.MidlineRight);
             Label(482, y, 120, 28, Signed(b - a), color, 16, TextAlignmentOptions.MidlineRight);
         }
-        Label(26, 132, 188, 26, "每日指标", Dim);
-        Label(228, 132, 110, 26, "当前", Dim, 16, TextAlignmentOptions.MidlineRight);
-        Label(352, 132, 112, 26, "调整后", Dim, 16, TextAlignmentOptions.MidlineRight);
-        Label(482, 132, 120, 26, "变化", Dim, 16, TextAlignmentOptions.MidlineRight);
-        Compare(162, "全网航段座位", SegmentSeats(traffic), SegmentSeats(next), Blue);
-        Compare(193, "送达人数", traffic.Dispatch ? traffic.Trips : 0, next.Dispatch ? next.Trips : 0);
-        Compare(224, "换乘次数", traffic.Dispatch ? traffic.Transfers : 0, next.Dispatch ? next.Transfers : 0);
-        Compare(255, "同船直通段数", traffic.Dispatch ? traffic.Through : 0, next.Dispatch ? next.Through : 0);
-        Compare(286, "票款", traffic.Dispatch ? traffic.Revenue : 0, next.Dispatch ? next.Revenue : 0);
-        Compare(317, "船队维护", traffic.ChargedFleetCost, next.ChargedFleetCost);
-        Compare(348, "运输净额", traffic.Dispatch ? traffic.Net : 0, next.Dispatch ? next.Net : 0, Blue);
-        Compare(379, "含租入账", traffic.Payout, next.Payout, Teal);
-        Compare(410, "次日净租", view.TomorrowRent, plan.TomorrowRent, Gold);
+        Label(26, 132, 188, 26, Tr("每日指标"), Dim);
+        Label(228, 132, 110, 26, Tr("当前"), Dim, 16, TextAlignmentOptions.MidlineRight);
+        Label(352, 132, 112, 26, Tr("调整后"), Dim, 16, TextAlignmentOptions.MidlineRight);
+        Label(482, 132, 120, 26, Tr("变化"), Dim, 16, TextAlignmentOptions.MidlineRight);
+        Compare(162, Tr("全网航段座位"), SegmentSeats(traffic), SegmentSeats(next), Blue);
+        Compare(193, Tr("送达人数"), traffic.Dispatch ? traffic.Trips : 0, next.Dispatch ? next.Trips : 0);
+        Compare(224, Tr("换乘次数"), traffic.Dispatch ? traffic.Transfers : 0, next.Dispatch ? next.Transfers : 0);
+        Compare(255, Tr("同船直通段数"), traffic.Dispatch ? traffic.Through : 0, next.Dispatch ? next.Through : 0);
+        Compare(286, Tr("票款"), traffic.Dispatch ? traffic.Revenue : 0, next.Dispatch ? next.Revenue : 0);
+        Compare(317, Tr("船队维护"), traffic.ChargedFleetCost, next.ChargedFleetCost);
+        Compare(348, Tr("运输净额"), traffic.Dispatch ? traffic.Net : 0, next.Dispatch ? next.Net : 0, Blue);
+        Compare(379, Tr("含租入账"), traffic.Payout, next.Payout, Teal);
+        Compare(410, Tr("次日净租"), view.TomorrowRent, plan.TomorrowRent, Gold);
     }
 
     private void DrawFleetQuote(Investment plan)
     {
         DrawForecastTable(plan);
         var next = plan.Result;
-        Label(654, 63, 278, 32, plan.Cost < 0 ? $"出售回收   +{-plan.Cost}" : $"本次投资   {plan.Cost}", Gold, 20);
-        Label(654, 108, 278, 28, $"交易后余额  {(long)balance - plan.Cost:N0}");
-        Label(654, 151, 278, 28, $"排班 {next.Runs.Count} 艘    日入账 {Signed(next.Payout)}", Teal);
+        Label(654, 63, 278, 32, plan.Cost < 0 ? Fmt($"出售回收   +{-plan.Cost}") : Fmt($"本次投资   {plan.Cost}"), Gold, 20);
+        Label(654, 108, 278, 28, Fmt($"交易后余额  {(long)balance - plan.Cost:N0}"));
+        Label(654, 151, 278, 28, Fmt($"排班 {next.Runs.Count} 艘    日入账 {Signed(next.Payout)}"), Teal);
         int days = plan.Payback(traffic);
-        string outcome = plan.Cost <= 0 ? "一次性交易不计入每日盈亏" :
-            days < 0 ? "以当前收益无法回本" : $"预计 {days} 天回本";
+        string outcome = plan.Cost <= 0 ? Tr("一次性交易不计入每日盈亏") :
+            days < 0 ? Tr("以当前收益无法回本") : Fmt($"预计 {days} 天回本");
         Label(654, 190, 278, 30, outcome, White);
         bool reserve = draft != null && ledger.Fleet.Ships.Count == 0 && balance >= plan.Cost &&
             balance - plan.Cost < Fleet.Models[0].Price;
-        Label(654, 235, 278, 64, reserve ? $"建成后不足 {Fleet.Models[0].Price} 点，暂时买不起首艘船。" : !next.Dispatch && next.Expenses > 0 ? $"停班保护，尚差 {-next.Net - next.Rent} 点。\n计划船队维护 {next.FleetCost} 点，未扣款。" :
+        Label(654, 235, 278, 64, reserve ? Fmt($"建成后不足 {Fleet.Models[0].Price} 点，暂时买不起首艘船。") : !next.Dispatch && next.Expenses > 0 ? Fmt($"停班保护，尚差 {-next.Net - next.Rent} 点。\n计划船队维护 {next.FleetCost} 点，未扣款。") :
             "", reserve || !next.Dispatch && next.Expenses > 0 ? Gold : Dim, 15);
         if (plan.Cost <= balance)
-            Button(654, turns == null ? 316 : 367, 278, 42, "确认" + plan.Name, () => Act(() =>
+            Button(654, turns == null ? 316 : 367, 278, 42, Phrase(Tr("确认"), plan.Name), () => Act(() =>
             {
                 Ledger.Invest(plan);
                 AfterFleetOrder(plan);
             }), plan.Cost == 0 ? Teal : Gold, Ink);
-        else Label(654, 316, 278, 42, $"还差 {plan.Cost - balance} 信用点", Coral);
-        Button(654, turns == null ? 374 : 316, 278, 40, "返回修改", () => Draw());
-        Label(16, 450, 920, 28, "乘客换乘也只算送达一次。预计回本天数按今天的收益计算，已扣除维护费。", Dim, 15);
+        else Label(654, 316, 278, 42, Fmt($"还差 {plan.Cost - balance} 信用点"), Coral);
+        Button(654, turns == null ? 374 : 316, 278, 40, Tr("返回修改"), () => Draw());
+        Label(16, 450, 920, 28, Tr("乘客换乘也只算送达一次。预计回本天数按今天的收益计算，已扣除维护费。"), Dim, 15);
     }
 }

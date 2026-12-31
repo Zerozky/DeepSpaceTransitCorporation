@@ -8,6 +8,7 @@ internal static class MapLayout
     private const int PaddingX = 120, PaddingY = 90;
     internal static readonly (int x, int y)[] Stations;
     internal static readonly int Width, Height;
+    internal static readonly (int x, int y)[] Landmarks = new (int, int)[Network.Stations.Length];
 
     static MapLayout()
     {
@@ -48,15 +49,57 @@ internal static class MapLayout
         Height = bottom - top + 2 * PaddingY;
         for (int i = 0; i < Stations.Length; i++)
             Stations[i] = (Stations[i].x - left + PaddingX, Stations[i].y - top + PaddingY);
+        // Reserve the tallest roof and name even before the town grows.
+        // Maximize clearance from rails, labels and previous landmarks.
+        int roof = 0;
+        foreach (int height in Roof) roof = Math.Max(roof, height);
+        for (int i = 0; i < Stations.Length; i++)
+        {
+            if (Specialty.At(i) == null) continue;
+            var (x, y) = Stations[i];
+            double best = -1;
+            for (int k = 0; k < 24; k++)
+            {
+                double angle = Math.PI * k / 12;
+                int cx = x + (int)(120 * Math.Cos(angle)), cy = y + (int)(120 * Math.Sin(angle));
+                if (cx < 44 || cy < 44 || cx + 44 > Width || cy + 44 > Height) continue;
+                double clearance = double.MaxValue;
+                foreach (var route in Network.Routes)
+                {
+                    var a = Stations[route.A];
+                    var b = Stations[route.B];
+                    double dx = b.x - a.x, dy = b.y - a.y;
+                    double t = Math.Clamp(((cx - a.x) * dx + (cy - a.y) * dy) / (dx * dx + dy * dy), 0, 1);
+                    double u = cx - a.x - t * dx, v = cy - a.y - t * dy;
+                    clearance = Math.Min(clearance, u * u + v * v);
+                }
+                foreach (var station in Stations)
+                {
+                    int dx = Math.Max(0, Math.Abs(cx - station.x) - HalfTarget);
+                    int dy = cy - Math.Clamp(cy, station.y - roof, station.y + BelowTrack);
+                    clearance = Math.Min(clearance, dx * dx + dy * dy);
+                }
+                for (int j = 0; j < i; j++)
+                {
+                    var q = Landmarks[j];
+                    if (q == (0, 0)) continue;
+                    clearance = Math.Min(clearance, (cx - q.x) * (cx - q.x) + (cy - q.y) * (cy - q.y));
+                }
+                if (clearance <= best) continue;
+                best = clearance;
+                Landmarks[i] = (cx, cy);
+            }
+        }
     }
 
     // Track through the platform at 80% of the sprite. Only the visible
     // roof and the caption below the platform participate in hit testing.
     internal const int HalfTarget = 60, BelowTrack = 46;
     // The tallest tower must also clear the two northern route markers.
-    internal static int SceneSize(int slot) => slot == 8 ? 120 : 144;
+    internal static int SceneSize(int slot) => slot >= Specialty.FirstSprite ? 96 : slot == 8 ? 120 : 144;
     private static readonly int[] Roof = { 36, 42, 67, 39, 42, 56, 41, 74, 92 };
-    internal static int AboveTrack(int slot) => Roof[slot];
+    internal static int AboveTrack(int slot) => slot < Specialty.FirstSprite ? Roof[slot] :
+        ((slot - Specialty.FirstSprite) % 3) switch { 0 => 40, 1 => 54, _ => 74 };
 
     private static int RoundEven(double value) => 2 * (int)Math.Round(value / 2);
 

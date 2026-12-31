@@ -1,0 +1,420 @@
+停	Stop	停	정차	Arrêt	Halt	Para	Para	Sì	Стоп	Stop
+过	Skip	通	통과	Passe	Durch	Pasa	Passa	No	Мимо	Mija
+大	F	全	전	C	G	C	T	I	П	C
+小	S	区	구	P	T	P	P	P	К	K
+站	Stn.	駅	역	Gare	Bf.	Est.	Est.	Staz.	ст.	st.
+起	Start	始	출발	Dép.	Start	Sale	Sai	Via	Отпр.	Start
+终	End	終	종점	Fin	Ziel	Fin	Fim	Fine	Кон.	Cel
+人口	Population	人口	인구	Population	Einwohner	Población	População	Popolazione	Население	Ludność
+岗位	Jobs	雇用	일자리	Emplois	Stellen	Empleos	Empregos	Posti	Работа	Praca
+繁荣	Prosperity	繁栄	번영	Prospérité	Wohlstand	Prosperidad	Prosperidade	Prosperità	Достаток	Dobrobyt
+平稳	Stable	安定	안정	Stable	Stabil	Estable	Estável	Stabile	Стабильно	Stabilnie
+住宅	Housing	住宅	주택	Logements	Wohnen	Vivienda	Moradia	Case	Жильё	Mieszkania
+办公	Office	事務所	사무실	Bureau	Büro	Oficina	Escritório	Ufficio	Офис	Biuro
+商场	Mall	モール	쇼핑몰	Galerie	Kaufhaus	Centro	Shopping	Centro	ТЦ	Galeria
+酒店	Hotel	ホテル	호텔	Hôtel	Hotel	Hotel	Hotel	Hotel	Отель	Hotel
+必停	Required	必停	필수	Fixe	Pflicht	Fija	Fixa	Fissa	Всегда	Stały
+停靠	Stop	停車	정차	Arrêt	Halt	Parada	Parada	Ferma	Стоянка	Postój
+通过	Skip	通過	통과	Passage	Durch	Paso	Passa	Passa	Мимо	Mija
+分段	By leg	区間別	구간별	Tronçon	Je Teil	Por tramo	Trecho	Tratta	Участки	Odcinki
+船数	Ships	船数	선박	Nefs	Schiffe	Naves	Naves	Navi	Суда	Statki
+全程	Full	全線	전 구간	Entier	Gesamt	Todo	Total	Intera	Весь путь	Całość
+区间	Short	区間	구간	Partiel	Teil	Parcial	Parcial	Parziale	Часть	Odcinek
+周末	Weekend	週末	주말	Week-end	Wochenende	Fin de semana	Fim de semana	Weekend	Выходной	Weekend
+平日	Weekday	平日	평일	Semaine	Werktag	Laborable	Dia útil	Feriale	Будни	Dzień roboczy
+返回	Back	戻る	뒤로	Retour	Zurück	Atrás	Voltar	Indietro	Назад	Wstecz
+ 点	 cr	 pt	 점	 cr	 Pkt.	 cr	 cr	 cr	 кр.	 pkt
+详情	Details	詳細	상세	Détails	Details	Detalles	Detalhes	Dettagli	Детали	Szczegóły
+船型	Ship type	船種	선종	Type	Typ	Tipo	Tipo	Tipo	Тип судна	Typ
+暂停	Pause	休止	일시 정지	Pause	Pause	Pausar	Pausar	Pausa	Пауза	Wstrzymaj
+停航	Idle	運休	운휴	Arrêt	Ruht	Inactiva	Parada	Ferma	Простой	Postój
+取消	Cancel	取消	취소	Annuler	Abbrechen	Cancelar	Cancelar	Annulla	Отмена	Anuluj
+清空	Clear	全消去	비우기	Effacer	Leeren	Borrar	Limpar	Svuota	Очистить	Wyczyść
+当前	Now	現在	현재	Actuel	Jetzt	Actual	Atual	Ora	Сейчас	Teraz
+变化	Change	増減	변화	Écart	Änderung	Cambio	Variação	Variazione	Разница	Zmiana
+票款	Fares	運賃収入	운임 수입	Billets	Fahrgeld	Billetes	Passagens	Biglietti	Билеты	Bilety
+确认	Confirm	決定	확인	Valider	Bestätigen	Confirmar	Confirmar	Conferma	Принять	Zatwierdź
+购入	Buy	購入	구매	Acheter	Kaufen	Comprar	Comprar	Compra	Купить	Kup
+出售	Sell	売却	매각	Vendre	Verkaufen	Vender	Vender	Vendi	Продать	Sprzedaj
+服务	Class	種別	등급	Classe	Klasse	Clase	Classe	Classe	Класс	Klasa
+型号	Model	型式	모델	Modèle	Modell	Modelo	Modelo	Modello	Модель	Model
+收起	Hide	閉じる	접기	Réduire	Zuklappen	Ocultar	Ocultar	Riduci	Скрыть	Zwiń
+不变	Same	変更なし	유지	Idem	Gleich	Igual	Igual	Invariato	Так же	Bez zmian
+船号	Ship ID	船番	선번	Nº	Nr.	N.º	Nº	N.	Номер	Nr
+停站	Stops	停車	정차	Arrêts	Halte	Paradas	Paradas	Fermate	Остан.	Stacje
+维护	Upkeep	維持費	유지비	Entretien	Unterhalt	Mant.	Manut.	Costi	Расходы	Koszty
+拆除	Remove	撤去	철거	Retirer	Abbauen	Retirar	Remover	Rimuovi	Снести	Usuń
+投资	Invest	投資	투자	Investir	Investieren	Invertir	Investir	Investi	Вложить	Inwestuj
+送达	Served	到着	수송	Arrivées	Befördert	Llegadas	Atendidos	Arrivi	Доставл.	Przewozy
+增收	Gain	増収	증수	Gain	Plus	Aumento	Ganho	Ricavi	Прирост	Zysk
+回本	Payback	回収	회수	Retour	Amort.	Retorno	Retorno	Rientro	Окупаем.	Zwrot
+即时	Instant	即時	즉시	Immédiat	Sofort	Ya	Imediato	Subito	Сразу	Od razu
+ 天	 d	 日	 일	 j	 Tg.	 d	 d	 g	 дн.	 dni
+商铺	Shops	店舗	상가	Magasins	Läden	Tiendas	Lojas	Negozi	Лавки	Sklepy
+自有	Owned	所有	소유	Acquis	Eigen	En propiedad	Próprio	Di proprietà	Куплено	Własne
+待售	For sale	販売中	매물	À vendre	Zum Kauf	En venta	À venda	In vendita	Продаётся	Na sprzedaż
+待建	Unbuilt	未建築	미건설	Libre	Unbebaut	Sin edificar	Vago	Libero	Свободно	Puste
+运营	Active	営業中	운영	Actif	Aktiv	Activa	Ativa	Attiva	Работает	Aktywne
+停运	Closed	休業	중단	Inactif	Inaktiv	Cerrada	Inativa	Chiusa	Закрыто	Zamknięte
+航段	Leg	区間	구간	Tronçon	Abschnitt	Tramo	Trecho	Tratta	Участок	Odcinek
+流失	Lost	流出	이탈	Perdus	Verlust	Pérdida	Perda	Persi	Потери	Straty
+上船	Board	乗船	승선	Montées	Einstieg	Suben	Embarque	Salgono	Вход	Wsiada
+下船	Exit	下船	하선	Descentes	Ausstieg	Bajan	Desembarque	Scendono	Выход	Wysiada
+换乘	Transfer	乗換	환승	Transfert	Umstieg	Transbordo	Baldeação	Cambio	Пересадка	Przesiadka
+路网	Network	路網	노선망	Réseau	Netz	Red	Rede	Rete	Сеть	Sieć
+拥堵	Congestion	混雑	혼잡	Saturation	Engpässe	Congestión	Gargalos	Traffico	Заторы	Zatory
+来往	Flows	発着	왕래	Flux	Ströme	Flujos	Fluxos	Flussi	Связи	Relacje
+地价	Land value	地価	지가	Foncier	Bodenwert	Suelo	Terrenos	Terreni	Земля	Grunty
+未运	Unserved	未輸送	미수송	En attente	Offen	Sin plaza	Sem vaga	Esclusi	Не уехали	Bez miejsc
+星图	Star map	星図	성도	Carte	Sternkarte	Mapa	Mapa	Mappa	Карта	Mapa
+通勤	Work	通勤	통근	Travail	Arbeit	Trabajo	Trabalho	Lavoro	Работа	Praca
+购物	Shopping	買物	쇼핑	Achats	Einkauf	Compras	Compras	Acquisti	Покупки	Zakupy
+旅游	Tourism	観光	관광	Tourisme	Tourismus	Turismo	Turismo	Turismo	Туризм	Turystyka
+暂无	None	なし	없음	Aucun	Keine	Ninguno	Nenhum	Nessuno	Нет	Brak
+今日	Today	本日	오늘	Aujourd’hui	Heute	Hoy	Hoje	Oggi	Сегодня	Dziś
+计划	Plan	計画	계획	Plan	Plan	Plan	Plano	Piano	План	Plan
+查看	View	見る	보기	Voir	Ansehen	Ver	Ver	Vedi	Смотреть	Zobacz
+入账	Net	入金	입금	Solde	Saldo	Neto	Líquido	Netto	Итого	Bilans
+班次	Trips	便数	운항	Départs	Fahrten	Viajes	Viagens	Corse	Рейсы	Kursy
+待结算	Pending	精算前	정산 대기	En attente	Ausstehend	Pendiente	Pendente	In attesa	Ожидается	Oczekuje
+停站表	Stop list	停車駅表	정차역표	Arrêts	Halteplan	Paradas	Paradas	Fermate	Остановки	Stacje
+已结算	Settled	精算済	정산 완료	Réglé	Abgerechnet	Liquidado	Fechado	Chiuso	Учтено	Rozliczono
+已暂停	Paused	休止中	일시 정지됨	En pause	Pausiert	En pausa	Em pausa	In pausa	На паузе	Wstrzymano
+待配船	No ships	未配船	배정 대기	Sans navire	Ohne Schiff	Sin naves	Sem naves	Senza navi	Нет судов	Brak statków
+调整后	After	変更後	변경 후	Après	Danach	Después	Depois	Dopo	После	Po zmianie
+日班次	Trips/day	日便数	일 운항	Départs/j	Fahrten/Tag	Viajes/día	Viagens/dia	Corse/g	Рейсы/день	Kursy/dzień
+上座率	Seat use	乗車率	좌석 점유율	Remplissage	Auslastung	Ocupación	Ocupação	Posti usati	Загрузка	Zapełnienie
+采购价	Purchase	購入費	구입가	Prix d’achat	Kaufpreis	Compra	Compra	Acquisto	Закупка	Cena zakupu
+ 停航	 Idle	 運休	 운휴	 Arrêt	 Ruht	 Inactiva	 Parada	 Ferma	 Простой	 Postój
+先买地	Buy land first	先に土地を購入	토지 우선 구매	Acheter le terrain	Erst Land kaufen	Compra el solar	Compre o terreno	Compra il lotto	Купите землю	Kup teren
+日入账	Net/day	日入金	일 입금	Net/j	Netto/Tag	Neto/día	Líquido/dia	Netto/g	Итог/день	Netto/dzień
+全公司	Company	全社	회사 전체	Compagnie	Firma	Empresa	Empresa	Società	Компания	Firma
+竣工后	Once built	完成後	완공 후	Une fois bâti	Nach Bau	Al terminar	Após a obra	A lavori finiti	После стройки	Po budowie
+综合体	Complex	複合施設	복합몰	Complexe	Komplex	Complejo	Complexo	Complesso	Комплекс	Kompleks
+施工中	Building	建設中	공사 중	En travaux	Im Bau	En obras	Em obras	In cantiere	Строится	W budowie
+可开发	Buildable	開発可	개발 가능	À bâtir	Bebaubar	Edificable	Edificável	Edificabile	Под застройку	Do zabudowy
+可购入	Available	購入可	구매 가능	À acheter	Käuflich	Disponible	Disponível	Disponibile	В продаже	Do kupienia
+占用率	Occupancy	入居率	입주율	Occupation	Belegung	Ocupación	Ocupação	Occupazione	Занятость	Obłożenie
+已建设	Built	建設済	건설 완료	Construit	Gebaut	Construido	Construído	Costruito	Готово	Gotowe
+待建设	Not built	未建設	미건설	À construire	Ungebaut	Por construir	A construir	Da costruire	Не построено	W planie
+上一期	Previous	前期	이전	Précédent	Zurück	Anterior	Anterior	Precedente	Ранее	Wstecz
+下一期	Next	次期	다음	Suivant	Weiter	Siguiente	Próximo	Seguente	Далее	Dalej
+近七日	Last 7 days	直近7日	최근 7일	7 derniers jours	Letzte 7 Tage	Últimos 7 días	Últimos 7 dias	Ultimi 7 giorni	За 7 дней	Ostatnie 7 dni
+开行后	After launch	開業後	운행 후	En service	Ab Start	En servicio	Em serviço	In servizio	После пуска	Po starcie
+线路图	Line map	路線図	노선도	Plan	Linienplan	Mapa de líneas	Mapa de linhas	Mappa linee	Схема	Schemat
+站点表	Stations	駅一覧	역 목록	Stations	Stationen	Estaciones	Estações	Stazioni	Станции	Stacje
+通勤新城	Commuter town	ベッドタウン	통근 도시	Ville-dortoir	Pendlerstadt	Ciudad dormitorio	Cidade-dormitório	Città pendolare	Спальный район	Miasto sypialne
+就业中心	Job center	雇用中心地	업무 중심지	Pôle d’emploi	Jobzentrum	Centro laboral	Polo de emprego	Polo di lavoro	Центр занятости	Centrum pracy
+商业中心	Shopping hub	商業地区	상업 중심지	Pôle marchand	Einkaufsstadt	Centro comercial	Polo comercial	Polo commerciale	Торговый центр	Centrum handlu
+旅游胜地	Resort	観光地	관광지	Lieu de villégiature	Ferienort	Destino turístico	Destino turístico	Località turistica	Курорт	Kurort
+星系人口	System population	星系人口	항성계 인구	Population du système	Systembevölkerung	Población del sistema	População do sistema	Abitanti del sistema	Население системы	Ludność układu
+就业岗位	Jobs	雇用数	일자리 수	Postes	Arbeitsplätze	Puestos	Vagas	Posti di lavoro	Рабочие места	Miejsca pracy
+平均繁荣	Avg. prosperity	平均繁栄	평균 번영	Prospérité moy.	Ø Wohlstand	Prosperidad media	Prosperidade média	Prosperità media	Средний достаток	Śr. dobrobyt
+七日净增	Net in 7 days	7日間の純増	7일 순증	Solde sur 7 j	Saldo 7 Tage	Neto en 7 días	Saldo em 7 dias	Saldo in 7 g	Прирост за 7 дн.	Bilans 7 dni
+主导产业	Main industry	主要産業	주요 산업	Secteur clé	Leitbranche	Sector principal	Setor principal	Settore chiave	Отрасль	Główna branża
+人口流失	Population decline	人口減少	인구 감소	Déclin démographique	Rückgang	Pérdida de población	Queda populacional	Calo demografico	Отток жителей	Ubytek ludności
+人口增长	Population growth	人口増加	인구 증가	Croissance démographique	Zuwachs	Crecimiento	Crescimento	Crescita	Рост населения	Przyrost ludności
+发展分析	Development	開発分析	발전 분석	Développement	Entwicklung	Desarrollo	Desenvolvimento	Sviluppo	Развитие	Rozwój
+民间建设	Private builds	民間開発	민간 건설	Projets privés	Privatbau	Obras privadas	Obras privadas	Edilizia privata	Частный сектор	Budowy prywatne
+人口趋势	Population trend	人口推移	인구 추이	Évolution démographique	Einwohnertrend	Evolución demográfica	Evolução populacional	Andamento abitanti	Динамика населения	Zmiany ludności
+快车停靠	Fast service	速達停車	급행 정차	Arrêts rapides	Schnellhalte	Paradas rápidas	Paradas rápidas	Fermate rapide	Быстрые рейсы	Szybkie kursy
+普通服务	Local service	普通便	보통 운행	Service omnibus	Nahverkehr	Servicio local	Serviço local	Servizio locale	Обычные рейсы	Kursy osobowe
+返回车站	Station	駅へ戻る	역으로	Retour station	Zur Station	Volver a estación	Voltar à estação	Alla stazione	К станции	Do stacji
+开发地产	Develop lot	不動産開発	부동산 개발	Aménager	Bebauen	Urbanizar	Construir	Edifica	Застроить	Zabuduj
+查看星图	View map	星図を見る	성도 보기	Voir carte	Zur Karte	Ver mapa	Ver mapa	Vedi mappa	К карте	Na mapie
+沿线车站	Line stations	沿線の駅	노선 역	Stations de ligne	Linienhalte	Estaciones	Estações	Stazioni lungo linea	Станции линии	Stacje linii
+出行需求	Travel demand	移動需要	이동 수요	Demande	Reisebedarf	Demanda	Demanda	Domanda	Спрос	Popyt
+全网送达	Network served	全網到着	전체 수송	Trajets assurés	Gesamt befördert	Viajeros en red	Atendidos na rede	Arrivi in rete	Доставлено в сети	Przewozy w sieci
+今晚入账	Tonight’s net	今夜の入金	오늘 밤 입금	Net ce soir	Heute netto	Neto de hoy	Líquido hoje	Netto di oggi	Итог вечером	Bilans na dziś
+全部站点	All stations	全駅	모든 역	Toutes stations	Alle Stationen	Todas	Todas	Tutte	Все станции	Wszystkie
+来往车站	Linked stations	発着駅	연계 역	Stations liées	Gegenstationen	Conexiones	Conexões	Collegamenti	Связанные станции	Połączone stacje
+到达本站	Arriving here	当駅着	이 역 도착	Arrivées	Ankunft	Llegadas	Chegadas	Arrivi	Прибытие	Przyjazdy
+本站出发	Leaving here	当駅発	이 역 출발	Départs	Abfahrt	Salidas	Partidas	Partenze	Отправление	Odjazdy
+经营指南	Business guide	経営ガイド	경영 안내	Guide de gestion	Leitfaden	Guía de gestión	Guia de gestão	Guida gestione	Руководство	Poradnik
+航线星图	Star map	航路星図	항로 성도	Carte stellaire	Sternkarte	Mapa estelar	Mapa estelar	Mappa stellare	Звёздная карта	Mapa gwiazd
+船队调度	Dispatch	船団運行	선단 배차	Gestion de flotte	Flottenplanung	Gestión de flota	Gestão da frota	Gestione flotta	Диспетчерская	Dyspozytornia
+数据中心	Data center	データ室	데이터 센터	Statistiques	Datenzentrum	Estadísticas	Estatísticas	Statistiche	Статистика	Statystyki
+操作说明	How to play	操作説明	조작 안내	Commandes	Steuerung	Controles	Controles	Comandi	Управление	Sterowanie
+暂无结算	No reports	未精算	정산 내역 없음	Aucun bilan	Keine Bilanz	Sin informes	Sem balanços	Nessun bilancio	Нет отчётов	Brak raportów
+当前站区	Station area	当駅周辺	역 주변	Quartier	Stationsgebiet	Zona actual	Área da estação	Zona stazione	Район станции	Rejon stacji
+今日停班	No trips today	本日運休	오늘 운휴	Aucun départ	Heute kein Betrieb	Hoy sin salidas	Sem saídas hoje	Nessuna corsa oggi	Сегодня нет рейсов	Dziś bez kursów
+今日预测	Today’s outlook	本日予測	오늘 예상	Prévisions du jour	Tagesprognose	Previsión de hoy	Previsão de hoje	Previsioni di oggi	Прогноз на сегодня	Prognoza na dziś
+预计送达	Est. served	到着予測	예상 수송	Arrivées prévues	Erw. Fahrgäste	Llegadas previstas	Atendidos previstos	Arrivi previsti	Ожид. прибытия	Prognoza przewozów
+出航飞船	Active ships	運航船	운항 선박	Navires en service	Aktive Schiffe	Naves activas	Naves ativas	Navi attive	Суда в рейсе	Aktywne statki
+航段净额	Net per leg	区間純益	구간 순익	Net par tronçon	Abschnittssaldo	Neto por tramo	Saldo do trecho	Netto tratta	Итог участка	Bilans odcinka
+全部航段	All legs	全区間	모든 구간	Tous tronçons	Alle Abschnitte	Todos los tramos	Todos os trechos	Tutte le tratte	Все участки	Wszystkie odcinki
+经营速览	At a glance	経営概況	경영 요약	En bref	Überblick	Vista rápida	Visão geral	Riepilogo	Сводка	Podsumowanie
+停班保护	Loss protection	運休保護	운휴 보호	Protection pertes	Verlustschutz	Seguro de pérdidas	Proteção de perdas	Tutela perdite	Защита от убытков	Ochrona przed stratą
+客流缺口	Unmet demand	輸送不足	미충족 수요	Demande non servie	Offener Bedarf	Demanda pendiente	Demanda não atendida	Domanda inevasa	Дефицит мест	Brakujące miejsca
+沿线地产	Line property	沿線不動産	노선 부동산	Terrains de ligne	Anliegergrund	Inmuebles en ruta	Imóveis na linha	Immobili in linea	Земля у линии	Działki przy linii
+分析 >	Analyze >	分析 >	분석 >	Analyse >	Analyse >	Análisis >	Análise >	Analisi >	Анализ >	Analiza >
+暂无排班	No schedule	未設定	배차 없음	Sans service	Kein Fahrplan	Sin horario	Sem escala	Nessuna corsa	Нет расписания	Brak rozkładu
+管理船队	Manage fleet	船団管理	선단 관리	Gérer la flotte	Flotte verwalten	Gestionar flota	Gerir frota	Gestisci flotta	Управлять флотом	Zarządzaj flotą
+缓急接续	Express links	緩急接続	완급 접속	Relais express	Expressanschluss	Enlace exprés	Conexão expressa	Coincidenze rapide	Стыковка рейсов	Skomunikowanie
+暂无客流	No traffic	旅客なし	승객 없음	Aucun trafic	Kein Verkehr	Sin tráfico	Sem fluxo	Nessun flusso	Нет пассажиров	Brak pasażerów
+再点一站	Pick one more	もう1駅選択	역 하나 더 선택	Encore une gare	Weiteren Halt wählen	Elige otra parada	Escolha outra estação	Scegli un’altra fermata	Ещё одна станция	Wybierz kolejną
+滚轮横移	Wheel to pan	ホイール横移動	휠로 가로 이동	Molette pour défiler	Mausrad verschiebt	Rueda para mover	Role para mover	Scorri con rotella	Прокрутка колёсиком	Przesuń kółkiem
+新建线路	New line	路線新設	노선 신설	Nouvelle ligne	Neue Linie	Nueva línea	Nova linha	Nuova linea	Новая линия	Nowa linia
+选择线路	Select line	路線選択	노선 선택	Choisir ligne	Linie wählen	Elegir línea	Escolher linha	Scegli linea	Выбрать линию	Wybierz linię
+恢复线路	Resume line	運行再開	노선 재개	Relancer	Fortsetzen	Reanudar	Retomar	Riprendi	Возобновить	Wznów linię
+智能调度	Auto dispatch	自動配船	자동 배차	Affectation auto	Auto-Planung	Asignar auto.	Alocar auto.	Assegna auto	Автоподбор	Autoprzydział
+配备飞船	Assign ships	配船する	선박 배정	Affecter	Zuweisen	Asignar naves	Alocar naves	Assegna navi	Назначить	Przydziel statki
+调整配船	Edit fleet	配船変更	배정 변경	Modifier flotte	Schiffe ändern	Ajustar flota	Ajustar frota	Modifica flotta	Состав флота	Zmień skład
+调整停站	Edit stops	停車駅変更	정차역 변경	Modifier arrêts	Halte ändern	Editar paradas	Editar paradas	Cambia fermate	Остановки	Zmień stacje
+整线升级	Upgrade line	全線改良	노선 전체 강화	Améliorer ligne	Linie ausbauen	Mejorar línea	Melhorar linha	Potenzia linea	Улучшить линию	Ulepsz linię
+更多设置	More settings	詳細設定	추가 설정	Autres réglages	Mehr Optionen	Más ajustes	Mais opções	Altre opzioni	Ещё настройки	Więcej ustawień
+返回线路	Back to line	路線に戻る	노선으로	Retour ligne	Zur Linie	Volver a línea	Voltar à linha	Alla linea	К линии	Do linii
+确认调整	Apply changes	変更確定	변경 확정	Appliquer	Übernehmen	Aplicar	Aplicar	Applica	Применить	Zastosuj
+放弃编辑	Discard edits	編集破棄	편집 취소	Abandonner	Verwerfen	Descartar	Descartar	Scarta	Сбросить	Odrzuć
+撤回末站	Undo last stop	末駅取消	끝역 취소	Retirer dernier	Letzten löschen	Quitar última	Remover última	Togli ultima	Убрать крайнюю	Cofnij stację
+快车停站	Express stops	速達停車駅	급행 정차역	Arrêts express	Expresshalte	Paradas exprés	Paradas expressas	Fermate veloci	Остановки экспресса	Szybkie postoje
+应用颜色	Apply color	色を適用	색 적용	Appliquer teinte	Farbe setzen	Aplicar color	Aplicar cor	Applica colore	Задать цвет	Ustaw kolor
+沿线站点	Stops on line	沿線駅	노선 정류장	Arrêts de la ligne	Halte der Linie	Paradas de línea	Paradas da linha	Fermate in linea	Остановки линии	Stacje na linii
+每日指标	Daily figures	日次指標	일일 지표	Chiffres du jour	Tageswerte	Datos diarios	Dados diários	Dati giornalieri	За день	Dane dzienne
+送达人数	Passengers served	到着客数	수송 인원	Passagers arrivés	Fahrgäste am Ziel	Pasajeros en destino	Passageiros atendidos	Passeggeri arrivati	Доставлено	Przewieziono
+换乘次数	Transfers	乗換回数	환승 횟수	Transferts	Umstiege	Transbordos	Baldeações	Cambi	Пересадки	Przesiadki
+船队维护	Fleet upkeep	船団維持費	선단 유지비	Entretien flotte	Flottenkosten	Mant. de flota	Custo da frota	Manutenzione	Обслуживание	Koszty floty
+运输净额	Transit net	輸送純益	운송 순익	Net transport	Verkehr netto	Neto transporte	Saldo transporte	Netto trasporti	Итог перевозок	Bilans przewozów
+含租入账	Net incl. rent	家賃込純益	임대 포함 순익	Net avec loyers	Mit Miete	Neto con renta	Com aluguel	Netto con affitti	Итог с арендой	Z najmem
+次日净租	Next rent net	翌日純賃料	내일 순임대료	Loyer net demain	Morgen Miete netto	Renta neta mañana	Aluguel líq. amanhã	Affitti netti domani	Аренда завтра	Najem netto jutro
+返回修改	Revise	再編集	수정하기	Modifier	Ändern	Revisar	Revisar	Modifica	Изменить	Popraw
+撤销线路	Delete line	廃線	노선 폐지	Supprimer ligne	Linie löschen	Eliminar línea	Excluir linha	Elimina linea	Удалить линию	Usuń linię
+归港闲置	Return to port	帰港待機	귀항 대기	Rentrer au port	In den Hafen	Regresar a puerto	Voltar ao porto	In porto	Вернуть в порт	Wróć do portu
+调配飞船	Reassign ships	船を転配	선박 재배정	Réaffecter	Umsetzen	Reasignar	Realocar	Riassegna	Перевести	Przenieś statki
+换购飞船	Trade in	船を買替	선박 교체	Reprise	Eintauschen	Renovar	Trocar	Permuta	Обменять	Wymień
+线路调度	Line dispatch	路線運行	노선 배차	Planification	Linienplanung	Despacho	Escala da linha	Servizio di linea	План линий	Obsługa linii
+我的船库	My hangar	保有船	내 격납고	Mon hangar	Mein Hangar	Mi hangar	Meu hangar	Hangar	Ангар	Mój hangar
+购买飞船	Buy ships	船を購入	선박 구매	Acheter	Schiffe kaufen	Comprar naves	Comprar naves	Compra navi	Купить суда	Kup statki
+逐艘管理	Individual	個別管理	개별 관리	Par navire	Einzeln	Por nave	Por nave	Per nave	По одному	Pojedynczo
+恢复运营	Resume	運行再開	운영 재개	Reprendre	Fortsetzen	Reanudar	Retomar	Riprendi	Возобновить	Wznów
+暂停线路	Pause line	路線休止	노선 중지	Suspendre	Linie pausieren	Pausar línea	Pausar linha	Sospendi linea	Пауза линии	Wstrzymaj linię
+本线飞船	Line ships	所属船	노선 선박	Flotte de ligne	Linienschiffe	Naves de línea	Naves da linha	Navi di linea	Суда линии	Statki linii
+采购配船	Buy & assign	購入・配船	구입·배정	Acheter et affecter	Kauf & Einsatz	Comprar y asignar	Comprar e alocar	Compra e assegna	Купить и назначить	Kup i przydziel
+运营分析	Operations	運行分析	운영 분석	Exploitation	Betriebsanalyse	Operaciones	Operação	Esercizio	Работа линии	Analiza linii
+区间往返	Short turns	区間折返し	구간 왕복	Terminus partiel	Kurzfahrten	Recorrido parcial	Viagens curtas	Corse limitate	Короткие рейсы	Krótkie kursy
+航段座位	Seats by leg	区間座席	구간 좌석	Places par tronçon	Sitze je Abschnitt	Plazas por tramo	Lugares por trecho	Posti per tratta	Места на участке	Miejsca na odcinku
+目标线路	Target line	転配先	대상 노선	Ligne cible	Ziellinie	Línea destino	Linha de destino	Linea di arrivo	Новая линия	Linia docelowa
+全部船只	All ships	全船	모든 선박	Tous les navires	Alle Schiffe	Todas las naves	Todas as naves	Tutte le navi	Все суда	Wszystkie statki
+当前线路	Current line	現在の路線	현재 노선	Ligne actuelle	Aktuelle Linie	Línea actual	Linha atual	Linea attuale	Текущая линия	Obecna linia
+勾选本页	Select page	この頁を選択	이 페이지 선택	Cocher la page	Seite wählen	Marcar página	Marcar página	Seleziona pagina	Вся страница	Zaznacz stronę
+清空选择	Deselect all	選択解除	선택 해제	Tout décocher	Abwählen	Desmarcar	Desmarcar	Deseleziona	Снять выбор	Odznacz
+返回调配	Back to transfer	転配に戻る	재배정으로	Retour affectation	Zur Zuweisung	Volver a asignar	Voltar à alocação	Torna al piano	К назначению	Do przydziału
+在港闲置	In port	港で待機	항구 대기	Au port	Im Hafen	En puerto	No porto	In porto	В порту	W porcie
+预览归港	Preview return	帰港を確認	귀항 미리보기	Aperçu du retour	Rückkehr prüfen	Ver regreso	Prever retorno	Anteprima rientro	Итог возврата	Podgląd powrotu
+预览调配	Preview changes	転配を確認	재배정 미리보기	Aperçu du plan	Einsatz prüfen	Ver asignación	Prever alocação	Anteprima piano	Итог перевода	Podgląd zmian
+换购船型	New model	買替船種	교체 선종	Nouveau modèle	Neues Modell	Modelo nuevo	Novo modelo	Nuovo modello	Новая модель	Nowy model
+首航方案	First route	初便プラン	첫 항로 계획	Premier trajet	Erste Fahrt	Primer viaje	Primeira viagem	Primo viaggio	Первый рейс	Pierwszy kurs
+返回指南	Back to guide	ガイドへ	안내로	Retour au guide	Zum Leitfaden	Volver a guía	Voltar ao guia	Alla guida	К руководству	Do poradnika
+新手起步	Getting started	はじめに	시작하기	Bien débuter	Einstieg	Primeros pasos	Primeiros passos	Primi passi	Первые шаги	Początek
+今日建议	Today’s tips	本日のヒント	오늘의 제안	Conseils du jour	Tagestipps	Consejos de hoy	Dicas de hoje	Consigli di oggi	Советы на сегодня	Rady na dziś
+调配运力	Adjust capacity	輸送力調整	수송력 조정	Adapter l’offre	Kapazität planen	Ajustar capacidad	Ajustar capacidade	Regola capacità	Сменить нагрузку	Zmień pojemność
+查看航段	View leg	区間を見る	구간 보기	Voir tronçon	Abschnitt zeigen	Ver tramo	Ver trecho	Vedi tratta	К участку	Zobacz odcinek
+规划线路	Plan line	路線計画	노선 계획	Tracer ligne	Linie planen	Planear línea	Planejar linha	Pianifica linea	Задать линию	Zaplanuj linię
+检查线路	Review line	路線確認	노선 확인	Vérifier ligne	Linie prüfen	Revisar línea	Revisar linha	Controlla linea	Проверить линию	Sprawdź linię
+起步清单	Checklist	開始リスト	시작 목록	Liste de départ	Startliste	Lista inicial	Lista inicial	Elenco iniziale	План старта	Lista zadań
+入睡结算	Settle at sleep	就寝時精算	취침 정산	Bilan au coucher	Nachts abrechnen	Cierre al dormir	Fechar ao dormir	Bilancio al sonno	Итог во сне	Bilans po zaśnięciu
+单独铺线	Track only	敷設のみ	선로만 건설	Voie seule	Nur Trasse	Solo vía	Só via	Solo binari	Только путь	Tylko tor
+浏览星图	Explore map	星図を開く	성도 탐색	Voir la carte	Karte erkunden	Explorar mapa	Explorar mapa	Esplora mappa	Открыть карту	Otwórz mapę
+首份日报	First report	初の日報	첫 일보	Premier bilan	Erster Bericht	Primer informe	Primeiro relatório	Primo rapporto	Первый отчёт	Pierwszy raport
+今晚收支	Tonight’s balance	今夜の収支	오늘 밤 수지	Bilan ce soir	Heutiger Saldo	Balance de hoy	Saldo de hoje	Bilancio di oggi	Баланс вечером	Dzisiejszy bilans
+航线收益	Route income	航路収益	항로 수익	Gains des trajets	Streckenertrag	Ingresos de rutas	Receita das rotas	Ricavi rotte	Доход маршрутов	Zysk z tras
+建设航线	Build track	航路建設	항로 건설	Construire voie	Strecke bauen	Construir vía	Construir via	Costruisci tratta	Построить путь	Zbuduj trasę
+单选方案	Pick one	一つ選択	하나 선택	Choix unique	Eins wählen	Elige una	Escolha uma	Scelta singola	Один вариант	Jeden wybór
+每日送达	Served/day	日到着数	일 수송	Arrivées/j	Fahrgäste/Tag	Llegadas/día	Atendidos/dia	Arrivi/g	За день	Przewozy/dzień
+即时生效	Immediate	即時反映	즉시 적용	Immédiat	Ab sofort	Inmediato	Imediato	Immediato	Сразу	Od razu
+确认交易	Confirm deal	取引確定	거래 확정	Valider l’achat	Handel bestätigen	Confirmar trato	Confirmar negócio	Conferma scambio	Подтвердить	Zatwierdź
+登船人次	Boardings	延べ乗船	승선 건수	Embarquements	Einstiege	Embarques	Embarques	Imbarchi	Посадки	Wejścia
+舱位流失	No seats	満席損失	좌석 부족	Sans place	Sitzmangel	Sin asiento	Sem assento	Senza posto	Без места	Brak miejsc
+航站流失	Station overflow	駅容量不足	역 혼잡 손실	Station saturée	Stationslimit	Estación llena	Estação cheia	Stazione piena	Станция полна	Pełna stacja
+调整区间	Edit segment	区間変更	구간 변경	Changer tronçon	Teil ändern	Editar tramo	Editar trecho	Modifica tratta	Сменить участок	Zmień odcinek
+调度区间	Service span	運行区間	운행 구간	Parcours	Fahrbereich	Recorrido	Percurso	Percorso	Плечо рейса	Zakres kursu
+区间占用	Seat use by leg	区間利用率	구간 점유	Charge par tronçon	Teilbelegung	Uso por tramo	Uso por trecho	Uso per tratta	Загрузка участка	Obłożenie odcinka
+沿线航站	Terminals	沿線ターミナル	노선 터미널	Terminaux	Terminals	Terminales	Terminais	Terminal	Терминалы	Terminale
+运营净额	Net operation	営業純益	운영 순익	Net exploitation	Betrieb netto	Neto operativo	Saldo operacional	Netto gestione	Итог работы	Bilans operacji
+开通首航	Start first trip	初便を開く	첫 운항 개시	Premier départ	Erstfahrt starten	Iniciar primer viaje	Iniciar viagem	Avvia prima corsa	Запустить рейс	Uruchom kurs
+开设线路	Open line	開業	노선 개통	Ouvrir ligne	Linie eröffnen	Abrir línea	Abrir linha	Apri linea	Открыть линию	Otwórz linię
+更新线路	Update line	路線更新	노선 갱신	Actualiser	Aktualisieren	Actualizar	Atualizar	Aggiorna	Обновить	Aktualizuj
+回到中央	Recenter	中央に戻る	중앙으로	Recentrer	Zentrieren	Centrar	Centralizar	Centra	К центру	Wyśrodkuj
+深空运输	Transit	深空運輸	심우주 운송	Transport	Raumfahrt	Transporte	Transporte	Trasporti	Транспорт	Transport
+合计入账	Total net	合計入金	입금 합계	Net total	Gesamtsaldo	Neto total	Saldo total	Netto totale	Всего	Razem netto
+地产净租	Net rent	不動産純益	순임대료	Loyer net	Miete netto	Renta neta	Aluguel líquido	Affitti netti	Чистая аренда	Najem netto
+经营日报	Daily report	経営日報	일일 보고서	Bilan du jour	Tagesbericht	Informe diario	Relatório diário	Rapporto diario	Дневной отчёт	Raport dzienny
+正常运营	In service	通常営業	정상 운영	En service	Im Betrieb	En servicio	Em operação	In servizio	В работе	W ruchu
+站内商业	Station shops	駅ナカ売上	역내 상가	Commerces	Bahnhofsläden	Tiendas	Comércio	Negozi	Торговля	Sklepy
+设施维护	Facility upkeep	施設維持費	시설 유지비	Entretien du site	Anlagenkosten	Mant. de instalaciones	Manut. instalações	Manut. impianti	Сервис объектов	Koszt obiektów
+预计入账	Est. net	入金予測	예상 입금	Net prévu	Prognose	Neto previsto	Saldo previsto	Netto previsto	Прогноз	Plan netto
+实际入账	Actual net	実入金	실제 입금	Net réel	Ist-Saldo	Neto real	Saldo real	Netto reale	Итог	Wpływ netto
+全程运行	Full length	全線運行	전 구간 운행	Ligne entière	Gesamtlinie	Línea completa	Linha inteira	Intera linea	Вся линия	Pełna linia
+地产总览	Properties	不動産一覧	부동산 현황	Parc immobilier	Grundstücke	Inmuebles	Imóveis	Proprietà	Недвижимость	Nieruchomości
+城市图册	City atlas	都市図鑑	도시 도감	Atlas urbain	Städteatlas	Atlas urbano	Atlas urbano	Atlante urbano	Атлас городов	Atlas miast
+可达需求	Reachable demand	到達可能需要	접근 가능 수요	Demande reliée	Erreichbar	Demanda accesible	Demanda acessível	Domanda collegata	Доступный спрос	Dostępny popyt
+未能登乘	Unable to board	乗船不可	승선 실패	Non embarqués	Abgewiesen	Sin embarcar	Sem embarque	Non saliti	Не сели	Bez przejazdu
+今日预计	Today’s estimate	本日見込	오늘 예상치	Estimation du jour	Heute erwartet	Estimación de hoy	Estimativa de hoje	Stima di oggi	Оценка на день	Prognoza dnia
+历史累计	Lifetime total	累計	누적 합계	Cumul	Gesamt bisher	Acumulado	Acumulado	Storico	За всё время	Łącznie
+航段数据	Leg details	区間データ	구간 정보	Détails du tronçon	Abschnittsdaten	Datos de tramo	Dados do trecho	Dati tratta	Данные участка	Dane odcinka
+暂停运营	Suspend service	営業休止	운영 중지	Suspendre	Pausieren	Suspender	Suspender	Sospendi	Остановить	Zawieś ruch
+改跑这段	Use this span	この区間に変更	이 구간 운행	Utiliser ce trajet	Hier einsetzen	Usar tramo	Usar trecho	Usa tratta	На этот участок	Na ten odcinek
+均衡运营	Balanced	バランス	균형 운영	Équilibré	Ausgewogen	Equilibrio	Equilíbrio	Equilibrio	Баланс	Równowaga
+收益优先	Profit first	収益重視	수익 우선	Bénéfices	Gewinn zuerst	Beneficios	Lucro	Profitti	Прибыль	Zysk
+客流优先	Riders first	乗客重視	승객 우선	Voyageurs	Fahrgäste zuerst	Pasajeros	Passageiros	Passeggeri	Пассажиры	Pasażerowie
+返回推荐	Back to tips	提案に戻る	추천으로	Retour aux choix	Zu Vorschlägen	Volver a planes	Ver sugestões	Ai consigli	К советам	Do porad
+采用方案	Use plan	案を採用	계획 적용	Appliquer	Übernehmen	Usar plan	Aplicar plano	Usa piano	Применить	Zastosuj
+当前基线	Current plan	現行計画	현재 계획	Plan actuel	Stand jetzt	Plan actual	Plano atual	Piano attuale	Текущий план	Obecny plan
+综合表现	Overall	総合評価	종합 평가	Global	Gesamt	General	Geral	Totale	Оценка	Ocena
+返回选站	Pick stops again	駅選択に戻る	역 선택으로	Retour aux arrêts	Halte wählen	Elegir paradas	Escolher paradas	Scegli fermate	К станциям	Wybierz stacje
+选择区间	Pick span	区間選択	구간 선택	Choisir trajet	Teil wählen	Elegir tramo	Escolher trecho	Scegli tratta	Задать участок	Wybierz zakres
+调整艘数	Ship count	船数調整	선박 수 조절	Nb de navires	Schiffszahl	N.º de naves	Nº de naves	Numero navi	Число судов	Liczba statków
+近七日净增	Net growth in 7 days	7日間の純増	7일 순증가	Gain net sur 7 j	Zuwachs in 7 Tagen	Aumento neto en 7 días	Ganho em 7 dias	Crescita in 7 g	Прирост за 7 дней	Przyrost w 7 dni
+切换到站景	Station view	駅の風景へ	역 풍경 보기	Vue de gare	Stationsansicht	Vista de estación	Vista da estação	Vista stazione	Вид станции	Widok stacji
+切换到表格	Table view	一覧表へ	표 보기	Tableau	Zur Tabelle	Ver tabla	Ver tabela	Tabella	Таблица	Tabela
+新区待接通	Area unserved	新区未接続	신구역 미연결	Zone non desservie	Gebiet ohne Halt	Zona sin conectar	Área sem conexão	Zona da collegare	Район без связи	Rejon bez połączeń
+本日已结算	Settled today	本日精算済	오늘 정산 완료	Bilan du jour clos	Heute abgerechnet	Hoy liquidado	Fechado hoje	Oggi già chiuso	День учтён	Dzień rozliczony
+安排快慢车	Classes & fares	種別・運賃	등급·운임	Services et tarifs	Dienste & Preise	Servicios y tarifas	Serviços e tarifas	Servizi e tariffe	Рейсы и тарифы	Kursy i ceny
+调配 · 	Assign · 	転配 · 	배정 · 	Affecter · 	Einsatz · 	Asignar · 	Alocar · 	Assegna · 	Назначить · 	Przydział ·\s
+环线 · 	Loop · 	環状線 · 	순환선 · 	Boucle · 	Ring · 	Circular · 	Circular · 	Anello · 	Кольцо · 	Pętla ·\s
+今日未发船	No departures today	本日出航なし	오늘 출항 없음	Aucun départ ce jour	Heute keine Fahrt	Sin salidas hoy	Sem partidas hoje	Oggi nessuna partenza	Сегодня без рейсов	Dziś bez odjazdów
+排班已更新	Schedule updated	運行表を更新	배차 갱신 완료	Horaire mis à jour	Fahrplan aktualisiert	Horario actualizado	Escala atualizada	Orario aggiornato	Расписание обновлено	Zmieniono rozkład
+ · 环线	 · Loop	 · 環状線	 · 순환선	 · Boucle	 · Ring	 · Circular	 · Circular	 · Anello	 · Кольцо	 · Pętla
+保持原班次	Keep current service	現行便を維持	현재 운항 유지	Garder le service	Fahrten behalten	Mantener viajes	Manter viagens	Mantieni corse	Оставить рейсы	Zachowaj kursy
+ · 暂停	 · Paused	 · 休止中	 · 중지	 · En pause	 · Pausiert	 · Pausa	 · Pausa	 · In pausa	 · Пауза	 · Wstrzymano
+今日无排班	No service today	本日予定なし	오늘 배차 없음	Aucun service ce jour	Heute kein Fahrplan	Hoy sin servicio	Sem escala hoje	Oggi nessun servizio	Без расписания	Brak kursów na dziś
+为线路配船	Assign to line	路線に配船	노선에 배정	Affecter à la ligne	Linie bestücken	Asignar a línea	Alocar na linha	Assegna a linea	Назначить на линию	Przydziel do linii
+站吞吐已满	Station at capacity	駅容量上限	역 처리량 한도	Station saturée	Station voll	Estación al límite	Estação lotada	Stazione satura	Станция заполнена	Stacja pełna
+开线后可用	Open a line first	開業後に利用可	개통 후 사용 가능	Ouvrir une ligne	Erst Linie eröffnen	Abre una línea	Abra uma linha	Apri una linea	Откройте линию	Otwórz linię
+ · 停运	 · Offline	 · 運休	 · 운휴	 · Inactif	 · Ruht	 · Inactiva	 · Inativa	 · Sospesa	 · Простой	 · Nieczynne
+线路已暂停	Line paused	路線休止中	노선 중지됨	Ligne suspendue	Linie pausiert	Línea en pausa	Linha em pausa	Linea sospesa	Линия на паузе	Linia zawieszona
+近 7 期	Last 7	直近7期	최근 7회	7 derniers	Letzte 7	Últimos 7	Últimos 7	Ultimi 7	За 7	Ostatnie 7
+当日无班次	No trips that day	当日便なし	해당일 운항 없음	Aucun trajet ce jour	Tag ohne Fahrt	Día sin viajes	Dia sem viagens	Giorno senza corse	День без рейсов	Dzień bez kursów
+航道与接驳	Tracks & links	航路・連絡	항로·연계	Voies et liaisons	Trassen & Zubringer	Vías y enlaces	Vias e conexões	Vie e collegamenti	Пути и связь	Tory i dowóz
+较上期入账	Net vs previous	前期入金比	이전 대비 입금	Net vs préc.	Saldo zum Vortag	Vs. neto anterior	Contra saldo anterior	Netto vs prima	К прошлому итогу	Względem poprz.
+今日已结算	Already settled	本日精算済	오늘 정산됨	Déjà réglé	Schon abgerechnet	Ya liquidado	Já apurado	Già chiuso	Уже учтено	Już rozliczono
+保留原排班	Keep schedule	現行運行を維持	기존 배차 유지	Garder l’horaire	Fahrplan behalten	Mantener horario	Manter escala	Mantieni orario	Оставить график	Zachowaj rozkład
+推荐 · 	Suggested · 	推奨 · 	추천 · 	Conseil · 	Tipp · 	Opción · 	Sugestão · 	Consiglio · 	Совет · 	Pomysł ·\s
+使用此区间	Use this span	この区間を使用	이 구간 사용	Utiliser ce tronçon	Bereich nutzen	Usar este tramo	Usar este trecho	Usa questa tratta	Выбрать участок	Użyj odcinka
+点站景看发展	Click scene for growth	駅の絵で成長を見る	풍경을 눌러 발전 보기	Cliquer pour le détail	Ansicht anklicken	Pulsa para ver desarrollo	Clique para ver o avanço	Clic per lo sviluppo	Вид для развития	Kliknij widok rozwoju
+今日尚无航班	No sailings yet	本日便なし	오늘 운항편 없음	Aucun vol prévu	Noch keine Fahrten	Hoy aún sin viajes	Sem voos por ora	Ancora nessuna corsa	Пока нет рейсов	Na razie bez kursów
+深空运输公司	Deep Space Transit	深宇宙運輸会社	심우주 운송 회사	Transit interstellaire	Deep Space Transit	Transporte interestelar	Transporte interestelar	Trasporti interstellari	Дальний космотранс	Transport kosmiczny
+暂无运营航段	No active legs	運行区間なし	운행 중인 구간 없음	Aucun tronçon actif	Keine aktiven Strecken	Sin tramos activos	Sem trechos ativos	Nessuna tratta attiva	Нет активных участков	Brak czynnych odcinków
+查看航线星图	Open star map	航路星図を開く	항로 성도 보기	Carte stellaire	Sternkarte öffnen	Ver mapa estelar	Ver mapa estelar	Mappa stellare	Звёздная карта	Mapa gwiazd
+星图查看车站	Station on map	星図で駅を見る	성도에서 역 보기	Station sur la carte	Station auf Karte	Estación en mapa	Estação no mapa	Stazione su mappa	Станция на карте	Stacja na mapie
+星图查看航段	Leg on map	星図で区間を見る	성도에서 구간 보기	Tronçon sur carte	Abschnitt auf Karte	Tramo en mapa	Trecho no mapa	Tratta su mappa	Участок на карте	Odcinek na mapie
+点两站划区间	Pick two endpoints	両端の駅を選択	두 역을 눌러 지정	Choisir deux arrêts	Zwei Halte wählen	Elige dos paradas	Escolha duas estações	Scegli due fermate	Выберите две станции	Wskaż dwie stacje
+这段暂无服务	No service here	この区間は運休	이 구간 운행 없음	Section non desservie	Hier keine Fahrt	Tramo sin servicio	Trecho sem serviço	Tratta senza servizio	Здесь нет рейсов	Brak kursów tutaj
+全网航段座位	Seats across network	全網区間座席	전 구간 좌석	Places du réseau	Sitze im Netz	Plazas de la red	Lugares na rede	Posti sulla rete	Места во всей сети	Miejsca w sieci
+同船直通段数	Direct legs per ship	同一船の直通区間数	동일 선박 직통 구간	Tronçons sans changer	Teile ohne Umstieg	Tramos sin cambiar	Trechos sem troca	Tratte senza cambio	Участки без смены	Odcinki bez zmiany
+保留各自线路	Keep each line	元の路線を維持	각 노선 유지	Garder les lignes	Linien beibehalten	Mantener sus líneas	Manter suas linhas	Mantieni le linee	Сохранить линии	Zachowaj linie
+选择目标线路	Choose target line	転配先を選択	목표 노선 선택	Choisir la ligne cible	Ziellinie wählen	Elige línea destino	Escolha o destino	Scegli linea di arrivo	Выбрать линию	Wskaż linię docelową
+查看船型参数	View ship stats	船の性能を見る	선박 제원 보기	Détails des navires	Schiffsdaten	Datos de naves	Dados das naves	Dati delle navi	Параметры судов	Parametry statków
+返回选择船型	Back to models	船種選択へ	선종 선택으로	Retour aux modèles	Zur Modellwahl	Volver a modelos	Voltar aos modelos	Ai modelli	К моделям	Do modeli
+查看首航方案	First trip plan	初便案を見る	첫 운항 계획 보기	Voir premier trajet	Erstfahrt prüfen	Ver primer viaje	Ver primeira viagem	Vedi prima corsa	План первого рейса	Plan pierwszego kursu
+为闲置船开线	Line for idle ships	待機船で路線開設	유휴선 노선 개통	Ligne pour navires libres	Freie Schiffe nutzen	Línea para naves libres	Linha para naves livres	Linea per navi libere	Линия для резерва	Linia dla wolnych statków
+查看铺线费用	Check track costs	敷設費用を見る	건설비 확인	Coût des voies	Baukosten zeigen	Ver coste de vía	Custo da via	Costo binari	Цена пути	Koszt toru
+今日预计停班	Likely idle today	本日運休見込	오늘 운휴 예상	Arrêt probable	Heute wohl Pause	Paro previsto	Parada prevista	Stop previsto	Ожидается простой	Możliwy przestój
+检查运输收支	Check finances	輸送収支を確認	운송 수지 확인	Vérifier le bilan	Bilanz prüfen	Revisar cuentas	Ver saldo	Verifica conti	Проверить баланс	Sprawdź bilans
+安排第一艘船	Assign first ship	初の船を配備	첫 선박 배정	Affecter le 1er navire	Erstes Schiff zuweisen	Asignar la primera nave	Alocar a primeira nave	Assegna la prima nave	Назначить первое судно	Przydziel pierwszy statek
+查看线路调度	View dispatch	運行表を見る	배차 보기	Voir les services	Fahrplan ansehen	Ver viajes	Ver escala	Vedi corse	К расписанию	Zobacz rozkład
+查看车站设施	Station facilities	駅施設を見る	역 시설 보기	Équipements	Stationsanlagen	Instalaciones	Instalações	Impianti	Оснащение станции	Obiekty stacji
+规划运营线路	Plan service	運行路線を計画	운행 노선 계획	Planifier la ligne	Betrieb planen	Planear servicio	Planejar serviço	Pianifica servizio	Спланировать рейсы	Zaplanuj kursy
+当前没有排班	No current schedule	運行予定なし	배차 없음	Aucun horaire	Kein Fahrplan	Sin programación	Sem escala	Orario assente	Нет графика	Brak rozkładu
+当前运力充足	Capacity sufficient	輸送力は十分	수송력 충분	Capacité suffisante	Kapazität reicht	Capacidad suficiente	Capacidade suficiente	Capacità sufficiente	Мест достаточно	Dość miejsc
+查看经营数据	View company data	経営データを見る	경영 데이터 보기	Voir les chiffres	Daten anzeigen	Ver estadísticas	Ver estatísticas	Vedi statistiche	К статистике	Zobacz statystyki
+其他起步方式	Other ways to start	他の始め方	다른 시작 방법	Autres débuts	Andere Startwege	Otras formas de empezar	Outras formas de começar	Altri inizi	Другой старт	Inne sposoby na start
+从新希望出发	Start at New Hope	新希望から出発	새희망에서 출발	Partir d’Espoir	Ab Neuhoffnung	Desde Esperanza	Sair de Esperança	Da Speranza	Из Надежды	Z Nadziei
+查看沿线地块	View nearby lots	沿線の土地を見る	노선 토지 보기	Terrains voisins	Grundstücke zeigen	Solares de la línea	Lotes da linha	Lotti della linea	Участки у линии	Działki przy linii
+投用后次日租	Rent after opening	完成翌日の賃料	개장 다음 날 임대료	Loyer du lendemain	Miete ab Folgetag	Renta al día siguiente	Aluguel no dia seguinte	Affitto dal giorno dopo	Аренда на завтра	Najem od jutra
+查看本站航线	Routes here	当駅の航路	이 역 항로 보기	Trajets d’ici	Strecken hier	Rutas de aquí	Rotas daqui	Rotte locali	Местные пути	Trasy stacji
+查看全部地产	All properties	全不動産を見る	전체 부동산 보기	Tous les biens	Alle Immobilien	Ver inmuebles	Ver imóveis	Tutti i beni	Все объекты	Nieruchomości
+暂无有效排班	No active schedule	有効な便なし	유효 배차 없음	Aucun service actif	Keine aktiven Fahrten	Sin viajes activos	Sem viagens ativas	Nessun servizio	Нет активных рейсов	Brak czynnych kursów
+航段平均占用	Avg. seat use	区間平均利用率	구간 평균 점유율	Taux moyen	Ø Belegung	Ocupación media	Ocupação média	Uso medio	Средняя загрузка	Śr. obłożenie
+ · 待配船	 · No ships	 · 未配船	 · 미배정	 · Sans navire	 · Ohne Schiff	 · Sin naves	 · Sem naves	 · Senza navi	 · Нет судов	 · Bez statku
+近 28 期	Last 28	直近28期	최근 28회	28 derniers	Letzte 28	Últimos 28	Últimos 28	Ultimi 28	За 28	Ostatnie 28
+今晚预计收支	Tonight’s outlook	今夜の収支予測	오늘 밤 예상 수지	Bilan prévu ce soir	Abendprognose	Previsión de hoy	Previsão de hoje	Previsioni serali	Прогноз на вечер	Prognoza wieczorna
+地产补贴运输	Rent covers losses	賃料で輸送費を補填	임대료로 운송 보조	Loyers en renfort	Miete deckt Verlust	Renta cubre pérdidas	Aluguel cobre perdas	Affitti a copertura	Помощь от аренды	Najem pokrywa straty
+航段计划净额	Planned leg net	区間予定純益	구간 예상 순익	Net prévu du tronçon	Streckensaldo geplant	Neto previsto del tramo	Saldo previsto do trecho	Netto tratta previsto	План участка	Plan odcinka
+原有班船运营	Legacy ferry	従来の定期便	기존 정기선 운행	Ancienne navette	Bisherige Fähre	Ferri previo	Balsa anterior	Traghetto esistente	Старый паром	Stary prom
+全部恢复全程	All to full length	全船を全線に戻す	모두 전 구간 복귀	Tout en ligne entière	Alle auf Gesamtlinie	Todas a línea completa	Todas na linha inteira	Tutte a linea intera	Всем полный путь	Wszystkie na całość
+重新获取建议	Refresh advice	再提案	다시 추천	Actualiser	Neu berechnen	Actualizar consejos	Atualizar sugestões	Aggiorna consigli	Новый совет	Odśwież porady
+比较全部方案	Compare all plans	全案を比較	전체 계획 비교	Comparer les plans	Alle vergleichen	Comparar planes	Comparar planos	Confronta piani	Сравнить планы	Porównaj plany
+建议保持现状	Keep current setup	現状維持を推奨	현행 유지 권장	Garder le plan	Stand beibehalten	Mantén el plan	Mantenha o plano	Mantieni il piano	Оставьте как есть	Zachowaj plan
+送达（变化）	Served (Δ)	到着数（増減）	수송 (증감)	Arrivées (Δ)	Gäste (Δ)	Llegadas (Δ)	Atendidos (Δ)	Arrivi (Δ)	Доставлено (Δ)	Przewozy (Δ)
+外围座位变化	Outside seats (Δ)	区間外座席増減	구간 밖 좌석 변화	Places hors zone (Δ)	Sitze außen (Δ)	Plazas fuera (Δ)	Lugares fora (Δ)	Posti esterni (Δ)	Места вне (Δ)	Miejsca poza (Δ)
+一键应用推荐	Apply suggestion	推奨案を適用	추천 적용	Appliquer le conseil	Tipp anwenden	Aplicar sugerencia	Aplicar sugestão	Applica consiglio	Принять совет	Zastosuj poradę
+撤回数量调整	Reset quantities	船数変更を撤回	수량 변경 취소	Rétablir les nombres	Zahl zurücksetzen	Deshacer cantidades	Repor quantidades	Ripristina quantità	Сбросить числа	Cofnij liczbę
+ · 来往客流	 · Flows	 · 発着客数	 · 왕래 승객	 · Flux	 · Ströme	 · Flujos	 · Fluxos	 · Flussi	 · Потоки	 · Ruch
+交易结果异常。	Unexpected transaction result.	取引結果が異常です。	거래 결과가 올바르지 않습니다.	Résultat de transaction inattendu.	Unerwartetes Ergebnis.	Resultado inesperado.	Resultado inesperado.	Esito inatteso.	Неожиданный итог сделки.	Nieoczekiwany wynik.
+持有 / 闲置	Owned / idle	保有 / 待機	보유 / 대기	Total / libres	Besitz / frei	Total / libres	Total / livres	Totale / libere	Всего / свободно	Razem / wolne
+点色条选择航段	Click a bar to select a leg	色帯で区間を選択	색 막대로 구간 선택	Cliquer sur une barre	Farbbalken anklicken	Pulsa una barra	Clique em uma barra	Clicca sulla barra	Нажмите на полосу	Kliknij pasek
+从第一条线出发	Your first line	最初の路線	첫 노선부터	Première ligne	Die erste Linie	Tu primera línea	Sua primeira linha	La prima linea	Первая линия	Pierwsza linia
+这条线路已暂停	This line is paused	この路線は休止中	이 노선은 중지됨	Ligne en pause	Diese Linie ruht	Esta línea está en pausa	Esta linha está parada	Linea in pausa	Линия приостановлена	Linia zawieszona
+派出第一艘飞船	Send your first ship	最初の船を出す	첫 선박 출항	Lancer le premier navire	Erstes Schiff starten	Enviar tu primera nave	Enviar a primeira nave	Invia la prima nave	Отправить первое судно	Wyślij pierwszy statek
+增派普通全程船	Add full-line locals	全線普通便を増発	전 구간 보통선 증편	Ajouter des omnibus	Regionalfahrten ergänzen	Añadir locales completas	Adicionar paradores integrais	Aggiungi locali intere	Добавить обычные на весь путь	Dodaj pełne osobowe
+预览线路与费用	Preview line and costs	路線と費用を確認	노선 및 비용 미리보기	Aperçu et coûts	Linie und Kosten prüfen	Ver línea y costes	Ver linha e custos	Vedi linea e costi	Линия и затраты	Linia i koszty
+自定义线路颜色	Custom line color	路線色を指定	노선 색 지정	Couleur de ligne	Linienfarbe	Color de línea	Cor da linha	Colore linea	Цвет линии	Kolor linii
+ · 配船归港	 · Ships to port	 · 所属船帰港	 · 선박 귀항	 · Retour des navires	 · Schiffe zum Hafen	 · Al puerto	 · Ao porto	 · Navi in porto	 · Суда в порт	 · Do portu
+船号超出范围。	Invalid ship number.	船番が範囲外です。	선번 범위 초과.	Nº de navire invalide.	Ungültige Schiffsnummer.	N.º de nave no válido.	Nº de nave inválido.	Numero nave non valido.	Неверный номер судна.	Błędny numer statku.
+目标线路与班次	Target and service	転配先と種別	목표 노선·운행	Ligne et service	Ziellinie und Dienst	Destino y servicio	Destino e serviço	Destinazione e corse	Линия и рейсы	Linia i kursy
+开通第一条航线	Open first route	初の航路を開設	첫 항로 개통	Ouvrir le premier trajet	Erste Strecke bauen	Abrir primera ruta	Abrir primeira rota	Apri la prima rotta	Открыть первый путь	Otwórz pierwszą trasę
+乘客 / 舱位	Riders / seats	乗客 / 座席	승객 / 좌석	Passagers / places	Gäste / Sitze	Viajeros / plazas	Passag. / lugares	Utenti / posti	Люди / места	Osoby / miejsca
+运营线路已满。	Line limit reached.	路線数の上限です。	운행 노선 한도 도달.	Limite de lignes atteinte.	Linienlimit erreicht.	Límite de líneas.	Limite de linhas.	Limite linee raggiunto.	Достигнут предел линий.	Osiągnięto limit linii.
+查看航线盈利榜	Route profit ranking	航路収益ランキング	항로 수익 순위	Classement des profits	Ertragsrangliste	Rutas más rentables	Ranking de lucros	Classifica profitti	Прибыльность путей	Ranking zysków
+区间往返 · 	Short turn · 	区間運行 · 	구간 왕복 · 	Partiel · 	Kurzfahrt · 	Parcial · 	Parcial · 	Parziale · 	Короткий рейс · 	Krótki kurs ·\s
+首次结算后显示	After first settlement	初回精算後に表示	첫 정산 후 표시	Après le premier bilan	Ab erster Abrechnung	Tras el primer cierre	Após o primeiro balanço	Dopo il primo bilancio	После первого отчёта	Po pierwszym bilansie
+从本站规划线路	Plan from here	当駅から路線計画	이 역에서 계획	Tracer depuis ici	Ab hier planen	Planear desde aquí	Planejar daqui	Pianifica da qui	Путь отсюда	Planuj stąd
+由自有船队运营	Own fleet in service	自社船団が運行	자사 선단 운행	Flotte en propre	Eigene Flotte	Flota propia	Frota própria	Flotta propria	Собственный флот	Własna flota
+已应用新排班。	New schedule applied.	運行表を適用しました。	새 배차 적용 완료.	Nouvel horaire appliqué.	Neuer Fahrplan aktiv.	Horario aplicado.	Escala aplicada.	Orario applicato.	График обновлён.	Zastosowano rozkład.
+沿途运力未减少	No loss of capacity	沿線輸送力は低下なし	수송력 감소 없음	Capacité préservée	Keine Einbußen	Sin perder capacidad	Sem perder capacidade	Capacità invariata	Без потери мест	Bez utraty miejsc
+日入账（变化）	Daily net (Δ)	日純益（増減）	일 입금 (증감)	Net/j (Δ)	Saldo/Tag (Δ)	Neto/día (Δ)	Saldo/dia (Δ)	Netto/g (Δ)	За день (Δ)	Bilans dnia (Δ)
+原区间外的航段	Outside old span	元の区間外	기존 구간 밖	Hors ancien trajet	Außerhalb alter Fahrt	Fuera del tramo previo	Fora do trecho anterior	Fuori dal tratto prima	Вне старого участка	Poza starym odcinkiem
+外围座位无变化	Outside seats unchanged	区間外座席は増減なし	외부 좌석 변화 없음	Places externes stables	Sitze außen gleich	Sin cambios fuera	Sem mudanças fora	Posti esterni invariati	Вне участка без перемен	Miejsca poza bez zmian
+ · 区间往返	 · Short turn	 · 区間折返し	 · 구간 왕복	 · Partiel	 · Kurzfahrt	 · Parcial	 · Parcial	 · Parziale	 · Короткий рейс	 · Krótki kurs
+点站名看往返路径	Click a station for paths	駅名で発着経路を見る	역 이름으로 왕복 경로 보기	Cliquer pour les trajets	Station für Wege wählen	Pulsa para ver recorridos	Clique para ver trajetos	Clicca per i percorsi	Станция покажет пути	Kliknij stację po trasy
+再点一次取消选择	Click again to deselect	再クリックで解除	다시 눌러 선택 해제	Recliquer pour annuler	Erneut zum Abwählen	Pulsa de nuevo para quitar	Clique de novo para tirar	Riclicca per togliere	Повторно для отмены	Kliknij znów, by odznaczyć
+在星图上点选起点	Pick a start on the map	星図で始点を選択	성도에서 기점 선택	Choisir un départ	Start auf Karte wählen	Elige el inicio en el mapa	Escolha a origem no mapa	Scegli la partenza	Укажите старт на карте	Wybierz start na mapie
+至少连接两个站点	Connect at least two stops	2駅以上を接続	역 두 곳 이상 연결	Relier au moins 2 arrêts	Mind. 2 Halte verbinden	Conecta al menos 2 paradas	Ligue ao menos 2 estações	Collega almeno 2 fermate	Соедините хотя бы 2 станции	Połącz min. 2 stacje
+请重新选择飞船。	Select ships again.	船を選び直してください。	선박을 다시 선택하세요.	Resélectionnez les navires.	Schiffe neu wählen.	Vuelve a elegir naves.	Selecione as naves de novo.	Riseleziona le navi.	Выберите суда заново.	Wybierz statki ponownie.
+手动选站，另配船	Pick stops, then assign	手動選駅・別途配船	수동 지정 후 배정	Arrêts puis navires	Erst Halte, dann Schiffe	Elige paradas y luego naves	Escolha paradas e depois naves	Prima fermate, poi navi	Потом назначьте суда	Stacje, potem statki
+请等待读档完成。	Wait for loading to finish.	ロード完了までお待ちください。	불러오기가 끝날 때까지 기다리세요.	Attendez la fin du chargement.	Ladevorgang abwarten.	Espera a que termine la carga.	Aguarde o fim da carga.	Attendi il caricamento.	Дождитесь загрузки.	Poczekaj na wczytanie.
+竣工后才可转售。	Finish construction before selling.	完成後に売却できます。	완공 후 매각할 수 있습니다.	Vente après les travaux.	Verkauf erst nach Bauende.	Vende al terminar la obra.	Venda só após a obra.	Vendi a lavori finiti.	Продажа после стройки.	Sprzedaż po budowie.
+按停站方式计收支	Income by stopping pattern	停車パターン別収支	정차 방식별 수지	Bilan selon les arrêts	Saldo nach Halten	Saldo según paradas	Saldo por paradas	Saldo per fermate	Баланс по остановкам	Bilans wg postojów
+换乘 / 直通段	Changes / direct legs	乗換 / 直通区間	환승 / 직통 구간	Transferts / directs	Umstieg / direkt	Cambios / directos	Trocas / diretos	Cambi / dirette	Смены / прямые	Zmiany / wprost
+沿此航段规划线路	Plan along this leg	この区間で路線計画	이 구간 노선 계획	Tracer sur ce tronçon	Hier Linie planen	Planear por este tramo	Planejar por este trecho	Pianifica qui	Задать линию здесь	Planuj tędy
+确认全部恢复全程	Confirm full length for all	全船の全線復帰を確定	전 선박 전 구간 복귀 확정	Confirmer ligne entière	Alle auf ganze Linie	Confirmar línea completa	Confirmar linha inteira	Conferma linea intera	Всем полный маршрут	Potwierdź pełne kursy
+民间建设已达到上限	Private building limit reached	民間開発は上限です	민간 건설 한도 도달	Limite de projets privés	Privatbau am Limit	Límite de obras privadas	Limite de obras privadas	Limite edilizia privata	Предел частных строек	Limit budów prywatnych
+近七日暂无迁移记录	No migration in 7 days	直近7日は転出入なし	최근 7일 이주 없음	Pas de migration en 7 j	Kein Umzug in 7 Tagen	Sin migración en 7 días	Sem migração em 7 dias	Nessuna migrazione in 7 g	Без миграции за 7 дней	Bez migracji przez 7 dni
+今日无有效到发客流	No traffic here today	本日発着客なし	오늘 출도착 승객 없음	Pas de trafic aujourd’hui	Heute kein Verkehr	Hoy sin pasajeros aquí	Sem passageiros hoje	Nessun traffico oggi	Сегодня нет потока	Brak ruchu dziś
+客流不足，增开班次	Low traffic · add trips	客足不足・増便	승객 부족 · 증편	Trafic bas · ajouter des trajets	Wenig Gäste · mehr Fahrten	Poco tráfico · más viajes	Pouco fluxo · mais viagens	Poco traffico · più corse	Мало людей · добавить рейсы	Mały ruch · dodaj kursy
+已达到最高城市等级	Maximum city level	都市レベル最大	도시 최고 레벨	Ville au niveau max.	Höchste Stadtstufe	Nivel urbano máximo	Nível urbano máximo	Città al massimo	Высший уровень города	Maks. poziom miasta
+没有可调整的飞船。	No ships to adjust.	変更対象の船なし。	조정할 선박이 없습니다.	Aucun navire à modifier.	Keine passenden Schiffe.	No hay naves que ajustar.	Sem naves para ajustar.	Nessuna nave da regolare.	Нет подходящих судов.	Brak statków do zmiany.
+公司数据写入失败。	Failed to save company data.	会社データ保存失敗。	회사 데이터 저장 실패.	Échec de sauvegarde.	Firmendaten nicht gespeichert.	Error al guardar la empresa.	Falha ao salvar a empresa.	Salvataggio società fallito.	Ошибка записи компании.	Błąd zapisu firmy.
+数据中心  /  	Data center  /  	データ室  /  	데이터 센터  /  	Statistiques  /  	Datenzentrum  /  	Estadísticas  /  	Estatísticas  /  	Statistiche  /  	Статистика  /  	Statystyki  /\s\s
+请先选好起点和终点	Choose both endpoints	始点と終点を選択	기점·종점부터 선택	Choisir les deux extrémités	Start und Ziel wählen	Elige origen y destino	Escolha origem e destino	Scegli inizio e fine	Укажите оба конца	Wskaż oba końce
+以当前收益无法回本	No payback at current income	現収益では回収不可	현재 수익으로 회수 불가	Non rentable à ce rythme	Aktuell keine Amortisation	No se amortiza con estos ingresos	Sem retorno com a renda atual	Non rientra con questi ricavi	При таком доходе не окупится	Obecny dochód nie wystarczy
+请输入正整数数量。	Enter a positive whole number.	正の整数を入力してください。	양의 정수를 입력하세요.	Entrez un entier positif.	Positive ganze Zahl eingeben.	Escribe un entero positivo.	Informe um inteiro positivo.	Inserisci un intero positivo.	Введите целое число больше 0.	Podaj dodatnią liczbę całkowitą.
+01   铺设航线	01   Build track	01   航路敷設	01   항로 건설	01   Bâtir la voie	01   Strecke bauen	01   Construye vías	01   Construa vias	01   Crea la rotta	01   Проложить путь	01   Zbuduj tor
+02   配备飞船	02   Assign ships	02   配船	02   선박 배정	02   Affecter les navires	02   Schiffe zuweisen	02   Asigna naves	02   Aloque naves	02   Assegna navi	02   Назначить суда	02   Przydziel statki
+选做   开发地产	Optional   Develop land	任意   不動産開発	선택   부동산 개발	Facultatif   Immobilier	Optional   Bebauen	Opcional   Urbaniza	Opcional   Construir	Opzionale   Edifica	По желанию   Застройка	Opcja   Zabudowa
+亏损停班，仅收租金	Losses halt service · rent only	赤字運休・賃料のみ	적자 운휴 · 임대만	Déficit · loyers seuls	Verlustpause · nur Miete	Paro por pérdidas · solo renta	Parada por perda · só aluguel	Stop per perdite · solo affitti	Убыток · лишь аренда	Strata · tylko najem
+无需投资，立即增收	Instant gain, no cost	費用なしで即増収	무투자 즉시 증수	Gain immédiat sans frais	Gratis, sofort mehr Ertrag	Ganancia sin inversión	Ganho imediato sem custo	Guadagno senza spese	Сразу доход без затрат	Zysk bez nakładów
+  ·  运营分析	  ·  Operations	  ·  運行分析	  ·  운영 분석	  ·  Exploitation	  ·  Betrieb	  ·  Operaciones	  ·  Operação	  ·  Esercizio	  ·  Анализ	  ·  Analiza
+航道已升至最高等级	Track fully upgraded	航路は最高レベル	항로 최고 레벨	Voie au maximum	Trasse voll ausgebaut	Vía al máximo	Via no máximo	Via al massimo	Путь улучшен полностью	Tor w pełni ulepszony
+正在比较不同跑法…	Comparing schedules…	運行案を比較中…	운행안 비교 중…	Comparaison en cours…	Vergleiche Fahrpläne…	Comparando horarios…	Comparando escalas…	Confronto orari…	Сравнение рейсов…	Porównuję kursy…
+运行区间与调船方案	Spans and ship assignments	区間と配船案	구간·배정 계획	Parcours et affectations	Abschnitte und Einsatz	Tramos y asignaciones	Trechos e alocações	Tratte e assegnazioni	Участки и суда	Odcinki i przydziały
+本区间全部改回全程	Restore this group to full length	この区間の船を全線へ	이 구간 모두 전 구간 복귀	Groupe sur ligne entière	Diese Gruppe auf ganze Linie	Este grupo a línea completa	Grupo na linha inteira	Gruppo a linea intera	Группе полный путь	Ta grupa na całość
+按此区间采购 · 	Buy for span · 	区間用に購入 · 	구간용 구매 · 	Achat pour trajet · 	Für Bereich kaufen · 	Comprar para tramo · 	Comprar no trecho · 	Compra per tratta · 	Купить для участка · 	Kup na odcinek ·\s
+通航后可发挥区位潜力	Open service to unlock growth	開通で立地を活用	개통하면 입지 효과 발휘	Desservir pour développer	Mit Betrieb mehr Potenzial	Conecta para crecer	Conecte para crescer	Collega per crescere	Наладьте сообщение для роста	Otwórz trasę, by się rozwijać
+正在处理另一笔交易。	Another transaction is in progress.	別の取引を処理中です。	다른 거래 처리 중입니다.	Transaction en cours.	Anderer Vorgang läuft.	Hay otra operación en curso.	Outra transação em curso.	Altra operazione in corso.	Идёт другая сделка.	Trwa inna transakcja.
+   ·   预览中	   ·   Preview	   ·   プレビュー	   ·   미리보기	   ·   Aperçu	   ·   Vorschau	   ·   Vista previa	   ·   Prévia	   ·   Anteprima	   ·   Просмотр	   ·   Podgląd
+全网预计送达 · 人	Network forecast · riders	全網到着予測 · 人	전체 예상 수송 · 명	Arrivées prévues · pers.	Netzprognose · Gäste	Llegadas previstas · pers.	Previsão da rede · pessoas	Arrivi previsti · persone	Прогноз сети · чел.	Prognoza sieci · os.
+今晚预计入账 · 点	Tonight’s net · cr	今夜の予測入金 · pt	오늘 밤 예상 입금 · 점	Net prévu · cr	Heute netto · Pkt.	Neto de hoy · cr	Saldo hoje · cr	Netto stasera · cr	Итог вечером · кр.	Prognoza na dziś · pkt
+已选飞船均为该型号。	All selected ships are already this model.	選択船はすべて同じ型です。	선택한 선박은 모두 이 모델입니다.	Tous les navires sont déjà de ce modèle.	Auswahl hat bereits dieses Modell.	Todas ya son de este modelo.	Todas já são deste modelo.	Sono già di questo modello.	Все суда уже этой модели.	To już jest model wybranych statków.
+比较各船型的全网增量	Network gains by model	船種別の全網増分を比較	선종별 전체 효과 비교	Gains réseau par modèle	Netzgewinn je Modell	Mejora de la red por modelo	Ganho na rede por modelo	Guadagno rete per modello	Эффект модели для сети	Zysk sieci wg modelu
+查看沿线繁忙站的地块	Lots at busy stops	繁忙駅の土地を見る	혼잡역 토지 보기	Terrains des gares animées	Land an belebten Halten	Solares en paradas activas	Lotes em estações movimentadas	Lotti alle fermate affollate	Участки у оживлённых станций	Działki przy ruchliwych stacjach
+调整后将触发停班保护	This plan would halt service	変更すると赤字運休	변경 시 적자 운휴	Ce plan suspend le service	Änderung stoppt Betrieb	El cambio suspende viajes	A mudança suspende viagens	La modifica ferma i viaggi	Из-за убытков рейсы встанут	Zmiana wstrzyma kursy
+已开通，今晚自动运营	Open · runs automatically tonight	開通・今夜自動運行	개통 · 오늘 밤 자동 운행	Ouvert · service ce soir	Eröffnet · heute automatisch	Abierta · opera esta noche	Aberta · opera esta noite	Aperta · parte stasera	Открыто · рейсы вечером	Otwarte · rusza wieczorem
+    航段运力不足	    Insufficient capacity	    区間輸送力不足	    구간 수송력 부족	    Capacité insuffisante	    Zu wenig Kapazität	    Falta capacidad	    Falta capacidade	    Capacità insufficiente	    Не хватает мест	    Za mało miejsc
+可沿已建航道选站配船	Pick stops on existing tracks	既設航路で選駅・配船	기존 항로에서 역 선택·배정	Choisir les arrêts sur voie	Halte auf Trasse wählen	Elige paradas en vías existentes	Escolha paradas na via	Scegli fermate sulla via	Выбор станций на пути	Wybierz stacje przy torze
+含简易站，须另行配船	Basic stops included · ships extra	簡易駅込・配船は別途	간이역 포함 · 선박 별도	Haltes incluses · navires à part	Mit Halten · Schiffe extra	Paradas incluidas · naves aparte	Paradas incluídas · naves à parte	Fermate incluse · navi a parte	Остановки входят · суда отдельно	Przystanki w cenie · statki osobno
+释放一槽，拆除不退款	Frees one slot · no refund	1枠開放・返金なし	한 칸 확보 · 환불 없음	Libère 1 place · sans remboursement	1 Platz frei · keine Erstattung	Libera 1 plaza · sin reembolso	Libera 1 vaga · sem reembolso	Libera 1 spazio · niente rimborso	Освободит 1 место · без возврата	Zwalnia 1 miejsce · bez zwrotu
+停班保护 · 未发船	Loss protection · no trips	赤字保護・運休	적자 보호 · 운휴	Protection · aucun départ	Verlustschutz · keine Fahrt	Protección · sin viajes	Proteção · sem viagens	Protezione · niente corse	Защита · без рейсов	Ochrona · bez kursów
+请重新选择调度数量。	Choose the ship count again.	配船数を選び直してください。	배정 수량을 다시 선택하세요.	Revoyez le nombre de navires.	Schiffszahl neu wählen.	Vuelve a elegir la cantidad.	Escolha novamente a quantidade.	Riscegli il numero di navi.	Снова укажите число судов.	Wybierz liczbę ponownie.
+本线所有区间改回全程	All ships on this line to full length	この路線の全船を全線へ	이 노선 전체 전 구간 복귀	Toute la ligne en parcours complet	Alle Schiffe auf ganze Linie	Toda la línea a viajes completos	Todas em percurso completo	Tutte sulla linea intera	Всем судам линии полный путь	Wszystkie statki linii na całość

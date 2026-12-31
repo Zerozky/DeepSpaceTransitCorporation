@@ -54,7 +54,7 @@ internal sealed class Turnaround
             }
         }
         if (result.Count == 0 || Array.Exists(pending, n => n != 0))
-            throw new InvalidOperationException("请重新选择调度数量。");
+            throw new InvalidOperationException(Tr("请重新选择调度数量。"));
         return result;
     }
 }
@@ -77,11 +77,11 @@ internal sealed partial class Investment
         foreach (var ship in source.Fleet.Ships)
             if (ship.Line == line.Id && !ship.Span.Full) orders.Add(ship.Id, default);
         if (orders.Count == 0) throw Ledger.Invalid();
-        return Roster(source, day, $"{line.Name} · {orders.Count} 艘短程船恢复全程", orders);
+        return Roster(source, day, Fmt($"{line.Name} · {orders.Count} 艘短程船恢复全程"), orders);
     }
 
     private static Investment Roster(Ledger source, int day, string detail, Dictionary<int, ServiceSpan> orders) =>
-        new Investment(source, day, "调整区间", detail, 0, ledger =>
+        new Investment(source, day, Tr("调整区间"), detail, 0, ledger =>
         {
             foreach (var ship in ledger.Fleet.Ships)
                 if (orders.TryGetValue(ship.Id, out var span)) ship.Span = span;

@@ -15,14 +15,14 @@ internal abstract class CompanyTransaction
 
     internal void Commit(string next, int delta)
     {
-        if (Blocked) throw new InvalidOperationException("资金或公司记录未能恢复，请勿保存，退出后重新读档。");
-        if (busy) throw new InvalidOperationException("正在处理另一笔交易。");
+        if (Blocked) throw new InvalidOperationException(Tr("资金或公司记录未能恢复，请勿保存，退出后重新读档。"));
+        if (busy) throw new InvalidOperationException(Tr("正在处理另一笔交易。"));
         busy = true;
         try
         {
             int before = Cash;
             if (delta < 0 && !CanPay(checked(-delta)))
-                throw new InvalidOperationException("信用点不足，尚未扣款。");
+                throw new InvalidOperationException(Tr("信用点不足，尚未扣款。"));
             int expected = checked(before + delta);
             string original = Record;
             bool attempted = false;
@@ -30,14 +30,14 @@ internal abstract class CompanyTransaction
             {
                 Record = next;
                 if (Record != next || Cash != before)
-                    throw new InvalidOperationException("公司数据写入失败。");
+                    throw new InvalidOperationException(Tr("公司数据写入失败。"));
                 if (delta != 0)
                 {
                     attempted = true;
                     Transfer(delta);
                 }
                 if (Cash != expected || Record != next)
-                    throw new InvalidOperationException("交易结果异常。");
+                    throw new InvalidOperationException(Tr("交易结果异常。"));
             }
             catch (Exception error)
             {
@@ -49,7 +49,7 @@ internal abstract class CompanyTransaction
                 try { if (Cash != before || Record != original) Blocked = true; }
                 catch (Exception) { Blocked = true; }
                 if (Blocked)
-                    throw new InvalidOperationException("交易恢复未确认，已暂停写入。请勿保存，退出后重新读档。", error);
+                    throw new InvalidOperationException(Tr("交易恢复未确认，已暂停写入。请勿保存，退出后重新读档。"), error);
                 throw;
             }
         }

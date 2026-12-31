@@ -10,7 +10,7 @@ internal sealed class Sailing
     internal readonly Vessel Ship;
     internal readonly Itinerary Route;
     internal readonly int[] Edges, Quota, Used, Fares, BaseRates, Minutes;
-    internal readonly int Departures, Maintenance;
+    internal readonly int Departures, Maintenance, Tier = -1;
     internal int Wait;
     internal int Boardings, Receipts;
     internal int Net => (Receipts + 50) / 100 - Maintenance;
@@ -35,6 +35,7 @@ internal sealed class Sailing
             BaseRates[0] = Fares[0] = leg.Rate;
             return;
         }
+        Tier = route.Prices.Index(ship.Class);
         int duration = 0;
         for (int i = 0; i < n; i++)
         {
@@ -44,8 +45,8 @@ internal sealed class Sailing
             int speed = Math.Min(ship.Spec.Speed, cap);
             int flight = Infrastructure.Minutes(Network.Routes[id], leg.Grade);
             Minutes[i] = (flight * 100 + speed / 2) / speed;
-            BaseRates[i] = leg.Rate;
-            Fares[i] = Traffic.ServiceRate(leg.Rate, ship.Class);
+            BaseRates[i] = Tier < 0 ? leg.Rate : Infrastructure.Rate(Network.Routes[id], Tier);
+            Fares[i] = Traffic.ServiceRate(BaseRates[i], ship.Class);
             duration += Minutes[i] + (i > 0 && route.Calls(i, ship.Class) ? 2 : 0);
         }
         Departures = Math.Clamp(60 / duration, 1, 4);

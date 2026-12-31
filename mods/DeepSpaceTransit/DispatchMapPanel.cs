@@ -96,7 +96,7 @@ public sealed partial class TransitPanel
         viewport.color = Color.clear;
         viewport.gameObject.AddComponent<RectMask2D>();
         board = viewport.rectTransform;
-        dispatchContent = Place("航线", 0, 0, 614 + (legs - shown) * stripStep, 188);
+        dispatchContent = Place(Tr("航线"), 0, 0, 614 + (legs - shown) * stripStep, 188);
         board = dispatchContent;
         void Target(int x, int y, int w, int h, Action action)
         {
@@ -175,9 +175,9 @@ public sealed partial class TransitPanel
             Arrow(0, "<", -1);
             Arrow(614 - (int)stripLeft, ">", 1);
         }
-        Label(14, 2, 320, 27, line.Paused ? "已暂停" : $"全程 {full} 艘     区间 {partial} 艘", White, 16);
-        string tip = choosing ? anchor < 0 ? "点两站划区间" : "再点一站" :
-            legs > shown ? interactive ? "滚轮横移   ·   点色条定位" : "滚轮横移" : interactive ? "点色条选择航段" : "";
+        Label(14, 2, 320, 27, line.Paused ? Tr("已暂停") : Fmt($"全程 {full} 艘     区间 {partial} 艘"), White, 16);
+        string tip = choosing ? anchor < 0 ? Tr("点两站划区间") : Tr("再点一站") :
+            legs > shown ? interactive ? Tr("滚轮横移   ·   点色条定位") : Tr("滚轮横移") : interactive ? Tr("点色条选择航段") : "";
         Label(311, 2, 289, 27, tip, Blue, 14, TextAlignmentOptions.MidlineRight);
         for (int i = 0; i < legs; i++)
         {

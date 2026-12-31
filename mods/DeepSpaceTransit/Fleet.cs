@@ -7,11 +7,12 @@ namespace DeepSpaceTransit;
 
 internal sealed class Hull
 {
-    internal readonly string Name;
+    private readonly string name;
+    internal string Name => Tr(name);
     internal readonly int Seats, Speed, Price, Upkeep;
     internal Hull(string name, int seats, int speed, int price, int upkeep)
     {
-        Name = name;
+        this.name = name;
         Seats = seats;
         Speed = speed;
         Price = price;
@@ -33,8 +34,14 @@ internal sealed class Vessel
 internal sealed class Itinerary
 {
     internal int Id, Color, Express, Limited;
+    internal TicketPrices Prices;
     internal bool Paused;
-    internal string Name;
+    internal string StoredName { get; private set; }
+    internal string Name
+    {
+        get => Words.LineName(StoredName);
+        set => StoredName = value;
+    }
     internal int[] Path = Array.Empty<int>();
 
     internal const int MaxStops = 31;
@@ -75,11 +82,11 @@ internal sealed class Itinerary
     internal void Validate(Ledger ledger)
     {
         if (Id < 1 || !Fleet.ValidColor(Color) || Path.Length < 2 || Path.Length > MaxStops ||
-            string.IsNullOrWhiteSpace(Name) || Name.Length > 10) throw Ledger.Invalid();
-        foreach (char c in Name)
+            string.IsNullOrWhiteSpace(StoredName) || StoredName.Length > 10) throw Ledger.Invalid();
+        foreach (char c in StoredName)
             if (!char.IsLetterOrDigit(c) && c != ' ' && c != '-' && c != '·') throw Ledger.Invalid();
         if (Closed && (Express == 0 || Limited == 0))
-            throw new InvalidOperationException("环线急行、特急各需至少一个中途停靠站。");
+            throw new InvalidOperationException(Tr("环线急行、特急各需至少一个中途停靠站。"));
         int interior = (1 << (Path.Length - 1)) - 2;
         if (((Express | Limited) & ~interior) != 0) throw Ledger.Invalid();
         var seen = new bool[Network.Stations.Length];
@@ -96,7 +103,7 @@ internal sealed class Itinerary
 internal sealed class Fleet
 {
     internal const int LegacyMaxShips = 32, MaxLines = 12, LargestHull = 480;
-    internal static readonly string[] Classes = { "普通", "急行", "特急" };
+    internal static readonly Words.Names Classes = new(new[] { "普通", "急行", "特急" });
     internal static readonly int[] Multipliers = { 100, 120, 160 };
     internal static readonly int[] Colors = { 0x5EE4C7, 0xFFC75E, 0xFF897C, 0x86C5FF, 0xD99EFF, 0xBADA65,
         0xFF688E, 0x65D8FF, 0xFA9452, 0x7D8FFF, 0xF76CE0, 0x72EE92, 0xE6F46A, 0xC49977, 0xFAFCFF };
@@ -158,8 +165,9 @@ internal sealed class Fleet
         buffer.Append(FormattableString.Invariant($"|V{NextShip},{NextLine}"));
         foreach (var l in Routes)
         {
-            buffer.Append(FormattableString.Invariant($";L{l.Id},{l.Color},{l.Express},{l.Limited},1,{(l.Paused ? 1 : 0)},{l.Name},"));
+            buffer.Append(FormattableString.Invariant($";L{l.Id},{l.Color},{l.Express},{l.Limited},1,{(l.Paused ? 1 : 0)},{l.StoredName},"));
             buffer.Append(string.Join(".", l.Path));
+            l.Prices.Write(buffer);
         }
         foreach (var v in Ships)
         {
@@ -180,7 +188,7 @@ internal sealed class Fleet
             bool Flag(int k) => f[k] switch { "0" => false, "1" => true, _ => throw Ledger.Invalid() };
             char type = rows[i][0];
             if (i == 0 && type == 'V' && f.Length == 2) { NextShip = Num(0); NextLine = Num(1); }
-            else if (i > 0 && type == 'L' && f.Length == 8)
+            else if (i > 0 && type == 'L' && (f.Length == 8 || (version >= 14 && f.Length == 9)))
             {
                 var path = version >= 10 ? Array.ConvertAll(f[7].Split('.'), Ledger.Number) : new int[f[7].Length];
                 if (version < 10)
@@ -189,7 +197,7 @@ internal sealed class Fleet
                 // values but always write fleet operation for older readers.
                 _ = Flag(4);
                 Routes.Add(new Itinerary { Id = Num(0), Color = Num(1), Express = Num(2), Limited = Num(3),
-                    Paused = Flag(5), Name = f[6], Path = path });
+                    Paused = Flag(5), Name = f[6], Path = path, Prices = f.Length == 9 ? TicketPrices.Read(f[8]) : default });
             }
             else if (i > 0 && type == 'S' && (f.Length == 7 || (version >= 12 && f.Length == 9)) &&
                 long.TryParse(f[5], NumberStyles.None, CultureInfo.InvariantCulture, out long riders) &&

@@ -100,10 +100,10 @@ public sealed partial class TransitPanel
         Box(-11, Height + 8, Width + 22, 1, 0x325371);
         Box(-10, -2, Width + 20, 2, 0x244767);
         Box(6, -42, 38, 38, 0xFFFFFF).sprite = ConsoleArt.Get(Finish.Crest);
-        Label(53, -43, 155, 40, "深空运输公司", White, 22);
-        Label(209, -42, 182, 39, "DEEP SPACE TRANSIT", Blue, 14);
+        Label(53, -43, Words.Chinese ? 155 : 334, 40, Tr("深空运输公司"), White, 22);
+        if (Words.Chinese) Label(209, -42, 182, 39, "DEEP SPACE TRANSIT", Blue, 14);
         Box(395, -33, 1, 21, Planned);
-        Label(413, -42, 133, 39, $"第 {day} 天   {((day - 1) % 7 >= 5 ? "周末" : "平日")}", White, 16);
+        Label(413, -42, 133, 39, Fmt($"第 {day} 天   {((day - 1) % 7 >= 5 ? Tr("周末") : Tr("平日"))}"), White, 16);
         Box(538, -33, 1, 21, Planned);
         Glyph(TransitGlyph.Price, 553, -31, 17, Gold);
         cash = Label(578, -42, 186, 39, BalanceText(), Gold, 15);
@@ -124,10 +124,10 @@ public sealed partial class TransitPanel
             Label(x + 85, 4, 130, 36, title, selected ? Teal : White, 17);
             Box(x + 2, 40, 216, selected ? 3 : 1, selected ? Teal : 0x25405D);
         }
-        Tab(0, TransitGlyph.Spark, "经营指南", Page.Guide);
-        Tab(1, TransitGlyph.Network, "航线星图", Page.Map);
-        Tab(2, TransitGlyph.Services, "船队调度", Page.Fleet);
-        Tab(3, TransitGlyph.Riders, "数据中心", Page.Data);
+        Tab(0, TransitGlyph.Spark, Tr("经营指南"), Page.Guide);
+        Tab(1, TransitGlyph.Network, Tr("航线星图"), Page.Map);
+        Tab(2, TransitGlyph.Services, Tr("船队调度"), Page.Fleet);
+        Tab(3, TransitGlyph.Riders, Tr("数据中心"), Page.Data);
         Button(913, 5, 37, 36, "?", ShowHelp, Tile, Blue, 21);
         if (InData) DrawDataTabs();
         Surface(638, 50, 312, 390);
@@ -137,12 +137,12 @@ public sealed partial class TransitPanel
     {
         string tips = page switch
         {
-            Page.Guide => "「查看首航方案」列出铺线、建站和第一艘船的费用。确认后才扣款。\n也可单独铺线，再到船队调度配船。请给当铺留进货款。\n入睡时结算，次日到数据中心查看收支。",
-            Page.Map => "拖动空白处移动星图，滚轮缩放。点车站看设施与地产。\n点编号查看航段。灰色虚线待建，金色短线施工中。\n「来往」中金色表示到达，粉色表示出发。点站名可看两站间的路线。",
-            Page.Fleet => "滚轮横移线路，点「调整停站」改线路，点「整线升级」看报价。\n「调整配船」优先派闲置船，缺船再买。新派的船默认跑普通全程。\n到「更多设置」安排快慢车、选择快车停靠站或设置区间往返。",
-            Page.Report or Page.Assets => "入账为运输净额加地产净租。收支记录按已结算期数统计。\n航段盈利不含船队维护、站内收支和资产交易。\n亏损超过净租时停班，当天只入账净租。",
-            Page.Cities or Page.Land => "点站名查看站区。城市可按人口、岗位、增量和繁荣排序。\n近七日只计已结算的记录。星系内部迁移不会增加总人口。\n持续到发、人口和繁荣增长能提高区位租金。",
-            _ => "今日预测随调度变化。收支页可切换近 7 期与 28 期记录。\n客流只统计连通站点，换乘分段购票。每位未登船乘客只计一次。\n点拥堵位置查看详情，再到星图或船队处理。"
+            Page.Guide => Tr("「查看首航方案」列出铺线、建站和第一艘船的费用。确认后才扣款。\n也可单独铺线，再到船队调度配船。请给当铺留进货款。\n入睡时结算，次日到数据中心查看收支。"),
+            Page.Map => Tr("拖动空白处移动星图，滚轮缩放。点车站看设施与地产。\n点编号查看航段。灰色虚线待建，金色短线施工中。\n「来往」中金色表示到达，粉色表示出发。点站名可看两站间的路线。"),
+            Page.Fleet => Tr("滚轮横移线路，点「调整停站」改线路，点「整线升级」看报价。\n「调整配船」优先派闲置船，缺船再买。新派的船默认跑普通全程。\n到「更多设置」安排快慢车、调整票价与停站，或设置区间往返。"),
+            Page.Report or Page.Assets => Tr("入账为运输净额加地产净租。收支记录按已结算期数统计。\n航段盈利不含船队维护、站内收支和资产交易。\n亏损超过净租时停班，当天只入账净租。"),
+            Page.Cities or Page.Land => Tr("点站名查看站区。城市可按人口、岗位、增量和繁荣排序。\n近七日只计已结算的记录。星系内部迁移不会增加总人口。\n持续到发、人口和繁荣增长能提高区位租金。"),
+            _ => Tr("今日预测随调度变化。收支页可切换近 7 期与 28 期记录。\n客流只统计连通站点，换乘分段购票。每位未登船乘客只计一次。\n点拥堵位置查看详情，再到星图或船队处理。")
         };
         var parent = board;
         // Keep unfinished orders and the current map intact under the overlay.
@@ -151,9 +151,9 @@ public sealed partial class TransitPanel
         shade.raycastTarget = true;
         board = shade.rectTransform;
         Surface(143, 106, 674, 258);
-        Label(174, 124, 600, 38, InData ? "数据中心  /  " + DataTitle(page) : "操作说明", Teal, 21);
+        Label(174, 124, 600, 38, InData ? Tr("数据中心  /  ") + DataTitle(page) : Tr("操作说明"), Teal, 21);
         Label(174, 166, 612, 118, tips, White, 16);
-        Button(353, 301, 254, 39, "返回", () => Destroy(shade.gameObject), Teal, Ink);
+        Button(353, 301, 254, 39, Tr("返回"), () => Destroy(shade.gameObject), Teal, Ink);
         board = parent;
     }
 }

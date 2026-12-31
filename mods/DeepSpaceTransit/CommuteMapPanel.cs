@@ -132,21 +132,21 @@ public sealed partial class TransitPanel
         }
         int arrivals = traffic.Dispatch ? traffic.Stops[station].Exits : 0;
         int departures = traffic.Dispatch ? traffic.Stops[station].Entries : 0;
-        Label(652, 55, 174, 32, AnalysisStation(station) + " · 来往客流", White, 18);
-        Button(834, 55, 102, 32, "全部站点", () => Select(-1), arrivalPeer < 0 ? Teal : Tile, arrivalPeer < 0 ? Ink : Blue, 14);
-        Label(655, 93, 101, 34, "来往车站", Dim, 14);
+        Label(652, 55, 174, 32, AnalysisStation(station) + Tr(" · 来往客流"), White, 18);
+        Button(834, 55, 102, 32, Tr("全部站点"), () => Select(-1), arrivalPeer < 0 ? Teal : Tile, arrivalPeer < 0 ? Ink : Blue, 14);
+        Label(655, 93, 101, 34, Tr("来往车站"), Dim, 14);
         void Heading(int x, string label, int count, int color)
         {
             Box(x, 93, 4, 36, color);
             Label(x + 9, 89, 78, 22, label, color, 13);
             Label(x + 9, 109, 78, 23, count.ToString("N0"), color, 15);
         }
-        Heading(755, "到达本站", arrivals, Inbound);
-        Heading(848, "本站出发", departures, Outbound);
+        Heading(755, Tr("到达本站"), arrivals, Inbound);
+        Heading(848, Tr("本站出发"), departures, Outbound);
         if (connections.Count == 0)
         {
             StationScene(TransitArt.Station(station, traffic.Areas[station].Level), 793, 295, 254, 138);
-            Label(654, 320, 279, 54, traffic.Dispatch ? "本站暂无客流，点其他站查看" : "今日尚无航班", Dim, 15, TextAlignmentOptions.Midline);
+            Label(654, 320, 279, 54, traffic.Dispatch ? Tr("本站暂无客流，点其他站查看") : Tr("今日尚无航班"), Dim, 15, TextAlignmentOptions.Midline);
             return;
         }
         int pages = (connections.Count + rows - 1) / rows;
@@ -162,7 +162,7 @@ public sealed partial class TransitPanel
             Label(760, y, 77, 34, from == 0 ? "—" : $"{from:N0}", from > 0 ? Inbound : Dim, 15);
             Label(853, y, 77, 34, to == 0 ? "—" : $"{to:N0}", to > 0 ? Outbound : Dim, 15);
         }
-        Label(653, 402, 157, 28, arrivalPeer < 0 ? "点站名看往返路径" : "再点一次取消选择", Dim, 14);
+        Label(653, 402, 157, 28, arrivalPeer < 0 ? Tr("点站名看往返路径") : Tr("再点一次取消选择"), Dim, 14);
         Pager(811, 403, arrivalPage, pages, p => { arrivalPage = p; refreshSelection(); });
     }
 }

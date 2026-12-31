@@ -12,6 +12,7 @@ internal sealed class DailyReport
     internal readonly HistoricalRules.ReportLine[] Lines = new HistoricalRules.ReportLine[Network.Routes.Length];
     internal int Revenue, Expenses, Transfers, Retail, Maintenance;
     internal int Through, FleetCost;
+    internal bool MixedFares { get; private set; }
     internal int Net => Revenue + Retail - Expenses - Maintenance - FleetCost;
     internal int Paid => Net + Rent;
 
@@ -25,13 +26,18 @@ internal sealed class DailyReport
         Transfers = -trips;
     }
 
-    private void Add(int version, int id, int frequency, int riders, int grade, int fare, int express, int limited, bool manual)
+    private void Add(int version, int id, int frequency, int riders, int grade, int fare, int express, int limited, bool manual, FareMix mix = null)
     {
+        if (mix != null)
+        {
+            if (version < 14 || !manual || FleetCost == 0) throw Ledger.Invalid();
+            MixedFares = true;
+        }
         if ((uint)id >= Lines.Length || Lines[id] != null || (uint)frequency > 2 ||
             grade < 1 || grade > 4 || (uint)fare >= HistoricalRules.FareCount ||
             (uint)riders > HistoricalRules.Capacity(version, grade, frequency, FleetCost > 0) || express > riders || limited > riders - express ||
             (FleetCost == 0 && (manual || express + limited != 0))) throw Ledger.Invalid();
-        var flow = Lines[id] = new HistoricalRules.ReportLine(id, frequency, riders, grade, fare, express, limited, manual);
+        var flow = Lines[id] = new HistoricalRules.ReportLine(id, frequency, riders, grade, fare, express, limited, manual, mix);
         Revenue += flow.Revenue;
         Expenses += flow.Cost;
         Transfers += riders;
@@ -52,7 +58,7 @@ internal sealed class DailyReport
                 if (plan.Lines[i].Cost > 0)
                 {
                     var flow = plan.Lines[i];
-                    report.Add(Ledger.CurrentVersion, i, flow.Frequency, flow.Riders, flow.Grade, flow.Fare, flow.Express, flow.Limited, flow.Manual);
+                    report.Add(Ledger.CurrentVersion, i, flow.Frequency, flow.Riders, flow.Grade, flow.Fare, flow.Express, flow.Limited, flow.Manual, flow.Mix);
                     var stored = report.Lines[i];
                     if (stored.Rate != flow.Rate || stored.Cost != flow.Cost || stored.Revenue != flow.Revenue)
                         throw Ledger.Invalid();
@@ -70,6 +76,7 @@ internal sealed class DailyReport
             var flow = Lines[i];
             if (flow == null) continue;
             data.Append(FormattableString.Invariant($",{i}:{flow.Frequency}:{flow.Riders}:{flow.Grade}:{flow.Fare}:{flow.Express}:{flow.Limited}:{(flow.Manual ? 1 : 0)}"));
+            flow.Mix?.Write(data);
         }
     }
 
@@ -113,12 +120,13 @@ internal sealed class DailyReport
         for (int i = start; i < fields.Length; i++)
         {
             string[] parts = fields[i].Split(':');
-            if (parts.Length != (version >= 7 ? 8 : version >= 6 ? 5 : 3)) throw Ledger.Invalid();
+            if (parts.Length != (version >= 7 ? 8 : version >= 6 ? 5 : 3) && !(version >= 14 && parts.Length == 9)) throw Ledger.Invalid();
             int id = Ledger.Number(parts[0]);
             report.Add(version, id, Ledger.Number(parts[1]), Ledger.Number(parts[2]),
                 version >= 6 ? Ledger.Number(parts[3]) : 1, version >= 6 ? Ledger.Number(parts[4]) : 2,
                 version >= 7 ? Ledger.Number(parts[5]) : 0, version >= 7 ? Ledger.Number(parts[6]) : 0,
-                version >= 7 && (parts[7] switch { "0" => false, "1" => true, _ => throw Ledger.Invalid() }));
+                version >= 7 && (parts[7] switch { "0" => false, "1" => true, _ => throw Ledger.Invalid() }),
+                parts.Length == 9 ? FareMix.Read(parts[8]) : null);
             var line = ledger.Lines[id];
             var flow = report.Lines[id];
             if (!line.Built || flow.Grade > line.Grade || line.Opened > report.Day || line.Last < report.Day ||

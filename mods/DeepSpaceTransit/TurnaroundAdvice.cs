@@ -17,7 +17,7 @@ internal sealed class TurnaroundAdvice
         {
             Span = span;
             Ships = ships;
-            Name = span.Full ? "全部恢复全程" : span.Title(line);
+            Name = span.Full ? Tr("全部恢复全程") : span.Title(line);
             Detail = detail;
             Payout = result.Payout;
             Trips = result.Dispatch ? result.Trips : 0;
@@ -83,13 +83,13 @@ internal sealed class TurnaroundAdvice
         void Try(Turnaround draft)
         {
             int ships = 0;
-            string detail = "改跑这段";
+            string detail = Tr("改跑这段");
             for (int kind = 0; kind < full.Length; kind++)
             {
                 int count = draft.Change(kind);
                 if (count <= 0) continue;
                 ships += count;
-                detail += $"  {Fleet.Classes[kind]} {count} 艘";
+                detail += Fmt($"  {Fleet.Classes[kind]} {count} 艘");
             }
             Add(draft.Span, ships, detail, Investment.Roster(source, day, draft),
                 i => i < draft.Span.First || i >= draft.Span.Last);
@@ -147,7 +147,7 @@ internal sealed class TurnaroundAdvice
         }
         if (shortCount > 0)
         {
-            Add(default, shortCount, $"{shortCount} 艘船改跑全程", Investment.RestoreFullRoster(source, day, line),
+            Add(default, shortCount, Fmt($"{shortCount} 艘船改跑全程"), Investment.RestoreFullRoster(source, day, line),
                 i => i < latestStart || i >= earliestEnd);
             yield return Options.Count;
         }

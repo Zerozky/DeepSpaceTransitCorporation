@@ -9,7 +9,7 @@ internal sealed partial class Investment
         QuoteItinerary(source, day, draft, false);
 
     internal static Investment Withdraw(Ledger source, int day, int id) =>
-        new(source, day, "撤销线路", source.Fleet.Route(id).Name + " · 配船归港", 0, ledger =>
+        new(source, day, Tr("撤销线路"), source.Fleet.Route(id).Name + Tr(" · 配船归港"), 0, ledger =>
         {
             var fleet = ledger.Fleet;
             fleet.Routes.Remove(fleet.Route(id));
@@ -30,12 +30,12 @@ internal sealed partial class Investment
         if ((uint)model >= Fleet.Models.Length || count < 1) throw Ledger.Invalid();
         var spec = Fleet.Models[model];
         if (count > PurchaseBatch)
-            throw new InvalidOperationException($"每次最多购买 {PurchaseBatch} 艘，请分批采购。船队总量不限。");
+            throw new InvalidOperationException(Fmt($"每次最多购买 {PurchaseBatch} 艘，请分批采购。船队总量不限。"));
         if (count > int.MaxValue - source.Fleet.NextShip)
-            throw new InvalidOperationException("船号超出范围。");
+            throw new InvalidOperationException(Tr("船号超出范围。"));
         string target = Target(source, line, kind);
         if (!span.Full) target += " · " + span.Title(source.Fleet.Route(line));
-        return new Investment(source, day, "购入" + spec.Name, $"{count} 艘 · 每艘 {spec.Seats} 座   /   {target}",
+        return new Investment(source, day, Phrase(Tr("购入"), spec.Name), Fmt($"{count} 艘 · 每艘 {spec.Seats} 座   /   {target}"),
             count * spec.Price, ledger => AddShips(ledger, day, model, line, kind, count, span));
     }
 
@@ -50,7 +50,7 @@ internal sealed partial class Investment
     internal static Investment SellShip(Ledger source, int day, int id)
     {
         var ship = source.Fleet.Ship(id);
-        return new Investment(source, day, "出售" + ship.Spec.Name, $"#{id:00} · 原价七折回收", -ship.Sale,
+        return new Investment(source, day, Phrase(Tr("出售"), ship.Spec.Name), Fmt($"#{id:00} · 原价七折回收"), -ship.Sale,
             l => l.Fleet.Ships.Remove(l.Fleet.Ship(id)));
     }
 
@@ -67,7 +67,7 @@ internal sealed partial class Investment
         int found = 0;
         foreach (var ship in fleet.Ships) if (selected.Contains(ship.Id)) found++;
         if (selected.Count == 0 || found != selected.Count)
-            throw new InvalidOperationException("请重新选择飞船。");
+            throw new InvalidOperationException(Tr("请重新选择飞船。"));
         return selected;
     }
 
@@ -78,17 +78,17 @@ internal sealed partial class Investment
         var first = source.Fleet.Ships.Find(v => selected.Contains(v.Id));
         if (line < -1 || kind < -1 || kind > 2 || (line == 0 && kind > 0)) throw Ledger.Invalid();
         if (line == -1 && source.Fleet.Ships.Exists(v => selected.Contains(v.Id) && v.Line == 0))
-            throw new InvalidOperationException("已选闲置船，请先指定目标线路。");
-        string target = line == 0 ? "归港闲置" :
-            (line == -1 ? "保留各自线路" : source.Fleet.Route(line).Name) + " · " +
-            (kind == -1 ? "保持原班次" : Fleet.Classes[kind]);
+            throw new InvalidOperationException(Tr("已选闲置船，请先指定目标线路。"));
+        string target = line == 0 ? Tr("归港闲置") :
+            (line == -1 ? Tr("保留各自线路") : source.Fleet.Route(line).Name) + " · " +
+            (kind == -1 ? Tr("保持原班次") : Fleet.Classes[kind]);
         if (span.HasValue)
         {
             if (line <= 0) throw Ledger.Invalid();
             target += " · " + span.Value.Title(source.Fleet.Route(line));
         }
-        string who = selected.Count == 1 ? $"#{first.Id:00}  {first.Spec.Name}" : $"已选 {selected.Count} 艘";
-        return new Investment(source, day, line == 0 ? "归港闲置" : "调配飞船", who + "   /   " + target, 0, ledger =>
+        string who = selected.Count == 1 ? $"#{first.Id:00}  {first.Spec.Name}" : Fmt($"已选 {selected.Count} 艘");
+        return new Investment(source, day, line == 0 ? Tr("归港闲置") : Tr("调配飞船"), who + "   /   " + target, 0, ledger =>
         {
             foreach (var v in ledger.Fleet.Ships)
             {
@@ -112,12 +112,12 @@ internal sealed partial class Investment
         var selected = Selection(source.Fleet, ids);
         var spec = Fleet.Models[model];
         var orders = source.Fleet.Ships.FindAll(v => selected.Contains(v.Id) && v.Model != model);
-        if (orders.Count == 0) throw new InvalidOperationException("已选飞船均为该型号。");
+        if (orders.Count == 0) throw new InvalidOperationException(Tr("已选飞船均为该型号。"));
         int recovery = 0;
         foreach (var ship in orders) recovery = checked(recovery + ship.Sale);
         int total = checked(orders.Count * spec.Price);
-        string detail = $"{orders.Count} 艘换为{spec.Name} · 新船 {total} · 旧船抵 {recovery} · 保留配属";
-        return new Investment(source, day, "换购飞船", detail, total - recovery, ledger =>
+        string detail = Fmt($"{orders.Count} 艘换为{spec.Name} · 新船 {total} · 旧船抵 {recovery} · 保留配属");
+        return new Investment(source, day, Tr("换购飞船"), detail, total - recovery, ledger =>
         {
             var fleet = ledger.Fleet;
             // A new hull gets a new ID and counters. Existing hulls retain their lifetime statistics.
@@ -134,7 +134,7 @@ internal sealed partial class Investment
     private static string Target(Ledger source, int line, int kind)
     {
         if ((uint)kind > 2 || (line == 0 && kind != 0)) throw Ledger.Invalid();
-        return line == 0 ? "归港闲置" : source.Fleet.Route(line).Name + " · " + Fleet.Classes[kind];
+        return line == 0 ? Tr("归港闲置") : source.Fleet.Route(line).Name + " · " + Fleet.Classes[kind];
     }
 
     // Try only idle ships. Never move an earning ship or purchase one implicitly.
@@ -148,6 +148,6 @@ internal sealed partial class Investment
             var option = Assign(source, day, v.Id, line, kind);
             if (best == null || option.Result.Payout > best.Result.Payout) best = option;
         }
-        return best ?? throw new InvalidOperationException("暂无闲置船，请先采购或调船归港。");
+        return best ?? throw new InvalidOperationException(Tr("暂无闲置船，请先采购或调船归港。"));
     }
 }

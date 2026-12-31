@@ -177,7 +177,7 @@ internal sealed partial class Cities
         int old = Network.LegacyJobs[id];
         return (legacy ? old : Math.Min(old, current)) * 3 / 4;
     }
-    internal static readonly string[] Titles = { "", "边境聚落", "小型空间站", "区域城镇", "星际都市", "核心都市", "超级都会" };
+    internal static readonly Words.Names Titles = new(new[] { "", "边境聚落", "小型空间站", "区域城镇", "星际都市", "核心都市", "超级都会" });
     internal static readonly int[] People = { 0, 0, 3000, 8000, 20000, 50000, 100000 };
     internal static readonly int[] Employment = { 0, 0, 1000, 3000, 8000, 20000, 40000 };
     internal static readonly int[] Wealth = { 0, 0, 25, 40, 60, 85, 110 };

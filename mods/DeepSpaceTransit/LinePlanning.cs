@@ -15,9 +15,9 @@ internal static class LinePlanning
             line.Path = new[] { destination };
             return "";
         }
-        if (line.Closed) return "已闭环，请先撤回末站再延伸。";
+        if (line.Closed) return Tr("已闭环，请先撤回末站再延伸。");
         bool close = line.Path[0] == destination && n >= 3;
-        if (!close && Array.IndexOf(line.Path, destination) >= 0) return "已选此站。仅可点首站闭环。";
+        if (!close && Array.IndexOf(line.Path, destination) >= 0) return Tr("已选此站。仅可点首站闭环。");
 
         var previous = new int[Network.Stations.Length];
         Array.Fill(previous, -1);
@@ -37,10 +37,10 @@ internal static class LinePlanning
                 queue.Enqueue(next);
             }
         }
-        if (previous[destination] < 0) return "将重复经过已选站，请撤回或改道。";
+        if (previous[destination] < 0) return Tr("将重复经过已选站，请撤回或改道。");
         var extension = new Stack<int>();
         for (int id = destination; id != tail; id = previous[id]) extension.Push(id);
-        if (n + extension.Count > Itinerary.MaxStops) return $"最多 {Itinerary.MaxStops} 站，请分段开线。";
+        if (n + extension.Count > Itinerary.MaxStops) return Fmt($"最多 {Itinerary.MaxStops} 站，请分段开线。");
         Array.Resize(ref line.Path, n + extension.Count);
         while (extension.Count > 0)
         {
@@ -120,7 +120,7 @@ internal sealed partial class Investment
     // commits the tracks, timetable, ship and cash together, or none of them.
     internal static Investment FirstService(Ledger source, int day)
     {
-        if (!source.CanStartService) throw new InvalidOperationException("已有航线或飞船，请到船队调度安排运营。");
+        if (!source.CanStartService) throw new InvalidOperationException(Tr("已有航线或飞船，请到船队调度安排运营。"));
         var edge = Network.Routes[0];
         var line = Itinerary.NewLine(source.Fleet);
         line.Path = new[] { edge.A, edge.B };
@@ -133,18 +133,18 @@ internal sealed partial class Investment
         bool create = snapshot.Id == 0;
         if (create) snapshot.Id = source.Fleet.NextLine;
         var works = build ? new LineWorks(source, snapshot) : null;
-        string detail = snapshot.Name + (snapshot.Paused ? " · 暂停" : "");
-        if (create) detail += firstShip ? " · " + Fleet.Models[0].Name : " · 待配船";
-        if (works != null) detail += $" · 新建 {works.NewTracks} 段 · 扩站 {works.Expansions} 次 · 复开 {works.Resumed} 段";
+        string detail = snapshot.Name + (snapshot.Paused ? Tr(" · 暂停") : "");
+        if (create) detail += firstShip ? " · " + Fleet.Models[0].Name : Tr(" · 待配船");
+        if (works != null) detail += Fmt($" · 新建 {works.NewTracks} 段 · 扩站 {works.Expansions} 次 · 复开 {works.Resumed} 段");
         int cost = (works?.Cost ?? 0) + (firstShip ? Fleet.Models[0].Price : 0);
-        return new Investment(source, day, firstShip ? "开通首航" : create ? "开设线路" : "更新线路", detail, cost, state =>
+        return new Investment(source, day, firstShip ? Tr("开通首航") : create ? Tr("开设线路") : Tr("更新线路"), detail, cost, state =>
         {
             works?.Apply(state, day);
             snapshot.Validate(state);
             var fleet = state.Fleet;
             if (create)
             {
-                if (fleet.Routes.Count >= Fleet.MaxLines) throw new InvalidOperationException("运营线路已满。");
+                if (fleet.Routes.Count >= Fleet.MaxLines) throw new InvalidOperationException(Tr("运营线路已满。"));
                 fleet.NextLine = checked(fleet.NextLine + 1);
                 fleet.Routes.Add(snapshot.Copy());
                 if (firstShip) AddShips(state, day, 0, snapshot.Id, 0, 1, default);

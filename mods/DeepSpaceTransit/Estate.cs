@@ -3,15 +3,16 @@ using System.Text;
 
 namespace DeepSpaceTransit;
 
-internal enum Use { Land, Housing, Office, Mall, Hotel, Shop }
+internal enum Use { Land, Housing, Office, Mall, Hotel, Shop, Refinery, Arcade, Resort, Lab }
 
 internal sealed class Project
 {
-    internal readonly string Name;
+    private readonly string name;
+    internal string Name => Tr(name);
     internal readonly int Cost, Nights, Rent, Upkeep;
     internal Project(string name, int cost, int nights, int rent, int upkeep)
     {
-        Name = name;
+        this.name = name;
         Cost = cost;
         Nights = nights;
         Rent = rent;
@@ -46,20 +47,30 @@ internal sealed class District
         Prosperity = station.Prosperity;
     }
 
+    internal static (int jobs, int prosperity, int visitors) Contribution(Use use, int occupancy) => use switch
+    {
+        Use.Office => (42 * occupancy, 0, 0),
+        Use.Shop => (6 * occupancy, occupancy / 7, 0),
+        Use.Mall => (32 * occupancy, occupancy / 3, 0),
+        Use.Hotel => (8 * occupancy, 0, occupancy),
+        Use.Refinery => (65 * occupancy, 0, 0),
+        Use.Arcade => (36 * occupancy, occupancy / 2, 0),
+        Use.Resort => (12 * occupancy, 0, 2 * occupancy),
+        Use.Lab => (50 * occupancy, occupancy / 4, 0),
+        _ => default
+    };
+
     internal void Include(Plot plot)
     {
         if (!plot.Complete) return;
         int occ = plot.Occupancy;
         Developed++;
         Supply[(int)plot.Use]++;
-        switch (plot.Use)
-        {
-            case Use.Housing: Population += 32 * occ; break;
-            case Use.Office: Jobs += 42 * occ; break;
-            case Use.Shop: Jobs += 6 * occ; Prosperity += occ / 7; break;
-            case Use.Mall: Jobs += 32 * occ; Prosperity += occ / 3; break;
-            case Use.Hotel: Jobs += 8 * occ; Visitors += occ; break;
-        }
+        if (plot.Use == Use.Housing) Population += 32 * occ;
+        var effects = Contribution(plot.Use, occ);
+        Jobs += effects.jobs;
+        Prosperity += effects.prosperity;
+        Visitors += effects.visitors;
     }
 }
 
@@ -105,6 +116,7 @@ internal sealed class Estate
     internal static int PlotCount(int version) => version < 10 ? 40 : version == 10 ? ExtraStart[0] : PlotStation.Length;
     // In v13 a fully let hotel tops out at 19 × 400% - 5 = 71.
     internal static int MaxDailyRent(int version) => PlotCount(version) * (version < 13 ? 14 : 71);
+    internal static int StationOf(int plot) => PlotStation[plot];
     internal static int Count(int station) => OriginalSlots + ExtraStart[station + 1] - ExtraStart[station];
 
     internal static int PlotId(int station, int slot)
@@ -128,7 +140,11 @@ internal sealed class Estate
         new("办公楼", 80, 2, 12, 3),
         new("商业综合体", 96, 2, 18, 4),
         new("酒店", 120, 3, 19, 5),
-        new("社区商铺", 38, 1, 7, 1)
+        new("社区商铺", 38, 1, 7, 1),
+        new("精炼厂", 126, 3, 18, 5),
+        new("商贸双塔", 156, 3, 19, 5),
+        new("星景酒店", 148, 3, 19, 5),
+        new("实验室", 138, 2, 18, 4)
     };
     internal readonly Plot[] Plots = new Plot[PlotStation.Length];
     internal readonly int[] Index = new int[Network.Stations.Length];
@@ -268,8 +284,13 @@ internal sealed class Estate
                 Plot plot = Plots[PlotId(i, k)];
                 if (plot.Use == Use.Land) continue;
                 if (plot.Remaining > 0 && --plot.Remaining > 0) continue;
+                bool specialized = plot.Use > Use.Shop;
                 int draw = plot.Use switch
                 {
+                    Use.Refinery => area.Jobs / 640 + (traffic.Dispatch ? stop.Commuters / 4 : 0),
+                    Use.Arcade => area.Population / 920 + (traffic.Dispatch ? stop.Shoppers / 3 : 0),
+                    Use.Resort => area.Prosperity / 3 + (traffic.Dispatch ? stop.Tourists / 2 : 0),
+                    Use.Lab => area.Population / 790 + (traffic.Dispatch ? stop.ReachableResidents / 800 : 0),
                     Use.Housing => area.Jobs / 800 + (traffic.Dispatch ? stop.ReachableJobs / 700 : 0),
                     Use.Office => area.Population / 800 + (traffic.Dispatch ? stop.ReachableResidents / 700 : 0),
                     Use.Shop => area.Population / 500 + riders / 6,
@@ -278,12 +299,14 @@ internal sealed class Estate
                 };
                 if (traffic.Dispatch && stop.Active && (stop.Facilities & Facility.Feeder) != 0 &&
                     (plot.Use == Use.Housing || plot.Use == Use.Office)) draw += 15;
+                if (specialized && traffic.Dispatch && stop.Active && (stop.Facilities & Facility.Special) != 0) draw += 15;
                 int competition = 14 * (supply[(int)plot.Use] - 1) +
                     Math.Min(20, 2 * Region.Towns[i].Supply(plot.Use));
                 bool hub = Network.Stations[i].Hub;
                 bool local = plot.Use == Use.Housing || plot.Use == Use.Shop;
-                bool suited = hub != local;
-                if (suited) competition /= 8;
+                bool suited = specialized || hub != local;
+                if (specialized) competition /= 2;
+                else if (suited) competition /= 8;
                 // Location sets a ceiling even when the entire network is reachable.
                 int ceiling = suited ? 100 : local ? 69 : 42;
                 if (suited) draw += local ? 54 : 18;
@@ -349,7 +372,8 @@ internal sealed class Estate
             if (use > 4) throw Ledger.Invalid();
             id = PlotId(id / 4, id % 4);
         }
-        if (use >= Catalog.Length || Plots[id].Owned || Plots[id].Complete)
+        if (use >= Catalog.Length || (use > (int)Use.Shop && (version < 14 || !Specialty.Available(PlotStation[id], (Use)use))) ||
+            Plots[id].Owned || Plots[id].Complete)
             throw Ledger.Invalid();
         var p = Plots[id];
         p.Owned = fields[1] switch { "1" => true, "0" => false, _ => throw Ledger.Invalid() };

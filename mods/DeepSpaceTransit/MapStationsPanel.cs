@@ -9,7 +9,10 @@ public sealed partial class TransitPanel
     private static TransitGlyph DistrictGlyph(int id, Use focus)
     {
         if (focus != Use.Land) return PropertyGlyph(focus);
-        return Network.Stations[id].Industry switch
+        if (Specialty.At(id) is Specialty type)
+            return type.Project switch { Use.Refinery => TransitGlyph.Industry, Use.Arcade => TransitGlyph.Mall,
+                Use.Resort => TransitGlyph.Hotel, _ => TransitGlyph.Office };
+        return Network.Stations[id].IndustryKey switch
         {
             "住宅社区" => TransitGlyph.Home,
             "精密制造" or "矿产开采" or "船舶维修" or "物流仓储" or "水培农业" => TransitGlyph.Industry,
@@ -60,7 +63,7 @@ public sealed partial class TransitPanel
         art.sprite = TransitArt.Get(slot);
         if (art.sprite == null)
         {
-            art.sprite = TransitIcons.Get(TransitGlyph.Wind + slot);
+            art.sprite = TransitIcons.Get(TransitGlyph.Wind + slot % 9);
             art.rectTransform.sizeDelta = new Vector2(76, 76);
             art.rectTransform.anchoredPosition = new Vector2(x, -y + 16);
         }
@@ -107,12 +110,12 @@ public sealed partial class TransitPanel
         }
         string info = (planning ? Layer.Network : layer) switch
         {
-            Layer.Price => $"地价 {ledger.Land.LandPrice(id):N0} 点 / 宗",
-            Layer.Riders => $"预计到发与换乘 {stop.Used:N0} / {stop.Capacity:N0}",
-            Layer.Congestion => $"预计因航站满载流失 {stop.Blocked:N0} 人",
-            Layer.Arrivals => "点击查看本站的到达和出发客流",
-            _ => $"{Speciality(id)}  ·  L{area.Level}  ·  人口 {area.Population:N0}"
+            Layer.Price => Fmt($"地价 {ledger.Land.LandPrice(id):N0} 点 / 宗"),
+            Layer.Riders => Fmt($"预计到发与换乘 {stop.Used:N0} / {stop.Capacity:N0}"),
+            Layer.Congestion => Fmt($"预计因航站满载流失 {stop.Blocked:N0} 人"),
+            Layer.Arrivals => Tr("点击查看本站的到达和出发客流"),
+            _ => Fmt($"{Speciality(id)}  ·  L{area.Level}  ·  人口 {area.Population:N0}")
         };
-        Hint(target, $"{location.Name}  ·  {location.Zone}\n{info}");
+        Hint(target, $"{location.Name}  ·  {Tr(location.Zone)}\n{info}");
     }
 }

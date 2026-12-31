@@ -21,6 +21,21 @@ internal static class LegacyTracks
         SetFrequency(id, 1);
     }
 
+    // Older fixtures also repriced a physical segment, before tickets
+    // belonged to individual services.
+    internal static System.Collections.Generic.List<Investment> Options(Ledger source, int day, int id)
+    {
+        var options = Investment.RouteOptions(source, day, id);
+        if (!source.Lines[id].Built) return options;
+        for (int i = 0; i < Infrastructure.Fares.Length; i++)
+        {
+            int fare = i;
+            if (fare != source.Lines[id].Fare)
+                options.Add(new Investment(source, day, Infrastructure.Fares[fare], "", 0, l => l.Lines[id].Fare = fare));
+        }
+        return options;
+    }
+
     internal static void SetFrequency(int id, int frequency)
     {
         var current = Ledger.Load(GameAccount.Day);

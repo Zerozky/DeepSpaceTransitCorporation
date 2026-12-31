@@ -9,7 +9,7 @@ internal sealed class GameAccount : CompanyTransaction
     internal static bool Ready => PlayerStore.HasInstance;
     internal string Read()
     {
-        if (Blocked) throw new System.InvalidOperationException("交易恢复未确认，已暂停写入。请勿保存，退出后重新读档。");
+        if (Blocked) throw new System.InvalidOperationException(Tr("交易恢复未确认，已暂停写入。请勿保存，退出后重新读档。"));
         return Record;
     }
     protected override int Cash => PlayerStore.Instance.GetCash();

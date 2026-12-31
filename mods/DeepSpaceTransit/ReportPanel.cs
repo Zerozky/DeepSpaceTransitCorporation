@@ -25,12 +25,12 @@ public sealed partial class TransitPanel
             refreshSelection();
         }
 
-        Label(16, 52, 340, 32, "经营走势    /    信用点", White, 19);
+        Label(16, 52, 340, 32, Tr("经营走势    /    信用点"), White, 19);
         void Period(int x, string name, bool full) =>
             Button(x, 52, 86, 30, name, () => { fullPeriod = full; reportOffset = 0; Draw(); },
                 full == fullPeriod ? Teal : Tile, full == fullPeriod ? Ink : White, 15);
-        Period(446, "近 7 期", false);
-        Period(540, "近 28 期", true);
+        Period(446, Tr("近 7 期"), false);
+        Period(540, Tr("近 28 期"), true);
         int total = 0, fares = 0, rent = 0, trips = 0, low = 0, high = 1;
         for (int i = first; i < days.Count; i++)
         {
@@ -50,15 +50,15 @@ public sealed partial class TransitPanel
             Glyph(glyph, x + 119, 99, 16, color);
             Label(x + 14, 118, 130, 32, preview ? "—" : $"{value:N0}", color, 21);
         }
-        Metric(12, "合计入账", total, Teal, TransitGlyph.Price);
-        Metric(167, "运输净额", fares, Blue, TransitGlyph.Build);
-        Metric(322, "地产净租", rent, Gold, TransitGlyph.Develop);
-        Metric(477, "送达人数", trips, White, TransitGlyph.Population);
+        Metric(12, Tr("合计入账"), total, Teal, TransitGlyph.Price);
+        Metric(167, Tr("运输净额"), fares, Blue, TransitGlyph.Build);
+        Metric(322, Tr("地产净租"), rent, Gold, TransitGlyph.Develop);
+        Metric(477, Tr("送达人数"), trips, White, TransitGlyph.Population);
         Box(12, 164, 614, 234, Panel);
         if (preview)
         {
-            Label(34, 222, 570, 36, "还没有日报，右侧是今晚的预计收支", White, 20);
-            Label(34, 264, 570, 64, "持有航线或地产后，入睡时自动生成首份日报。\n旧档保留累计收益，从下次结算开始绘制曲线。", Dim);
+            Label(34, 222, 570, 36, Tr("还没有日报，右侧是今晚的预计收支"), White, 20);
+            Label(34, 264, 570, 64, Tr("持有航线或地产后，入睡时自动生成首份日报。\n旧档保留累计收益，从下次结算开始绘制曲线。"), Dim);
             DrawReportDetails(DailyReport.Capture(day, traffic), -1);
         }
         else
@@ -101,7 +101,7 @@ public sealed partial class TransitPanel
                 hit.raycastTarget = true;
                 hit.gameObject.AddComponent<Button>().onClick.AddListener(() => SelectOffset(offset));
             }
-            Label(28, 362, 574, 30, $"第 {days[first].Day} 天 至 第 {days[days.Count - 1].Day} 天     /     {count} 期     日均入账 {total / (float)count:F1}     点曲线查看当期", Dim, 15);
+            Label(28, 362, 574, 30, Fmt($"第 {days[first].Day} 天 至 第 {days[days.Count - 1].Day} 天     /     {count} 期     日均入账 {total / (float)count:F1}     点曲线查看当期"), Dim, 15);
             refreshSelection = CaptureRegion(() =>
             {
                 int selected = days.Count - 1 - reportOffset;
@@ -111,8 +111,8 @@ public sealed partial class TransitPanel
                 Box(x - 6.5f, Y(d.Paid) - 6.5f, 13, 13, Teal);
                 Box(x - 5.5f, Y(d.Net) - 5.5f, 11, 11, Blue);
                 Box(x - 5, Y(d.Rent) - 5, 10, 10, Gold);
-                if (selected > first) Button(14, 406, 98, 32, "上一期", () => SelectOffset(reportOffset + 1));
-                if (reportOffset > 0) Button(120, 406, 98, 32, "下一期", () => SelectOffset(reportOffset - 1));
+                if (selected > first) Button(14, 406, 98, 32, Tr("上一期"), () => SelectOffset(reportOffset + 1));
+                if (reportOffset > 0) Button(120, 406, 98, 32, Tr("下一期"), () => SelectOffset(reportOffset - 1));
                 DrawReportDetails(d, selected);
                 var milestone = ReportHighlight(ledger, selected);
                 if (milestone.title != null)
@@ -124,7 +124,7 @@ public sealed partial class TransitPanel
                 }
             });
         }
-        Button(468, 406, 158, 32, "查看航线盈利榜", () =>
+        Button(468, 406, 158, 32, Tr("查看航线盈利榜"), () =>
         {
             page = Page.Assets;
             assetPage = 0;
@@ -148,15 +148,15 @@ public sealed partial class TransitPanel
             foreach (var flow in days[i].Lines) if (flow != null) runs--;
         }
         if (runs == 0 && today.Expenses > 0)
-            return (TransitArt.ShipStart, $"首航送达 {today.Trips:N0} 人");
+            return (TransitArt.ShipStart, Fmt($"首航送达 {today.Trips:N0} 人"));
         if (rent == 0 && today.Rent > 0)
-            return (TransitArt.Building(Use.Housing), $"首笔净租  +{today.Rent:N0} 点");
+            return (TransitArt.Building(Use.Housing), Fmt($"首笔净租  +{today.Rent:N0} 点"));
         if (selected > 0)
         {
             int peak = 0;
             for (int i = 0; i < selected; i++) peak = Math.Max(peak, days[i].Trips);
             if (today.Trips > peak)
-                return (TransitArt.Station(2, 5), $"近 {selected + 1} 期新高  +{today.Trips - peak:N0} 人");
+                return (TransitArt.Station(2, 5), Fmt($"近 {selected + 1} 期新高  +{today.Trips - peak:N0} 人"));
         }
         return default;
     }
@@ -164,28 +164,28 @@ public sealed partial class TransitPanel
     private void DrawReportDetails(DailyReport report, int selected)
     {
         bool preview = selected < 0;
-        Label(654, 60, 280, 30, $"第 {report.Day} 天    /    " + (preview ? "今晚预计收支" : "经营日报"), White, 20);
-        string state = report.Shortfall > 0 ? $"停班保护    尚差 {report.Shortfall} 点" :
-            report.Expenses == 0 ? "当日无班次" : report.Net < 0 ? "地产补贴运输" : "正常运营";
+        Label(654, 60, 280, 30, Fmt($"第 {report.Day} 天    /    ") + (preview ? Tr("今晚预计收支") : Tr("经营日报")), White, 20);
+        string state = report.Shortfall > 0 ? Fmt($"停班保护    尚差 {report.Shortfall} 点") :
+            report.Expenses == 0 ? Tr("当日无班次") : report.Net < 0 ? Tr("地产补贴运输") : Tr("正常运营");
         Label(654, 92, 280, 26, state, report.Shortfall > 0 ? Coral : Dim);
         void Row(int y, string name, string amount, int color = White)
         {
             Label(654, y, 126, 28, name, color);
             Label(782, y, 150, 28, amount, color, 17, TextAlignmentOptions.MidlineRight);
         }
-        Row(118, "票款", Signed(report.Revenue));
-        Row(142, "航道与接驳", Signed(-report.Expenses));
-        Row(166, "船队维护", Signed(-report.FleetCost));
+        Row(118, Tr("票款"), Signed(report.Revenue));
+        Row(142, Tr("航道与接驳"), Signed(-report.Expenses));
+        Row(166, Tr("船队维护"), Signed(-report.FleetCost));
         Glyph(TransitGlyph.Purchase, 733, 172, 16, Dim);
-        Row(190, "站内商业", Signed(report.Retail));
-        Row(214, "设施维护", Signed(-report.Maintenance));
-        Row(238, "运输净额", Signed(report.Net), Blue);
-        Row(262, "地产净租", Signed(report.Rent), Gold);
+        Row(190, Tr("站内商业"), Signed(report.Retail));
+        Row(214, Tr("设施维护"), Signed(-report.Maintenance));
+        Row(238, Tr("运输净额"), Signed(report.Net), Blue);
+        Row(262, Tr("地产净租"), Signed(report.Rent), Gold);
         Box(654, 290, 280, 1, Planned);
-        Row(291, preview ? "预计入账" : "实际入账", Signed(report.Paid), Teal);
-        Row(318, "送达", $"{report.Trips:N0} 人");
-        Row(344, "换乘 / 直通段", $"{report.Transfers:N0} / {report.Through:N0}");
-        Row(370, "未运", $"{report.Missed:N0} 人", report.Missed > 0 ? Coral : White);
-        if (selected > 0) Row(402, "较上期入账", Signed(report.Paid - ledger.History.Days[selected - 1].Paid), Dim);
+        Row(291, preview ? Tr("预计入账") : Tr("实际入账"), Signed(report.Paid), Teal);
+        Row(318, Tr("送达"), Fmt($"{report.Trips:N0} 人"));
+        Row(344, Tr("换乘 / 直通段"), $"{report.Transfers:N0} / {report.Through:N0}");
+        Row(370, Tr("未运"), Fmt($"{report.Missed:N0} 人"), report.Missed > 0 ? Coral : White);
+        if (selected > 0) Row(402, Tr("较上期入账"), Signed(report.Paid - ledger.History.Days[selected - 1].Paid), Dim);
     }
 }

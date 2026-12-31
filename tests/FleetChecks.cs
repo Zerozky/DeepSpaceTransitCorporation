@@ -70,7 +70,7 @@ internal static partial class Program
         var plan = Investment.Configure(Read(), 2, draft);
         draft.Path[2] = 9;
         Ledger.Invest(plan);
-        Check(Read().Fleet.Route(1).Path[2] == 2 && Today().Trips == auto.Trips && State().StartsWith(Ledger.CurrentVersion + "|"),
+        Check(Read().Fleet.Route(1).Path[2] == 2 && Today().Trips == auto.Trips && State().StartsWith(Ledger.BaseVersion + "|"),
             "creating a route snapshots its path and keeps the bundled service");
         Rejected(() => Ledger.Invest(plan), "stale route order rejected");
         Rejected(() => Investment.Configure(Read(), 2, draft), "disconnected segments rejected");
@@ -198,7 +198,7 @@ internal static partial class Program
                 foreach (int shipId in new[] { 6, 7, 8 }) Ledger.Invest(Investment.Assign(Read(), d, shipId, 0, 0));
             }
             if (d == 12) Ledger.Invest(Investment.SellShip(Read(), d, 4));
-            if (d == 16) Ledger.Invest(Investment.RouteOptions(Read(), d, 2).First(o => o.Name.StartsWith("惠民")));
+            if (d == 16) Ledger.Invest(LegacyTracks.Options(Read(), d, 2).First(o => o.Name.StartsWith("惠民")));
             var t = Today();
             cash = Cash();
             sleep();
@@ -492,7 +492,7 @@ internal static partial class Program
         Ledger.Upgrade(2, 1);
         Ledger.Upgrade(3, 1);
         LegacyTracks.SetFrequency(2, 0);
-        Ledger.Invest(Investment.RouteOptions(Read(), 1, 2).Single(o => o.Name.StartsWith("优惠")));
+        Ledger.Invest(LegacyTracks.Options(Read(), 1, 2).Single(o => o.Name.StartsWith("优惠")));
         Ledger.Invest(Investment.Configure(Read(), 1, new Itinerary { Name = "分配", Path = new[] { 2, 3 } }));
         Ledger.Invest(Investment.Purchase(Read(), 1, 1, 0, 0));
         Ledger.Invest(Investment.Purchase(Read(), 1, 1, 1, 2));

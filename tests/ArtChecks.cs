@@ -67,6 +67,12 @@ internal static partial class Program
             BinaryPrimitives.ReadInt32BigEndian(data.AsSpan(20)) == TransitArt.Height &&
             data[25] == 6 && Fleet.Models.Length == TransitArt.PreviewStart - TransitArt.ShipStart,
             "embedded RGBA atlas, 16 thumbnails, six ships and nine large stations");
+        var extra = TransitArt.ReadAtlas("Specialties.png");
+        Check(extra?.Length > 32 && extra.Take(8).SequenceEqual(data.Take(8)) &&
+            BinaryPrimitives.ReadInt32BigEndian(extra.AsSpan(16)) == 1024 &&
+            BinaryPrimitives.ReadInt32BigEndian(extra.AsSpan(20)) == 1280 && extra[25] == 6 &&
+            TransitArt.Count == Specialty.FirstSprite && TransitArt.Wonders + 4 == TransitArt.Count + 20,
+            "embedded RGBA atlas contains twelve specialized stations, four properties and four landmarks");
         var occupied = new int[8, 8];
         for (int i = 0; i < TransitArt.Count; i++)
         {
@@ -77,12 +83,12 @@ internal static partial class Program
         Check(occupied.Cast<int>().All(n => n == 1), "atlas slots tile the texture without overlap");
         Check(Enumerable.Range(0, 72).All(i =>
         {
-            int start = Network.Stations[i].Zone switch { "内环" => 6, "副中心" => 3, _ => 0 };
+            int start = Specialty.At(i) is Specialty site ? Specialty.FirstSprite + 3 * site.Index : Network.Stations[i].Zone switch { "内环" => 6, "副中心" => 3, _ => 0 };
             return Enumerable.Range(1, 6).Select(l => TransitArt.Station(i, l) - start)
                 .SequenceEqual(new[] { 0, 0, 0, 1, 2, 2 });
         }), "all stations use the correct family through six city levels");
         Check(Enum.GetValues<Use>().All(use =>
-            TransitArt.Property(new Plot { Use = use }) == 9 + (int)use &&
+            TransitArt.Property(new Plot { Use = use }) == (use > Use.Shop ? TransitArt.Buildings + (int)use - 6 : 9 + (int)use) &&
             TransitArt.Property(new Plot { Use = use, Remaining = 1 }) == 15),
             "empty, complete and construction artwork independent of ownership");
 

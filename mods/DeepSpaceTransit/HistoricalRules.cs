@@ -17,6 +17,8 @@ internal static class HistoricalRules
     internal static int FareCount => Fares.Length;
     private static int Premium(int rate, int factor) => (rate * factor + 50) / 100;
     private static int Rate((int Rate, int Expenses) route, int fare) => Premium(route.Rate, Fares[fare]);
+    internal static int TicketPrice(int id, int tier, int kind) =>
+        Premium(Rate(Tariff(id), tier), kind switch { 0 => 100, 1 => 120, _ => 160 });
     internal static int Seats(int frequency, int grade = 1) =>
         Premium(frequency switch { 0 => 64, 1 => 112, _ => 176 },
             grade switch { 2 => 180, 3 => 300, 4 => 450, _ => 100 });
@@ -55,10 +57,12 @@ internal static class HistoricalRules
     {
         internal readonly int Frequency, Riders, Grade, Fare, Express, Limited, Rate, Cost, Revenue;
         internal readonly bool Manual;
+        internal readonly FareMix Mix;
         internal int Net => Revenue - Cost;
 
-        internal ReportLine(int id, int frequency, int riders, int grade, int fare, int express, int limited, bool manual)
+        internal ReportLine(int id, int frequency, int riders, int grade, int fare, int express, int limited, bool manual, FareMix mix = null)
         {
+            Mix = mix;
             Frequency = frequency;
             Riders = riders;
             Grade = grade;
@@ -70,7 +74,7 @@ internal static class HistoricalRules
             Rate = HistoricalRules.Rate(route, fare);
             Cost = manual ? ManualCost(route, grade) : OperatingCost(route, frequency, grade);
             Revenue = ((riders - express - limited) * Rate + express * Premium(Rate, 120) +
-                limited * Premium(Rate, 160) + 50) / 100;
+                limited * Premium(Rate, 160) + (mix?.Adjustment(id, fare, riders, express, limited) ?? 0) + 50) / 100;
         }
     }
 

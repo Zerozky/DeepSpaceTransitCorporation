@@ -339,7 +339,7 @@ public sealed partial class TransitPanel
         hintBox = Surface(0, 0, 250, 42, 0x163450);
         hintLabel = Label(0, 0, 244, 40, "", White, 13, TMPro.TextAlignmentOptions.Midline);
         hintBox.enabled = hintLabel.enabled = false;
-        Button(534, 57, 87, 26, "回到中央", () => PositionMap(LocalZoom, FocusMap(2)), Tile, Blue, 14);
+        Button(534, 57, 87, 26, Tr("回到中央"), () => PositionMap(LocalZoom, FocusMap(2)), Tile, Blue, 14);
     }
 
     private void DrawMap()
@@ -351,6 +351,17 @@ public sealed partial class TransitPanel
 
     private void DrawRailway()
     {
+        if (layer == Layer.Network)
+            for (int i = 0; i < MapLayout.Landmarks.Length; i++)
+                if (Specialty.At(i) is Specialty industry)
+                {
+                    var (x, y) = MapLayout.Landmarks[i];
+                    var sprite = TransitArt.Get(TransitArt.Wonders + industry.Index);
+                    if (sprite == null) continue;
+                    var wonder = Box(x - 40, y - 40, 80, 80, 0xFFFFFF);
+                    wonder.sprite = sprite;
+                    wonder.color = new Color(1, 1, 1, .78f);
+                }
         selectedRail = Box(0, 0, 1, 48, Blue);
         selectedRail.sprite = RailArt.Get(RailStyle.Halo);
         var colorsByEdge = new int[Network.Routes.Length];
@@ -465,10 +476,10 @@ public sealed partial class TransitPanel
             UpdatePath();
         });
         Box(21, 403, 34, 24, Teal).sprite = RailArt.Get(RailStyle.Double);
-        Label(61, 400, 90, 29, "已建设", White, 15);
+        Label(61, 400, 90, 29, Tr("已建设"), White, 15);
         Box(155, 403, 34, 24, Planned).sprite = RailArt.Get(RailStyle.Planned);
-        Label(194, 400, 90, 29, "待建设", White, 15);
-        Label(294, 400, 318, 29, "黄色为起点  ·  编号为经停顺序", Gold, 15);
+        Label(194, 400, 90, 29, Tr("待建设"), White, 15);
+        Label(294, 400, 318, 29, Tr("黄色为起点  ·  编号为经停顺序"), Gold, 15);
         return UpdatePath;
     }
 
@@ -489,11 +500,11 @@ public sealed partial class TransitPanel
                 layer = target;
                 Draw();
             }, layer == target ? Teal : Tile, layer == target ? Ink : White, 15);
-        Toggle(0, TransitGlyph.Network, "路网", Layer.Network);
-        Toggle(1, TransitGlyph.Riders, "客流", Layer.Riders);
-        Toggle(2, TransitGlyph.Congestion, "拥堵", Layer.Congestion);
-        Toggle(3, TransitGlyph.Commute, "来往", Layer.Arrivals);
-        Toggle(4, TransitGlyph.Population, "人口", Layer.Cities);
-        Toggle(5, TransitGlyph.Price, "地价", Layer.Price);
+        Toggle(0, TransitGlyph.Network, Tr("路网"), Layer.Network);
+        Toggle(1, TransitGlyph.Riders, Tr("客流"), Layer.Riders);
+        Toggle(2, TransitGlyph.Congestion, Tr("拥堵"), Layer.Congestion);
+        Toggle(3, TransitGlyph.Commute, Tr("来往"), Layer.Arrivals);
+        Toggle(4, TransitGlyph.Population, Tr("人口"), Layer.Cities);
+        Toggle(5, TransitGlyph.Price, Tr("地价"), Layer.Price);
     }
 }

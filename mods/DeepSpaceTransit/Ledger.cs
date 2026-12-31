@@ -15,12 +15,19 @@ internal sealed class Service
     internal int LastRiders = -1, LastNet;
     internal bool Running;
     internal bool Built => Opened > 0;
-    internal string Status => !Built ? "待建" : Running ? "运营" : "停运";
+    internal string Status => !Built ? Tr("待建") : Running ? Tr("运营") : Tr("停运");
 }
 
 internal sealed class Ledger
 {
-    internal const int CurrentVersion = 13;
+    internal const int BaseVersion = 13, CurrentVersion = 14;
+    // Stay readable by the subscribed v0.22 package while the company uses
+    // only its features. Never drop mixed-fare detail still needed by a report.
+    internal bool NeedsExtensions =>
+        Fleet.Routes.Exists(route => route.Prices.Changed) ||
+        Array.Exists(Equipment, mask => (int)mask > 31) ||
+        Array.Exists(Land.Plots, plot => plot.Use > Use.Shop) ||
+        History.Days.Exists(day => day.MixedFares);
     internal const string ModId = "zeroz_deep_space_transit";
     internal const string Key = "company";
     internal readonly Estate Land;
@@ -52,8 +59,7 @@ internal sealed class Ledger
 
     internal string Encode()
     {
-        // Larger ship and rental receipts need the v13 bounds even on full-length services.
-        const int version = CurrentVersion;
+        int version = NeedsExtensions ? CurrentVersion : BaseVersion;
         var data = new StringBuilder().Append(version).Append('|');
         foreach (int level in Levels) data.Append((char)('0' + level));
         for (int i = 0; i < Lines.Length; i++)
@@ -64,7 +70,11 @@ internal sealed class Ledger
         }
         Land.Write(data);
         data.Append("|F");
-        foreach (var mask in Equipment) data.Append(FacilityCodes[(int)mask]);
+        foreach (var mask in Equipment)
+        {
+            if (version >= 14) data.Append(((int)mask).ToString("X2", CultureInfo.InvariantCulture));
+            else data.Append(FacilityCodes[(int)mask]);
+        }
         Fleet.Write(data);
         Land.Region.Write(data);
         History.Write(data);
@@ -72,7 +82,7 @@ internal sealed class Ledger
     }
 
     internal static InvalidOperationException Invalid() =>
-        new("公司记录异常或版本较新，已停止操作并保留原数据。");
+        new(Tr("公司记录异常或版本较新，已停止操作并保留原数据。"));
 
     internal static int Number(string s) =>
         int.TryParse(s, NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? n : throw Invalid();
@@ -85,7 +95,7 @@ internal sealed class Ledger
     internal static string ReadRecord(int day)
     {
         if (day < 1 || !GameAccount.Ready)
-            throw new InvalidOperationException("请等待读档完成。");
+            throw new InvalidOperationException(Tr("请等待读档完成。"));
 
         return GameAccount.Current.Read();
     }
@@ -130,10 +140,19 @@ internal sealed class Ledger
             }
             if (version >= 6)
             {
-                if (iPart >= parts.Length || parts[iPart].Length != stations + 1 || parts[iPart][0] != 'F')
+                int width = version >= 14 ? 2 : 1;
+                if (iPart >= parts.Length || parts[iPart].Length != stations * width + 1 || parts[iPart][0] != 'F')
                     throw Invalid();
                 for (int i = 0; i < stations; i++)
-                    ledger.Equipment[i] = (Facility)FacilityCodes.IndexOf(parts[iPart][i + 1]);
+                {
+                    if (version < 14) ledger.Equipment[i] = (Facility)FacilityCodes.IndexOf(parts[iPart][i + 1]);
+                    else
+                    {
+                        if (!int.TryParse(parts[iPart].Substring(i * 2 + 1, 2), NumberStyles.AllowHexSpecifier,
+                            CultureInfo.InvariantCulture, out int bits)) throw Invalid();
+                        ledger.Equipment[i] = (Facility)bits;
+                    }
+                }
                 iPart++;
             }
             if (version >= 7)
@@ -153,7 +172,9 @@ internal sealed class Ledger
         {
             int level = parts[1][i] - '0';
             if (level < 0 || level > (version >= 6 ? 5 : 3) || (level == 0) != (ledger.At(i, false) == 0) ||
-                (uint)ledger.Equipment[i] > 31 || Infrastructure.Used(ledger.Equipment[i]) > Infrastructure.Slots(level) ||
+                (uint)ledger.Equipment[i] > (version >= 14 ? 127 : 31) ||
+                ((ledger.Equipment[i] & Facility.Special) != 0 && Specialty.At(i) == null) ||
+                Infrastructure.Used(ledger.Equipment[i]) > Infrastructure.Slots(level) ||
                 (version < 6 && level == 3 && Network.Degree(i) <= 2) || ledger.At(i, true) > Network.Capacity(level))
                 throw Invalid();
             ledger.Levels[i] = level;
@@ -191,7 +212,7 @@ internal sealed class Ledger
     private void RequireSlot(Route route)
     {
         int full = FullStation(route);
-        if (full >= 0) throw new InvalidOperationException(Network.Stations[full].Short + "已满，请升级或暂停其他航线。");
+        if (full >= 0) throw new InvalidOperationException(Phrase(Network.Stations[full].Short, Tr("已满，请升级或暂停其他航线。")));
     }
 
     internal static void Upgrade(int id, int expectedLevel)
@@ -207,7 +228,7 @@ internal sealed class Ledger
         int day = GameAccount.Day;
         var current = Load(day);
         if (day != order.Day || current.Encode() != order.Source.Encode())
-            throw new InvalidOperationException("公司情况已变化，请重新查看方案。");
+            throw new InvalidOperationException(Tr("公司情况已变化，请重新查看方案。"));
         order.Apply(current, false);
         current.Commit(-order.Cost);
     }
@@ -227,7 +248,7 @@ internal sealed class Ledger
         Ledger current = Load(GameAccount.Day);
         var plot = current.Land.Plots[id];
         if (plot.Owned) return;
-        if (current.Land.Value(id) != quote) throw new InvalidOperationException("报价已变化，请重新确认。");
+        if (current.Land.Value(id) != quote) throw new InvalidOperationException(Tr("报价已变化，请重新确认。"));
         plot.Owned = true;
         current.Commit(-quote);
     }
@@ -236,8 +257,8 @@ internal sealed class Ledger
     {
         Ledger current = Load(GameAccount.Day);
         var plot = current.Land.Plots[id];
-        if (!plot.Owned || plot.Use != Use.Land || use == Use.Land || (uint)use >= Estate.Catalog.Length)
-            throw new InvalidOperationException("只能在自有空地上建设。");
+        if (!plot.Owned || plot.Use != Use.Land || !Specialty.Available(Estate.StationOf(id), use))
+            throw new InvalidOperationException(Tr("只能在自有空地上建设。"));
         plot.Use = use;
         plot.Remaining = plot.Project.Nights;
         current.Commit(-plot.Project.Cost);
@@ -248,8 +269,8 @@ internal sealed class Ledger
         Ledger current = Load(GameAccount.Day);
         var plot = current.Land.Plots[id];
         if (!plot.Owned) return;
-        if (plot.Remaining > 0) throw new InvalidOperationException("竣工后才可转售。");
-        if (current.Land.Sale(id) != quote) throw new InvalidOperationException("报价已变化，请重新确认。");
+        if (plot.Remaining > 0) throw new InvalidOperationException(Tr("竣工后才可转售。"));
+        if (current.Land.Sale(id) != quote) throw new InvalidOperationException(Tr("报价已变化，请重新确认。"));
         plot.Owned = false;
         current.Commit(quote);
     }

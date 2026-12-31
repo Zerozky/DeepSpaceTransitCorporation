@@ -27,15 +27,38 @@ internal sealed class ClassRoster
 
     internal void Move(int group, int kind, int amount)
     {
-        if (!CanMove(group, kind, amount)) throw new InvalidOperationException("没有可调整的飞船。");
+        if (!CanMove(group, kind, amount)) throw new InvalidOperationException(Tr("没有可调整的飞船。"));
         change[group, 0] -= amount;
         change[group, kind] += amount;
+    }
+
+    private int OriginalTier(int kind)
+    {
+        int tier = source.Fleet.Route(Route.Id).Prices.Index(kind);
+        if (tier >= 0) return tier;
+        int first = source.Lines[Route.Edge(0)].Fare;
+        for (int i = 1; i < Route.Path.Length - 1; i++)
+            if (source.Lines[Route.Edge(i)].Fare != first) return -1;
+        return first;
+    }
+
+    internal int Tier(int kind)
+    {
+        int index = Route.Prices.Index(kind);
+        return index >= 0 ? index : OriginalTier(kind);
+    }
+
+    internal void SetPrice(int kind, int tier)
+    {
+        int original = OriginalTier(kind);
+        var previous = source.Fleet.Route(Route.Id).Prices;
+        Route.Prices = Route.Prices.Set(kind, tier == original || tier == -1 ? previous.Index(kind) : tier);
     }
 
     internal Investment Quote()
     {
         var line = source.Fleet.Route(Route.Id);
-        if (line.Express == Route.Express && line.Limited == Route.Limited &&
+        if (line.Express == Route.Express && line.Limited == Route.Limited && line.Prices.Equals(Route.Prices) &&
             change[0, 1] == 0 && change[0, 2] == 0 && change[1, 1] == 0 && change[1, 2] == 0) return null;
 
         // Always rebuild from the original timetable. Cancelling out a pair
@@ -44,6 +67,7 @@ internal sealed class ClassRoster
         var target = plan.Route(line.Id);
         target.Express = Route.Express;
         target.Limited = Route.Limited;
+        target.Prices = Route.Prices;
         var pending = (int[,])change.Clone();
         int moved = 0;
         for (int i = plan.Ships.Count - 1; i >= 0; i--)
@@ -58,6 +82,6 @@ internal sealed class ClassRoster
             ship.Class = next;
             moved++;
         }
-        return Investment.QuickDispatch(source, day, plan, 0, $"{line.Name} · 调动 {moved} 艘 · 更新快车停站", "安排快慢车");
+        return Investment.QuickDispatch(source, day, plan, 0, Fmt($"{line.Name} · 调动 {moved} 艘 · 票价与停站"), Tr("安排快慢车"));
     }
 }

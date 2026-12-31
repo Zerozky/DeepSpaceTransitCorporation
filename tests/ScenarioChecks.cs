@@ -62,7 +62,7 @@ internal static partial class Program
             int fare = strategy == "discount" ? 0 : 4;
             for (int id = 0; id < 3; id++)
             {
-                var options = Investment.RouteOptions(Ledger.Load(1), 1, id);
+                var options = LegacyTracks.Options(Ledger.Load(1), 1, id);
                 Ledger.Invest(options.Single(o => o.Result.Lines[id].Fare == fare));
             }
         }
@@ -139,7 +139,7 @@ internal static partial class Program
                         Ledger.SetRunning(0, !state.Lines[0].Running);
                         break;
                     case 2:
-                        var choices = Investment.RouteOptions(state, day, 0);
+                        var choices = LegacyTracks.Options(state, day, 0);
                         var order = choices[rng.Next(choices.Count)];
                         if (Raw() != raw || cash != Cash()) throw new Exception("preview changed slot");
                         if (order.Cost > cash) break;

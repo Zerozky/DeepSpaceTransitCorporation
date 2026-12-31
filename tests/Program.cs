@@ -53,7 +53,8 @@ internal static partial class Program
         Check(id == "zeroz_deep_space_transit" && File.ReadAllBytes(dll).SequenceEqual(File.ReadAllBytes(mod.Location)) &&
               mod.GetName().Version.ToString(3) == manifest.Element("ModVersion").Value, "manifest, version and packaged assembly");
         var parsed = ModLoader.ParseManifestForTools(package, out var reason);
-        Check(parsed != null && parsed.ID == id, "native manifest parser " + reason);
+        Check(parsed != null && parsed.ID == id && parsed.GameVersions.SequenceEqual(new[] { "1.0.*" }),
+              "native manifest parser accepts the 1.0.* version family " + reason);
         var scan = ModScanner.Scan(new[] { dll }, System.IO.Directory.EnumerateFiles(Path.GetDirectoryName(typeof(PlayerStore).Assembly.Location), "*.dll").Select(Path.GetFileNameWithoutExtension), package, true);
         Console.WriteLine($"Game scan: methods={scan.MethodsScanned}, flags={scan.HardFlags.Count}, capabilities={string.Join(",",scan.Capabilities)}, error={scan.Error}");
         foreach (var f in scan.HardFlags) Console.WriteLine(f);
@@ -112,7 +113,7 @@ internal static partial class Program
 
         var single = Today();
         Report("01 weekday", single);
-        Check(Cash() == 0 && State().StartsWith(Ledger.CurrentVersion + "|11" + new string('0', 70) + "|0,4,1,0,0,0,1,-1,0,1,2,0|"), "exact funds and duplicate construction");
+        Check(Cash() == 0 && State().StartsWith(Ledger.BaseVersion + "|11" + new string('0', 70) + "|0,4,1,0,0,0,1,-1,0,1,2,0|"), "exact funds and duplicate construction");
         Check(Balanced(single) && single.Net > 0 && single.Transfers == 0 && single.Trips == single.Lines[0].Riders &&
               single.Revenue == (single.Trips * 16 + 50) / 100 && single.Expenses == 6, "direct passengers and actual receipts");
         var weekend = new Traffic(Read(), 6);
@@ -185,7 +186,7 @@ internal static partial class Program
         ExpectBlocked(() => LegacyTracks.Build(1), "full terminal blocks construction before charging");
         Ledger.Upgrade(0, 1);
         Ledger.Upgrade(0, 1);
-        Check(Cash() == 395 && State().StartsWith(Ledger.CurrentVersion + "|21" + new string('0', 70) + "|0,1,1,1,1,10,1,-1,0,1,2,0|"), "migration and stale upgrade confirmation");
+        Check(Cash() == 395 && State().StartsWith(Ledger.BaseVersion + "|21" + new string('0', 70) + "|0,1,1,1,1,10,1,-1,0,1,2,0|"), "migration and stale upgrade confirmation");
         var quote = new Traffic(Read(), 2, 1, 1);
         Check(!Read().Lines[1].Built && Read().Levels[2] == 0 && Cash() == 395, "preview cannot change ledger");
         LegacyTracks.Build(1);
@@ -239,7 +240,7 @@ internal static partial class Program
         Check(State() == "1|1|0|7|3" && Cash() == 100, "paused legacy slot remains untouched");
         Ledger.SetRunning(0, true);
         Sleep();
-        Check(State().StartsWith(Ledger.CurrentVersion + "|11" + new string('0', 70) + "|0,1,1,7,3,30,1,-1,0,1,2,0|") && Cash() == 100, "legacy resume preserves paid day and earnings");
+        Check(State().StartsWith(Ledger.BaseVersion + "|11" + new string('0', 70) + "|0,1,1,7,3,30,1,-1,0,1,2,0|") && Cash() == 100, "legacy resume preserves paid day and earnings");
 
         Reset(4, 259);
         const string old = "2|2110000000|0,1,1,3,3,30|1,3,1,3,1,14";
@@ -376,7 +377,7 @@ internal static partial class Program
         int oldPayout = Today().Payout;
         Check(oldPayout > 0 && Read().Land.Rent == 0 && State() == previous, "v0.3 read-only preview and no invented holdings");
         Ledger.Buy(0, 62);
-        Check(State().StartsWith(Ledger.CurrentVersion + "|") && Cash() == 170 && Read().Levels[2] == 2 &&
+        Check(State().StartsWith(Ledger.BaseVersion + "|") && Cash() == 170 && Read().Levels[2] == 2 &&
               Read().Lines[1].Frequency == 2 && Read().Lines.Sum(l => l.Earnings) == 82, "v0.3 migration preserves assets and earnings");
         Ledger.Buy(0, 62);
         Check(Cash() == 170 && Read().Land.Plots.Count(p => p.Owned) == 1, "duplicate buy cannot double charge");
@@ -536,7 +537,7 @@ internal static partial class Program
         Check(Read().History.Latest == null && Read().Land.TotalRent == 2 && Read().Lines[0].LastNet == 4 &&
               State() == legacy4, "v0.4 reduced timetable and property load without synthetic history");
         LegacyTracks.SetFrequency(0, 1);
-        Check(Read().Lines[0].LastNet == 4 && Read().History.Latest == null && State().StartsWith(Ledger.CurrentVersion + "|"),
+        Check(Read().Lines[0].LastNet == 4 && Read().History.Latest == null && State().StartsWith(Ledger.BaseVersion + "|"),
               "v0.6 still accepts prior reduced cost on an unsettled migrated line");
         var migrated = Today();
         Sleep();
@@ -556,7 +557,7 @@ internal static partial class Program
         Reset(2, 10000);
         const string legacy5 = "5|1100000000|0,1,1,1,1,8,1,87,8|1,0,0|106,106,100,100,100,100,100,100,100,100|H1|D1,0,87,0,0,0:1:87";
         ModHelper.SetModData(id, "company", legacy5);
-        Investment RouteOrder(int i, string prefix) => Investment.RouteOptions(Read(), StoreStation.GetDayCounter(), i)
+        Investment RouteOrder(int i, string prefix) => LegacyTracks.Options(Read(), StoreStation.GetDayCounter(), i)
             .Single(o => o.Name.StartsWith(prefix, StringComparison.Ordinal));
         Investment StationOrder(int i, string prefix) => Investment.StationOptions(Read(), StoreStation.GetDayCounter(), i)
             .Single(o => o.Name.StartsWith(prefix, StringComparison.Ordinal));
@@ -571,7 +572,7 @@ internal static partial class Program
               "three passenger price sensitivities and independent demand");
         Ledger.Invest(premium);
         ExpectBlocked(() => Ledger.Invest(cheap), "stale fare order");
-        Check(State().StartsWith(Ledger.CurrentVersion + "|") && Today().Payout == premium.Result.Payout &&
+        Check(State().StartsWith(Ledger.BaseVersion + "|") && Today().Payout == premium.Result.Payout &&
               Read().History.Latest.Lines[0].Rate == 16 && Cash() == 10000, "v0.5 fare history survives repricing");
         Sleep();
         Ledger.Invest(RouteOrder(0, "标准"));
@@ -735,7 +736,7 @@ internal static partial class Program
                     invested += work.Cost;
                 }
             int changed = d % 15;
-            var change = Investment.RouteOptions(Read(), d, changed).Where(o => o.Nights == 0).ToArray();
+            var change = LegacyTracks.Options(Read(), d, changed).Where(o => o.Nights == 0).ToArray();
             Ledger.Invest(change[d % change.Length]);
             var schedule = Today();
             before = Cash();
@@ -775,6 +776,9 @@ internal static partial class Program
         CheckLineOperations();
         CheckFleet(Sleep, Save, Restore);
         CheckClassRoster(Sleep, Save, Restore);
+        CheckFares(Sleep, Save, Restore);
+        CheckLocales();
+        CheckSpecialties(Sleep, Save, Restore);
         Network.Stations[8] = shipyard;
         Network.Stations[9] = frontier;
         CheckFirstService(Sleep, Save, Restore);

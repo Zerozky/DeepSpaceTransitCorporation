@@ -8,23 +8,25 @@ internal static class TransitArt
 {
     internal const int Pitch = 160, Width = Pitch * 8, Height = Pitch * 8;
     internal const int ShipStart = 16, PreviewStart = 22, Count = PreviewStart + 9;
-    private static Sprite[] sprites;
-    private static bool unavailable;
+    internal const int Buildings = Specialty.FirstSprite + 12, Wonders = Buildings + 4;
+    private static Sprite[] sprites, specialties;
+    private static bool unavailable, extraUnavailable;
 
     internal static int Stage(int level) => level >= 5 ? 2 : level >= 4 ? 1 : 0;
     internal static int Station(int id, int level)
     {
+        if (Specialty.At(id) is Specialty spec) return Specialty.FirstSprite + 3 * spec.Index + Stage(level);
         var site = Network.Stations[id];
         int family = site.Zone == "副中心" ? 1 : site.Hub ? 2 : 0;
         return family * 3 + Stage(level);
     }
 
     internal static int Property(Plot plot) => plot.Remaining > 0 ? 15 : Building(plot.Use);
-    internal static int Building(Use use) => 9 + (int)use;
+    internal static int Building(Use use) => use > Use.Shop ? Buildings + (int)use - (int)Use.Refinery : 9 + (int)use;
 
-    internal static byte[] ReadAtlas()
+    internal static byte[] ReadAtlas(string file = "Transit.png")
     {
-        using var stream = typeof(TransitArt).Assembly.GetManifestResourceStream("Transit.png");
+        using var stream = typeof(TransitArt).Assembly.GetManifestResourceStream(file);
         if (stream == null) return null;
         var bytes = new byte[stream.Length];
         for (int p = 0; p < bytes.Length;)
@@ -36,17 +38,20 @@ internal static class TransitArt
         return bytes;
     }
 
-    internal static Sprite Get(int index)
+    internal static Sprite Get(int index) => index < Count ? Load(index, false, ref sprites, ref unavailable)
+        : Load(index - Specialty.FirstSprite, true, ref specialties, ref extraUnavailable);
+
+    private static Sprite Load(int index, bool extra, ref Sprite[] cache, ref bool failed)
     {
-        if (unavailable) return null;
-        if (sprites != null && sprites[index] != null) return sprites[index];
+        if (failed) return null;
+        if (cache != null && cache[index] != null) return cache[index];
         var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-        var entries = new Sprite[Count];
+        var entries = new Sprite[extra ? 20 : Count];
         try
         {
-            var bytes = ReadAtlas();
+            var bytes = ReadAtlas(extra ? "Specialties.png" : "Transit.png");
             if (bytes == null || !ImageConversion.LoadImage(texture, bytes, true) ||
-                texture.width != Width || texture.height != Height) return null;
+                texture.width != (extra ? 1024 : Width) || texture.height != Height) return null;
             texture.name = "Deep Space Transit";
             texture.hideFlags = HideFlags.HideAndDontSave;
             texture.wrapMode = TextureWrapMode.Clamp;
@@ -54,11 +59,13 @@ internal static class TransitArt
             for (int i = 0; i < entries.Length; i++)
             {
                 var (x, y, w, h) = Cell(i);
-                var rect = new Rect(x * Pitch + w * 2, Height - (y + h) * Pitch + h * 2, w * 156, h * 156);
+                int tile = i < 12 ? i % 3 * 4 + i / 3 : i;
+                var rect = extra ? new Rect(tile % 4 * 256 + 4, Height - (tile / 4 + 1) * 256 + 4, 248, 248) :
+                    new Rect(x * Pitch + w * 2, Height - (y + h) * Pitch + h * 2, w * 156, h * 156);
                 entries[i] = Sprite.Create(texture, rect, new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect);
                 entries[i].hideFlags = HideFlags.HideAndDontSave;
             }
-            sprites = entries;
+            cache = entries;
             return entries[index];
         }
         catch (System.Exception ex)
@@ -68,9 +75,9 @@ internal static class TransitArt
         }
         finally
         {
-            if (sprites != entries)
+            if (cache != entries)
             {
-                unavailable = true;
+                failed = true;
                 foreach (var sprite in entries) if (sprite != null) Object.Destroy(sprite);
                 Object.Destroy(texture);
             }
@@ -131,8 +138,8 @@ public sealed partial class TransitPanel
 
     private void StationPicture(int slot, int x, int y, int size)
     {
-        int index = size > 156 ? TransitArt.PreviewStart + slot : slot;
-        if (!Picture(index, x, y, size)) Glyph(TransitGlyph.Wind + slot, x, y, size, Blue);
+        int index = slot < 9 && size > 156 ? TransitArt.PreviewStart + slot : slot;
+        if (!Picture(index, x, y, size)) Glyph(TransitGlyph.Wind + slot % 9, x, y, size, Blue);
     }
 
     private void RouteScene(int a, int b, int x, int y, int width, int height, int color, int model = -1, int grade = 1)

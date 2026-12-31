@@ -52,7 +52,7 @@ public sealed class ModEntry : IMod
             if (panel != null)
             {
                 panel.Close();
-                if (paid > 0) log.Log($"第 {StoreStation.GetDayCounter()} 天已结算 +{paid}，余额 {PlayerStore.Instance.GetCash()}");
+                if (paid > 0) log.Log(Fmt($"第 {StoreStation.GetDayCounter()} 天已结算 +{paid}，余额 {PlayerStore.Instance.GetCash()}"));
             }
         }
         catch (Exception ex) { log.Error(ex); }

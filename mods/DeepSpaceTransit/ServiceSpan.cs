@@ -25,10 +25,10 @@ internal readonly struct ServiceSpan : IEquatable<ServiceSpan>
         return span;
     }
 
-    internal string Title(Itinerary line) => Full ? "全程" :
+    internal string Title(Itinerary line) => Full ? Tr("全程") :
         Network.Stations[line.Path[First]].Short + " — " + Network.Stations[line.Path[Last]].Short;
 
-    internal string Description(Itinerary line) => Full ? "全程运行" : "区间往返 · " + Title(line);
+    internal string Description(Itinerary line) => Full ? Tr("全程运行") : Tr("区间往返 · ") + Title(line);
 
     internal Itinerary Service(Itinerary line)
     {
@@ -39,7 +39,7 @@ internal readonly struct ServiceSpan : IEquatable<ServiceSpan>
         int mask = (1 << (path.Length - 1)) - 2;
         return new Itinerary
         {
-            Id = line.Id, Name = line.Name, Color = line.Color, Paused = line.Paused,
+            Id = line.Id, Name = line.StoredName, Color = line.Color, Paused = line.Paused, Prices = line.Prices,
             Path = path, Express = (line.Express >> First) & mask, Limited = (line.Limited >> First) & mask
         };
     }
@@ -51,7 +51,7 @@ internal readonly struct ServiceSpan : IEquatable<ServiceSpan>
         int start = Array.IndexOf(next.Path, previous.Path[First]);
         int end = Array.LastIndexOf(next.Path, previous.Path[Last]);
         if (start < 0 || end <= start || (start == 0 && end == next.Path.Length - 1))
-            throw new InvalidOperationException($"线路变更会移除区间「{Title(previous)}」，请先更改往返区间或恢复全程。");
+            throw new InvalidOperationException(Fmt($"线路变更会移除区间「{Title(previous)}」，请先更改往返区间或恢复全程。"));
         return Between(next, start, end);
     }
 

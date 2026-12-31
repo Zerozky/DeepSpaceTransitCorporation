@@ -15,7 +15,7 @@ internal sealed partial class Investment
     private readonly int[] construction;
     internal int TrackCount => construction.Length;
 
-    private Investment(Ledger source, int day, string name, string detail, int cost,
+    internal Investment(Ledger source, int day, string name, string detail, int cost,
                        Action<Ledger> action = null, int[] tracks = null)
     {
         Source = source;
@@ -37,8 +37,8 @@ internal sealed partial class Investment
         if (TrackCount == 1)
         {
             var flow = Result.Lines[construction[0]];
-            Detail = flow.Capacity == 0 ? detail + " · 停运" :
-                $"{detail} · 排班 {flow.Capacity} 座 · 航段 {flow.Cost}/日";
+            Detail = flow.Capacity == 0 ? detail + Tr(" · 停运") :
+                Fmt($"{detail} · 排班 {flow.Capacity} 座 · 航段 {flow.Cost}/日");
         }
         copy.Land.Advance(Result, day);
         TomorrowRent = copy.Land.Rent;
@@ -51,7 +51,7 @@ internal sealed partial class Investment
         {
             var line = ledger.Lines[id];
             if (!line.Built || line.Remaining != 0 || line.Grade != Source.Lines[id].Grade)
-                throw new InvalidOperationException("航道状态已变化，请重新查看报价。");
+                throw new InvalidOperationException(Tr("航道状态已变化，请重新查看报价。"));
             if (completed) line.Grade++;
             else line.Remaining = Infrastructure.Nights(line.Grade);
         }
@@ -78,7 +78,7 @@ internal sealed partial class Investment
     internal static Investment Construct(Ledger source, int day, int id)
     {
         if (source.Lines[id].Built) throw Ledger.Invalid();
-        return new Investment(source, day, "建设航线", "含简易站，须另行配船", Network.Routes[id].Cost,
+        return new Investment(source, day, Tr("建设航线"), Tr("含简易站，须另行配船"), Network.Routes[id].Cost,
             l => l.OpenLine(id, day));
     }
 
@@ -87,7 +87,7 @@ internal sealed partial class Investment
         if (!source.CanUpgrade(id)) throw Ledger.Invalid();
         int level = source.Levels[id];
         var mask = source.Equipment[id];
-        string detail = $"{Network.Capacity(level + 1)} 席 · 吞吐 {Infrastructure.Capacity(level + 1, mask)} · 设施 {Infrastructure.Slots(level + 1)} 槽";
+        string detail = Fmt($"{Network.Capacity(level + 1)} 席 · 吞吐 {Infrastructure.Capacity(level + 1, mask)} · 设施 {Infrastructure.Slots(level + 1)} 槽");
         return new Investment(source, day, Infrastructure.Terminals[level + 1], detail,
             Network.UpgradeCost(level), l => l.Levels[id]++);
     }
@@ -120,7 +120,7 @@ internal sealed partial class Investment
             if (CanBuild(track) && track.Grade < targetGrade && !tracks.Contains(id)) tracks.Add(id);
         }
         if (tracks.Count == 0) return null;
-        return new Investment(source, day, "整线升级", $"{line.Name} · {tracks.Count} 段各升一级", 0,
+        return new Investment(source, day, Tr("整线升级"), Fmt($"{line.Name} · {tracks.Count} 段各升一级"), 0,
             tracks: tracks.ToArray());
     }
 
@@ -139,14 +139,7 @@ internal sealed partial class Investment
         {
             int target = line.Grade + 1;
             options.Add(new Investment(source, day, Infrastructure.Tracks[target],
-                $"{Infrastructure.Minutes(edge, target)} 分 · 自营 {Traffic.Slots(target)} 班", 0, tracks: new[] { id }));
-        }
-        for (int i = 0; i < Infrastructure.Fares.Length; i++)
-        {
-            int fare = i;
-            if (fare == line.Fare) continue;
-            options.Add(new Investment(source, day, $"{Infrastructure.Fares[fare]}票  {Infrastructure.Percent[fare]}%",
-                $"每百人 {Infrastructure.Rate(edge, fare)} 点 · 只调整本线", 0, l => l.Lines[id].Fare = fare));
+                Fmt($"{Infrastructure.Minutes(edge, target)} 分 · 自营 {Traffic.Slots(target)} 班"), 0, tracks: new[] { id }));
         }
         return options;
     }
@@ -158,14 +151,17 @@ internal sealed partial class Investment
         if (level == 0) return options;
         var mask = source.Equipment[id];
         if (source.CanUpgrade(id)) options.Add(Expand(source, day, id));
-        foreach (var item in Infrastructure.Facilities)
+        foreach (var item in Infrastructure.Facilities) Offer(item);
+        if (Specialty.At(id) is Specialty industry) Offer(industry.Upgrade);
+        return options;
+
+        void Offer(Improvement item)
         {
             bool remove = (mask & item.Kind) != 0;
-            if (!remove && Infrastructure.Used(mask) >= Infrastructure.Slots(level)) continue;
-            options.Add(new Investment(source, day, (remove ? "拆除" : "") + item.Name,
-                remove ? "释放一槽，拆除不退款" : $"{item.Effect} · 维护 {item.Maintenance}/日",
+            if (!remove && Infrastructure.Used(mask) >= Infrastructure.Slots(level)) return;
+            options.Add(new Investment(source, day, remove ? Phrase(Tr("拆除"), item.Name) : item.Name,
+                remove ? Tr("释放一槽，拆除不退款") : Fmt($"{item.Effect} · 维护 {item.Maintenance}/日"),
                 remove ? 0 : item.Price, l => l.Equipment[id] ^= item.Kind));
         }
-        return options;
     }
 }

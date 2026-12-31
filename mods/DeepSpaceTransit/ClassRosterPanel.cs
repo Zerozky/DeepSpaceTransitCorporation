@@ -5,7 +5,7 @@ namespace DeepSpaceTransit;
 
 public sealed partial class TransitPanel
 {
-    private const int ServiceRows = 8;
+    private const int ServiceRows = 6;
 
     private void StartServices(Itinerary line)
     {
@@ -29,9 +29,9 @@ public sealed partial class TransitPanel
     {
         var stops = services.Route;
         int length = stops.Path.Length;
-        Label(16, 93, 267, 32, "停站表", White, 19);
-        Label(222, 93, 402, 32, "点急行、特急下的按钮切换停靠或通过", Dim, 15, TextAlignmentOptions.MidlineRight);
-        Label(28, 128, 177, 25, "沿线车站", Dim, 14);
+        Label(16, 93, 267, 32, Tr("停站表"), White, 19);
+        Label(222, 93, 402, 32, Tr("点急行、特急下的按钮切换停靠或通过"), Dim, 15, TextAlignmentOptions.MidlineRight);
+        Label(28, 128, 177, 25, Tr("沿线车站"), Dim, 14);
         for (int k = 0; k < 3; k++)
             Label(213 + 138 * k, 128, 130, 25, Fleet.Classes[k], k == 0 ? Dim : k == 1 ? Blue : Gold, 15, TextAlignmentOptions.Midline);
         int start = servicePage * ServiceRows;
@@ -48,24 +48,37 @@ public sealed partial class TransitPanel
                 bool calls = stops.Calls(i, k);
                 bool fixedStop = end || k == 0;
                 int color = fixedStop ? Dim : calls ? Ink : Blue;
-                if (fixedStop) Label(x, y, 130, 29, end ? "必停" : "停靠", color, 14, TextAlignmentOptions.Midline);
-                else Button(x, y + 1, 130, 27, calls ? "停靠" : "通过", () =>
+                if (fixedStop) Label(x, y, 130, 29, end ? Tr("必停") : Tr("停靠"), color, 14, TextAlignmentOptions.Midline);
+                else Button(x, y + 1, 130, 27, calls ? Tr("停靠") : Tr("通过"), () =>
                 {
-                    if (!stops.ToggleCall(index, kind)) { Draw(notice: "环线的急行和特急各需保留一个中途停靠站。"); return; }
+                    if (!stops.ToggleCall(index, kind)) { Draw(notice: Tr("环线的急行和特急各需保留一个中途停靠站。")); return; }
                     RefreshServices();
                 }, calls ? Teal : Tile, color, 15);
                 Glyph(calls ? TransitGlyph.Call : TransitGlyph.Pass, x + 15, y + 7, 15, color);
             }
         }
-        Label(16, 408, 468, 30, "普通班次每站停靠，区间船在自己的起终点必停。", Dim, 14);
-        Pager(499, 410, servicePage, (length + ServiceRows - 1) / ServiceRows, p => { servicePage = p; Draw(); });
+        Label(16, 341, 465, 26, Tr("本线票价 · 相对各班次标准票价"), Gold, 15);
+        Pager(499, 341, servicePage, (length + ServiceRows - 1) / ServiceRows, p => { servicePage = p; Draw(); });
 
-        Label(654, 56, 280, 32, "安排快慢车", White, 20);
-        Label(654, 94, 54, 26, "船数", Dim, 14);
+        for (int k = 0; k < 3; k++)
+        {
+            int kind = k, x = 12 + k * 207;
+            int tier = services.Tier(k);
+            void Price(int value) { services.SetPrice(kind, value); RefreshServices(); }
+            Surface(x, 370, 201, 39, Grid);
+            Label(x + 4, 373, 55, 31, Fleet.Classes[k], White, 14, TextAlignmentOptions.Midline);
+            if (tier != 0) Button(x + 60, 374, 32, 31, "−", () => Price(tier < 0 ? 1 : tier - 1), Tile, Blue);
+            string value = tier < 0 ? Tr("分段") : Infrastructure.Percent[tier] + "%";
+            Button(x + 94, 374, 68, 31, value, () => Price(-1), Panel, tier == 2 ? White : Gold, 15);
+            if (tier < 4) Button(x + 165, 374, 32, 31, "+", () => Price(tier < 0 ? 3 : tier + 1), Tile, Teal);
+        }
+        Label(16, 411, 609, 28, Tr("点百分比撤回调价。普通每站停，区间船起终点必停。"), Dim, 14);
+        Label(654, 56, 280, 32, Tr("安排快慢车"), White, 20);
+        Label(654, 94, 54, 26, Tr("船数"), Dim, 14);
         for (int group = 0; group < 2; group++)
         {
             int x = 707 + group * 116, column = group;
-            Label(x, 94, 110, 26, group == 0 ? "全程" : "区间", group == 0 ? Blue : Teal, 15, TextAlignmentOptions.Midline);
+            Label(x, 94, 110, 26, group == 0 ? Tr("全程") : Tr("区间"), group == 0 ? Blue : Teal, 15, TextAlignmentOptions.Midline);
             for (int k = 0; k < 3; k++)
             {
                 int y = 126 + k * 40, kind = k;
@@ -83,20 +96,21 @@ public sealed partial class TransitPanel
                 Step(x + 80, 1, "+");
             }
         }
-        Label(654, 244, 282, 46, "＋ 从普通班次调入，− 调回普通。\n优先调整新船，往返区间不变。", Dim, 14);
+        Label(654, 244, 282, 46, Tr("＋ 从普通班次调入，− 调回普通。\n优先调整新船，往返区间不变。"), Dim, 14);
         void Metric(int y, string title, int before, int after)
         {
             Label(654, y, 95, 32, title, Dim, 14);
             Label(745, y, 189, 32, lineOrder == null ? $"{before:N0}" : $"{before:N0} → {after:N0}",
                 after < before ? Coral : Teal, 16, TextAlignmentOptions.MidlineRight);
         }
-        Metric(305, "全网送达", traffic.Dispatch ? traffic.Trips : 0, plan.Dispatch ? plan.Trips : 0);
-        Metric(340, "今晚入账", traffic.Payout, plan.Payout);
+        Metric(281, Tr("出行需求"), traffic.Demand, plan.Demand);
+        Metric(312, Tr("全网送达"), traffic.Dispatch ? traffic.Trips : 0, plan.Dispatch ? plan.Trips : 0);
+        Metric(343, Tr("今晚入账"), traffic.Payout, plan.Payout);
         DispatchConfirm(lineOrder);
         string warning = notice.Length > 0 ? notice : DispatchWarning(line, plan);
         Label(16, 447, 925, 32, warning.Length > 0 ? warning :
-            line.Paused ? "线路已暂停，恢复运营后按新班次发船。" :
-            !ledger.Fleet.Ships.Exists(v => v.Line == line.Id) ? "本线尚未配船。可先设置停站，再到「配备飞船」派船。" :
-            "如需指定某艘飞船，请到「本线飞船」选择船号。", warning.Length > 0 ? Gold : Dim, 15);
+            line.Paused ? Tr("线路已暂停，恢复运营后按新班次发船。") :
+            !ledger.Fleet.Ships.Exists(v => v.Line == line.Id) ? Tr("本线尚未配船。可先设置停站，再到「配备飞船」派船。") :
+            Tr("调价只影响本线。通勤和购物客对票价更敏感，涨价可能让乘客改道或放弃出行。"), warning.Length > 0 ? Gold : Dim, 15);
     }
 }

@@ -2,7 +2,12 @@ namespace DeepSpaceTransit;
 
 internal sealed class Station
 {
-    internal readonly string Name, Short, Industry;
+    private readonly string name, label;
+    internal readonly string IndustryKey;
+    internal string Short => Tr(label);
+    internal string Name => !Words.Chinese && name == label + "站" ? StopName : Tr(name);
+    internal string StopName => Words.UsesStationSuffix ? Short + Tr("站") : Short;
+    internal string Industry => Tr(IndustryKey);
     internal bool Hub => Zone == "内环" || Zone == "副中心";
     internal readonly string Zone;
     internal readonly int X, Y, Population, Jobs, Prosperity, LandPrice;
@@ -11,9 +16,9 @@ internal sealed class Station
                      int population, int jobs, int prosperity, int landPrice, string zone = "内环")
     {
         Zone = zone;
-        Name = name;
-        Short = label;
-        Industry = industry;
+        this.name = name;
+        this.label = label;
+        IndustryKey = industry;
         X = x;
         Y = y;
         Population = population;

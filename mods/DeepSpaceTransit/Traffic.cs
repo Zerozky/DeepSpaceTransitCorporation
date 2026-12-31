@@ -8,9 +8,10 @@ internal sealed class LineFlow
     internal int Grade, Fare, Frequency, Capacity, Riders, Blocked, Cost, Rate, Minutes;
     internal bool Manual;
     internal int Departures;
-    internal int Express, Limited;
+    internal int Express, Limited, FareAdjustment;
+    internal FareMix Mix;
     internal int Revenue => ((Riders - Express - Limited) * Rate + Express * Traffic.ServiceRate(Rate, 1) +
-        Limited * Traffic.ServiceRate(Rate, 2) + 50) / 100;
+        Limited * Traffic.ServiceRate(Rate, 2) + FareAdjustment + 50) / 100;
     internal int Net => Revenue - Cost;
 }
 
@@ -108,10 +109,12 @@ internal sealed partial class Traffic
         if (rides.Count > 128) pairs = new DirectIndex(rides, n);
         FindPaths();
         Allocate();
-        foreach (var stop in Stops)
+        for (int i = 0; i < Stops.Length; i++)
         {
+            var stop = Stops[i];
             if (!stop.Active) continue;
             if ((stop.Facilities & Facility.Shops) != 0) Retail += Infrastructure.ShopRevenue(stop.Used);
+            if ((stop.Facilities & Facility.Special) != 0) Maintenance += Specialty.At(i).Upgrade.Maintenance;
             foreach (var item in Infrastructure.Facilities)
                 if ((stop.Facilities & item.Kind) != 0) Maintenance += item.Maintenance;
         }
@@ -270,6 +273,11 @@ internal sealed partial class Traffic
                     int price = cost[purpose][a, b];
                     double reach = 32.0 / (12 + price);
                     double scale = Intercity(from.Population) / 1000.0 * reach * reach;
+                    // Ground feeders grow demand, never free capacity or free flights.
+                    if ((origin.Facilities & Facility.Bus) != 0) scale *= 1.15;
+                    if ((Stops[b].Facilities & Facility.Special) != 0 &&
+                        Specialty.At(b) is Specialty specialty && specialty.Purpose == purpose)
+                        scale *= 1 + specialty.Bonus / 100.0;
                     if (purpose == 0 && from.Focus == Use.Housing) scale *= 1.08;
                     if (purpose + 2 == (int)to.Focus) scale *= 1.12;
                     int count = (int)(scale * attraction + 0.5);
@@ -351,6 +359,11 @@ internal sealed partial class Traffic
                 flow.Riders++;
                 if (run.Ship?.Class == 1) flow.Express++;
                 if (run.Ship?.Class == 2) flow.Limited++;
+                if (run.Tier >= 0 && run.Tier != flow.Fare)
+                {
+                    (flow.Mix ??= new FareMix()).Add(run.Ship.Class, run.Tier);
+                    flow.FareAdjustment += run.Fares[i] - ServiceRate(flow.Rate, run.Ship.Class);
+                }
                 run.Receipts += run.Fares[i];
                 dirty |= ++run.Used[i] == run.Quota[i];
             }

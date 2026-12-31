@@ -4,6 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../../mods/DeepSpaceTransit/Languages/*.tsv" LogicalName="%(Filename).tsv" />
     <Compile Include="../../mods/DeepSpaceTransit/*.cs"
              Exclude="../../mods/DeepSpaceTransit/*Panel.cs;../../mods/DeepSpaceTransit/FleetEditor.cs;../../mods/DeepSpaceTransit/RailArt.cs;../../mods/DeepSpaceTransit/ModEntry.cs;../../mods/DeepSpaceTransit/GameAccount.cs" />
     <Compile Include="../SpanChecks.cs;../HistoryChecks.cs;../TransactionChecks.cs;../LegacyTracks.cs" />

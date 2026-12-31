@@ -166,7 +166,7 @@ internal static partial class Program
         var developed = Read();
         var unchanged = State();
         var initial = developed.Land.Region.Towns[0].Residents;
-        var preview = Investment.RouteOptions(developed, StoreStation.GetDayCounter(), 0).First();
+        var preview = Investment.StationOptions(developed, StoreStation.GetDayCounter(), 0).First();
         Check(preview.Result.Demand > 0 && unchanged == State() && developed.Land.Region.Towns[0].Residents == initial,
             "investment copy has no effect on city or treasury");
         Check(developed.Land.Region.Towns.Any(t => t.Offices > 0) && developed.Land.Region.Towns.Any(t => t.Homes > 0) &&

@@ -55,7 +55,7 @@ internal sealed class QuickRoster
 
     internal void Move(int model, int delta)
     {
-        if (!CanMove(model, delta)) throw new InvalidOperationException("无法继续调整配船数量。");
+        if (!CanMove(model, delta)) throw new InvalidOperationException(Tr("无法继续调整配船数量。"));
         var pending = (int[])changes.Clone();
         pending[model] += delta;
         var fleet = source.Fleet.Copy();
@@ -90,7 +90,7 @@ internal sealed class QuickRoster
                 }
             int bought = fleet.NextShip - source.Fleet.NextShip;
             order = Investment.QuickDispatch(source, day, fleet, cost,
-                $"{fleet.Route(Line).Name} · 调入 {reused} · 新购 {bought} · 归港 {returned}");
+                Fmt($"{fleet.Route(Line).Name} · 调入 {reused} · 新购 {bought} · 归港 {returned}"));
         }
         Show(fleet);
         changes[model] += delta;
@@ -103,8 +103,8 @@ internal sealed class QuickRoster
 
 internal sealed partial class Investment
 {
-    internal static Investment QuickDispatch(Ledger source, int day, Fleet plan, int cost, string detail, string name = "调整配船") =>
-        new(source, day, name, detail, cost, ledger =>
+    internal static Investment QuickDispatch(Ledger source, int day, Fleet plan, int cost, string detail, string name = null) =>
+        new(source, day, name ?? Tr("调整配船"), detail, cost, ledger =>
         {
             ledger.Fleet = plan.Copy();
             ledger.Fleet.Validate(ledger, day);

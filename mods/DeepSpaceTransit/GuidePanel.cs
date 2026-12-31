@@ -123,24 +123,24 @@ public sealed partial class TransitPanel
         Glow(327, 192, 480, 154, 0x246484);
         Label(36, 68, 550, 40, edge.Name, White, 25);
         RouteScene(edge.A, edge.B, 42, 119, 552, 110, Teal, 0);
-        Label(36, 246, 550, 29, $"普通往返    /    {ship.Name}    ·    每班 {ship.Seats} 座", Blue);
+        Label(36, 246, 550, 29, Fmt($"普通往返    /    {ship.Name}    ·    每班 {ship.Seats} 座"), Blue);
         Label(36, 296, 550, 32, next.Dispatch
-            ? $"预计送达 {next.Trips:N0} 人    ·    运输净额 {Signed(next.Net)} 点"
-            : "目前预计停班，建议先检查运营成本。", next.Dispatch ? White : Gold, 19);
-        Label(36, 334, 550, 30, $"今晚全公司预计入账 {Signed(next.Payout)} 点，入睡时结算。", Teal, 17);
-        Label(36, 380, 550, 36, "明天按 Home，在「数据中心 → 收支」查看日报。", Dim);
+            ? Fmt($"预计送达 {next.Trips:N0} 人    ·    运输净额 {Signed(next.Net)} 点")
+            : Tr("目前预计停班，建议先检查运营成本。"), next.Dispatch ? White : Gold, 19);
+        Label(36, 334, 550, 30, Fmt($"今晚全公司预计入账 {Signed(next.Payout)} 点，入睡时结算。"), Teal, 17);
+        Label(36, 380, 550, 36, Tr("明天按 Home，在「数据中心 → 收支」查看日报。"), Dim);
 
-        Label(656, 65, 268, 36, "首航方案", White, 21);
-        Label(656, 113, 273, 28, $"铺线及两座简易站    {edge.Cost} 点", Blue);
-        Label(656, 148, 273, 28, $"{ship.Name} 1 艘    {ship.Price} 点", Blue);
+        Label(656, 65, 268, 36, Tr("首航方案"), White, 21);
+        Label(656, 113, 273, 28, Fmt($"铺线及两座简易站    {edge.Cost} 点"), Blue);
+        Label(656, 148, 273, 28, Fmt($"{ship.Name} 1 艘    {ship.Price} 点"), Blue);
         Box(656, 192, 274, 1, Planned);
-        Label(656, 202, 275, 36, $"合计支出  {order.Cost:N0} 点", Gold, 20);
+        Label(656, 202, 275, 36, Fmt($"合计支出  {order.Cost:N0} 点"), Gold, 20);
         long left = (long)balance - order.Cost;
-        Label(656, 245, 275, 35, left < 0 ? $"还差 {-left:N0} 点" : $"当铺将剩余 {left:N0} 点", left < 0 ? Coral : White, 17);
-        Label(656, 281, 278, 31, left < 0 ? "攒够信用点再来，尚未扣款。" : "与当铺共用余额，请留好进货款。", Dim, 15);
+        Label(656, 245, 275, 35, left < 0 ? Fmt($"还差 {-left:N0} 点") : Fmt($"当铺将剩余 {left:N0} 点"), left < 0 ? Coral : White, 17);
+        Label(656, 281, 278, 31, left < 0 ? Tr("攒够信用点再来，尚未扣款。") : Tr("与当铺共用余额，请留好进货款。"), Dim, 15);
         if (left >= 0)
-            Button(654, 324, 280, 42, $"确认支付 {order.Cost:N0} 点并开通", () => Act(() => Ledger.Invest(order)), Gold, Ink, 17);
-        Button(654, 380, 280, 40, "返回指南", () => Draw());
+            Button(654, 324, 280, 42, Fmt($"确认支付 {order.Cost:N0} 点并开通"), () => Act(() => Ledger.Invest(order)), Gold, Ink, 17);
+        Button(654, 380, 280, 40, Tr("返回指南"), () => Draw());
     }
 
     private void DrawGuide(Investment proposal, string notice)
@@ -148,7 +148,7 @@ public sealed partial class TransitPanel
         if (proposal != null)
         {
             if (proposal.Source == ledger && proposal.Day == day) { DrawFirstService(proposal); return; }
-            notice = "公司情况已变化，请重新查看首航方案。";
+            notice = Tr("公司情况已变化，请重新查看首航方案。");
         }
         if (notice.Length > 0) Label(16, 447, 925, 32, notice, Gold);
         var fleet = ledger.Fleet;
@@ -192,7 +192,7 @@ public sealed partial class TransitPanel
         StationScene(TransitArt.Station(district, traffic.Areas[district].Level), 466, 269, 274, 194);
         Picture(TransitArt.ShipStart + (starting || launching ? 0 : 1), -6, 116, 170);
         Glyph(TransitGlyph.Spark, 36, 72, 18, Gold);
-        Label(64, 65, 246, 32, starting ? "新手起步" : "今日建议", Teal, 16);
+        Label(64, 65, 246, 32, starting ? Tr("新手起步") : Tr("今日建议"), Teal, 16);
         void Suggest(string title, string reason, string action, Action open)
         {
             Label(36, 287, 570, 42, title, White, 26);
@@ -200,64 +200,64 @@ public sealed partial class TransitPanel
             Button(36, 376, 245, 43, action, open, Teal, Ink, 18);
         }
         if (offer)
-            Suggest("开通第一条航线", $"{starter.Name}    铺线 {starter.Cost} 点   ·   首船 {price} 点", "查看首航方案",
+            Suggest(Tr("开通第一条航线"), Fmt($"{starter.Name}    铺线 {starter.Cost} 点   ·   首船 {price} 点"), Tr("查看首航方案"),
                 () => PreviewFleet(() => Investment.FirstService(ledger, day)));
         else if (fresh)
-            Suggest("为闲置船开线", $"{starter.Name}    铺线 {starter.Cost} 点，开通后可调配已有飞船。", "查看铺线费用", Start);
+            Suggest(Tr("为闲置船开线"), Fmt($"{starter.Name}    铺线 {starter.Cost} 点，开通后可调配已有飞船。"), Tr("查看铺线费用"), Start);
         else if (suspended)
-            Suggest("今日预计停班", $"净租抵扣后还差 {-traffic.Net - traffic.Rent:N0} 点，今日只收租金", "检查运输收支", () => Navigate(Page.Flow));
+            Suggest(Tr("今日预计停班"), Fmt($"净租抵扣后还差 {-traffic.Net - traffic.Rent:N0} 点，今日只收租金"), Tr("检查运输收支"), () => Navigate(Page.Flow));
         else if (waiting != null)
-            Suggest("为线路配船", waiting.Name + (fleet.Ships.Exists(s => s.Model == 0 && s.Line == 0)
-                ? "    优先调入闲置小型接驳船，无需购船" : $"    小型接驳船 {price} 点"), "安排第一艘船", () => QuoteFirstShip(waiting.Id));
+            Suggest(Tr("为线路配船"), waiting.Name + (fleet.Ships.Exists(s => s.Model == 0 && s.Line == 0)
+                ? Tr("    优先调入闲置小型接驳船，无需购船") : Fmt($"    小型接驳船 {price} 点")), Tr("安排第一艘船"), () => QuoteFirstShip(waiting.Id));
         else if (launching)
-            Suggest("已开通，今晚自动运营", $"预计送达 {traffic.Trips:N0} 人，入睡结算后到「数据中心 → 收支」查账。",
-                "查看线路调度", () => ManageLine(active.Id));
+            Suggest(Tr("已开通，今晚自动运营"), Fmt($"预计送达 {traffic.Trips:N0} 人，入睡结算后到「数据中心 → 收支」查账。"),
+                Tr("查看线路调度"), () => ManageLine(active.Id));
         else if (blocks.Count > 0)
         {
             var block = blocks[0];
             int id = block.id;
             if (block.stop)
-                Suggest(Network.Stations[id].Short + "站吞吐已满", $"预计流失 {block.lost:N0} 人", "查看车站设施", () => Locate(id));
+                Suggest(Phrase(Network.Stations[id].Short, Tr("站吞吐已满")), Fmt($"预计流失 {block.lost:N0} 人"), Tr("查看车站设施"), () => Locate(id));
             else
             {
                 var edge = Network.Routes[id];
                 int line = Congestion.Service(traffic, id);
-                Suggest($"该航段预计有 {block.lost:N0} 人未登船", edge.Name + "    航段运力不足",
-                    line > 0 ? "调配运力" : "查看航段", () => { if (line > 0) ManageLine(line, edge: id); else Locate(edge.A, id); });
+                Suggest(Fmt($"该航段预计有 {block.lost:N0} 人未登船"), edge.Name + Tr("    航段运力不足"),
+                    line > 0 ? Tr("调配运力") : Tr("查看航段"), () => { if (line > 0) ManageLine(line, edge: id); else Locate(edge.A, id); });
             }
         }
         else if (fleet.Routes.Count == 0)
-            Suggest("规划运营线路", "可沿已建航道选站配船", "规划线路", Start);
+            Suggest(Tr("规划运营线路"), Tr("可沿已建航道选站配船"), Tr("规划线路"), Start);
         else if (active == null)
-            Suggest("当前没有排班", "检查暂停的线路与沿线航段", "检查线路", () => ManageLine(fleet.Routes[0].Id));
+            Suggest(Tr("当前没有排班"), Tr("检查暂停的线路与沿线航段"), Tr("检查线路"), () => ManageLine(fleet.Routes[0].Id));
         else
-            Suggest("当前运力充足", $"预计送达 {traffic.Trips:N0} 人    入账 +{traffic.Payout:N0} 点", "查看经营数据", () => Navigate(Page.Data));
+            Suggest(Tr("当前运力充足"), Fmt($"预计送达 {traffic.Trips:N0} 人    入账 +{traffic.Payout:N0} 点"), Tr("查看经营数据"), () => Navigate(Page.Data));
 
-        Label(656, 60, 168, 38, offer ? "其他起步方式" : starting ? "起步清单" : "经营速览", White, 19);
-        Label(851, 62, 88, 34, "入睡结算", Dim, 14);
+        Label(656, 60, 168, 38, offer ? Tr("其他起步方式") : starting ? Tr("起步清单") : Tr("经营速览"), White, 19);
+        Label(851, 62, 88, 34, Tr("入睡结算"), Dim, 14);
         if (offer)
         {
-            GuideTile(0, 4, "单独铺线", "手动选站，另配船", Start);
-            GuideTile(1, 8, "浏览星图", "从新希望出发", () => Locate(starter.A));
-            GuideTile(2, TransitArt.Building(Use.Housing), "先买地", "查看沿线地块", () => Locate(district, estate: true));
+            GuideTile(0, 4, Tr("单独铺线"), Tr("手动选站，另配船"), Start);
+            GuideTile(1, 8, Tr("浏览星图"), Tr("从新希望出发"), () => Locate(starter.A));
+            GuideTile(2, TransitArt.Building(Use.Housing), Tr("先买地"), Tr("查看沿线地块"), () => Locate(district, estate: true));
         }
         else if (starting)
         {
-            GuideTile(0, 4, "01   铺设航线", fresh ? starter.Name : "规划运营线路", fresh || waiting == null ? Start : () => ManageLine(waiting.Id));
-            GuideTile(1, TransitArt.ShipStart, "02   配备飞船", waiting == null ? "开线后可用" : waiting.Name,
+            GuideTile(0, 4, Tr("01   铺设航线"), fresh ? starter.Name : Tr("规划运营线路"), fresh || waiting == null ? Start : () => ManageLine(waiting.Id));
+            GuideTile(1, TransitArt.ShipStart, Tr("02   配备飞船"), waiting == null ? Tr("开线后可用") : waiting.Name,
                 waiting == null ? null : () => QuoteFirstShip(waiting.Id));
-            GuideTile(2, TransitArt.Building(Use.Housing), "选做   开发地产", "查看沿线地块", () => Locate(district, estate: true));
+            GuideTile(2, TransitArt.Building(Use.Housing), Tr("选做   开发地产"), Tr("查看沿线地块"), () => Locate(district, estate: true));
         }
         else
         {
-            GuideTile(0, 8, "客流缺口", suspended ? "停班保护" : $"未登船 {traffic.Missed:N0} 人", () => Navigate(Page.Flow));
+            GuideTile(0, 8, Tr("客流缺口"), suspended ? Tr("停班保护") : Fmt($"未登船 {traffic.Missed:N0} 人"), () => Navigate(Page.Flow));
             if (ledger.History.Days.Count == 1)
-                GuideTile(1, TransitArt.ShipStart, "首份日报", $"已入账 {ledger.History.Latest.Paid:N0} 点", Report);
+                GuideTile(1, TransitArt.ShipStart, Tr("首份日报"), Fmt($"已入账 {ledger.History.Latest.Paid:N0} 点"), Report);
             else if (launching)
-                GuideTile(1, TransitArt.ShipStart, "今晚收支", $"预计入账 {traffic.Payout:N0} 点", Report);
+                GuideTile(1, TransitArt.ShipStart, Tr("今晚收支"), Fmt($"预计入账 {traffic.Payout:N0} 点"), Report);
             else
-                GuideTile(1, TransitArt.ShipStart + 1, "航线收益", $"运输净额 {Signed(traffic.Payout - traffic.Rent)} 点", () => Navigate(Page.Assets));
-            GuideTile(2, TransitArt.Building(Use.Housing), "沿线地产", $"日净租 +{traffic.Rent:N0} 点", () => Locate(district, estate: true));
+                GuideTile(1, TransitArt.ShipStart + 1, Tr("航线收益"), Fmt($"运输净额 {Signed(traffic.Payout - traffic.Rent)} 点"), () => Navigate(Page.Assets));
+            GuideTile(2, TransitArt.Building(Use.Housing), Tr("沿线地产"), Fmt($"日净租 +{traffic.Rent:N0} 点"), () => Locate(district, estate: true));
         }
     }
 }
