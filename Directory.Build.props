@@ -1,6 +1,7 @@
 <Project>
   <PropertyGroup>
-    <GameDir Condition="'$(GameDir)' == ''">S:\Games\steam\steamapps\common\Probably Stolen</GameDir>
+    <GameDir Condition="'$(GameDir)' == ''">$(PROBABLY_STOLEN_DIR)</GameDir>
+    <GameDir Condition="'$(GameDir)' == '' and Exists('$(MSBuildThisFileDirectory)GameDir.local.txt')">$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)GameDir.local.txt').Trim())</GameDir>
     <Managed>$(GameDir)\Probably Stolen_Data\Managed</Managed>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>

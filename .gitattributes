@@ -1,0 +1,5 @@
+* text=auto
+*.png binary
+*.xml text eol=lf
+*.tsv text eol=lf
+*.svg text eol=lf

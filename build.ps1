@@ -1,9 +1,14 @@
 [CmdletBinding()]
 param(
-    [string]$GameDir = 'S:\Games\steam\steamapps\common\Probably Stolen',
+    [string]$GameDir = $env:PROBABLY_STOLEN_DIR,
     [switch]$Deploy
 )
 $ErrorActionPreference = 'Stop'
+$localPath = Join-Path $PSScriptRoot 'GameDir.local.txt'
+if (!$GameDir -and (Test-Path -LiteralPath $localPath -PathType Leaf)) {
+    $GameDir = [IO.File]::ReadAllText($localPath).Trim()
+}
+if (!$GameDir) { throw 'Specify -GameDir or set PROBABLY_STOLEN_DIR to your Probably Stolen install directory.' }
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
 $env:DOTNET_NOLOGO = '1'
 $env:DOTNET_CLI_HOME = "$PSScriptRoot\.tools\home"
