@@ -4,7 +4,7 @@
 
 [第一条航线](#第一条航线) · [72 站路网图](docs/NETWORK.svg) · [经营规则](docs/DESIGN.md) · [构建与测试](docs/VERIFICATION.md) · [English](#english)
 
-**当前源码为 v0.23.0 测试版**，工坊版本可能不同。无前置模组。清单匹配 `1.0.*`，已用游戏 **1.0.1.5** 的程序集完成离线验证。其他版本的兼容性有待确认。
+**v0.23.0** · 无前置模组。清单匹配 `1.0.*`，已用游戏 **1.0.1.5** 的程序集完成离线验证。其他版本的兼容性有待确认。
 
 > [!IMPORTANT]
 > 更新前备份存档，试用建议单独开档。调整线路票价、安装新增设施或开发专属地产后，公司记录可能升级至 v14。v0.22.0 无法读取 v14，回退时请恢复旧备份。
@@ -46,6 +46,11 @@
 
 降价或开通接驳能吸引更多乘客。若航道或车站已满，新增需求可能变成没能登船的人。建议先比较[票价和运力实验](docs/SCENARIOS.md)，再决定是降价、加船还是扩建。
 
+## 代码与素材授权
+
+- **代码**按 [Mozilla Public License 2.0](LICENSE) 开源。可以学习、修改、分发和商用。分发编译版时，需向接收者提供获取相应 MPL 源码的方式，并保留适用的许可声明。
+- **图集、路网图和翻译表**适用[单独的素材授权](ASSETS.md)。欢迎本地编译、贡献改进、发布独立补丁和制作攻略。请分享原作链接。未经许可，不得将含这些素材的整包或换皮版重新上传工坊，也不得用这些素材制作收费版本。
+
 ## 反馈问题
 
 请提供游戏版本、模组版本、界面语言、复现步骤，以及预期和实际结果。遇到界面遮挡时，请附上分辨率和裁剪后的截图。公开反馈前请隐去账户、个人路径和存档信息。
@@ -58,3 +63,11 @@
 - **Start** by clicking **Transit** in the shop or pressing **Home**. Open **Business guide → First trip plan**. The New Hope–Sirius link and one shuttle cost **180 credits** from the shop's balance. Sleep to settle the day.
 - **Set fares** in **Dispatch → More settings → Classes · stops & fares**. Compare demand, passengers served and income before confirming.
 - **Back up your save** before trying v0.23.0. The manifest targets `1.0.*`. Offline checks used game assemblies from 1.0.1.5. Version 0.22.0 cannot read v14 company records. Restore a pre-upgrade save to roll back.
+
+### Licensing
+
+The [MPL-2.0](LICENSE) covers the project's source code, including C# files, tests, build scripts, project files and `manifest.xml`. The [asset terms](ASSETS.md) apply separately to sprite atlases, the network illustration and localization tables, including copies embedded in the DLL. You can build locally and contribute changes. Please link to the original item when sharing the mod.
+
+**Source code notice (MPL 2.0, Exhibit A)**
+
+This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
