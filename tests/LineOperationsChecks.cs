@@ -180,13 +180,21 @@ internal static partial class Program
         var competing = Ledger.Decode(day, before);
         competing.Fleet.Ships.RemoveAll(ship => ship.Class == 2);
         foreach (var ship in competing.Fleet.Ships.Where(ship => ship.Span.Full)) ship.Class = 2;
+        // The alternatives differ by one credit or four riders on a base of
+        // 88. Rent outside the line changes the weighting, not its demand.
+        var hotel = competing.Land.Plots[Estate.PlotId(20, 0)];
+        var office = competing.Land.Plots[Estate.PlotId(20, 1)];
+        hotel.Owned = office.Owned = true;
+        hotel.Use = Use.Hotel;
+        office.Use = Use.Office;
+        hotel.Occupancy = office.Occupancy = 100;
         var relative = Compare(competing, out _);
         Check(relative.Recommended.Payout > relative.MostTrips.Payout && relative.Recommended.Trips < relative.MostTrips.Trips &&
             relative.Balanced == relative.MostTrips,
             "balanced dispatch can favor a larger relative increase in deliveries over maximum income");
-        foreach (var ship in competing.Fleet.Ships.Where(ship => ship.Span.Full)) ship.Model = 2;
+        office.Occupancy = 83; // 14 + 7 rent, plus 1 from transport = 22.
         var tie = Compare(competing, out var basis);
-        Check((tie.Recommended.Payout - tie.MostTrips.Payout) * basis.Trips ==
+        Check(basis.Payout == 22 && basis.Trips == 88 && (tie.Recommended.Payout - tie.MostTrips.Payout) * basis.Trips ==
             (tie.MostTrips.Trips - tie.Recommended.Trips) * basis.Payout &&
             tie.Recommended.Ships < tie.MostTrips.Ships && tie.Balanced == tie.Recommended,
             "equal relative gains favor moving fewer ships");

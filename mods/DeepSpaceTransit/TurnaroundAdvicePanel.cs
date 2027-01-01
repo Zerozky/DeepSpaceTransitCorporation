@@ -206,9 +206,9 @@ public sealed partial class TransitPanel
                 bool disconnected = option != null && option.LostService > 0;
                 if (disconnected) detail += Fmt($" · 外围断班 {option.LostService} 段");
                 Label(24, y + 18, 224, 17, detail, selected ? Ink : disconnected ? Coral : Dim, 12);
-                Cell(251, y + 4, 122, option == null ? $"{baseline.Payout:N0}" : Compare(option.Payout, baseline.Payout), color);
-                Cell(377, y + 4, 123, option == null ? $"{baselineTrips:N0}" : Compare(option.Trips, baselineTrips), color);
-                int deltaColor = selected || option == null ? color : option.SeatChange < 0 ? Coral : option.SeatChange > 0 ? Teal : Dim;
+                Cell(251, y + 4, 122, option == null ? $"{baseline.Payout:N0}" : Compare(option.Payout, baseline.Payout), selected ? Ink : option?.Payout == baseline.Payout ? Dim : Income);
+                Cell(377, y + 4, 123, option == null ? $"{baselineTrips:N0}" : Compare(option.Trips, baselineTrips), selected ? Ink : option?.Trips == baselineTrips ? Dim : Riders);
+                int deltaColor = selected || option == null ? color : option.SeatChange != 0 ? Seats : Dim;
                 Cell(505, y + 4, 117, option == null ? "—" : Delta(option.SeatChange), deltaColor);
             }
             Row(0, null);

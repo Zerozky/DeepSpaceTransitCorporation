@@ -74,9 +74,9 @@ public sealed partial class TransitPanel
             Label(x + 16, 60, 166, 30, title + "   >", Dim, 16);
             Label(x + 16, 91, 170, 48, value, color, 26);
         }
-        Metric(10, Tr("今晚入账"), $"+{actual.Paid:N0}", Teal, Page.Report);
-        Metric(220, Tr("预计送达"), Fmt($"{actual.Trips:N0} 人"), Blue, Page.Flow);
-        Metric(430, Tr("出航飞船"), Fmt($"{(traffic.Dispatch ? traffic.Runs.Count : 0)} 艘"), Gold, Page.Vessels);
+        Metric(10, Tr("今晚入账"), $"+{actual.Paid:N0}", Income, Page.Report);
+        Metric(220, Tr("预计送达"), Fmt($"{actual.Trips:N0} 人"), Riders, Page.Flow);
+        Metric(430, Tr("出航飞船"), Fmt($"{(traffic.Dispatch ? traffic.Runs.Count : 0)} 艘"), Seats, Page.Vessels);
         Surface(10, 165, 618, 275);
         Label(26, 174, 260, 34, Tr("航段净额"), White, 19);
         Button(487, 176, 126, 30, Tr("全部航段"), () => Navigate(Page.Assets), Tile, Teal, 15);
@@ -97,9 +97,9 @@ public sealed partial class TransitPanel
             Button(30, 290, 180, 38, Tr("查看航线星图"), () => Locate(station), Tile, Blue);
         }
         Label(656, 61, 270, 34, Tr("经营速览"), White, 19);
-        GuideTile(0, 8, actual.Shortfall > 0 ? Tr("停班保护") : Tr("客流缺口"), Fmt($"未登船 {actual.Missed:N0} 人"), () => Navigate(Page.Flow));
-        GuideTile(1, TransitArt.ShipStart + 1, Fmt($"自有 {fleet.Ships.Count} 艘"), Fmt($"维护 {actual.FleetCost:N0} 点"), () => Navigate(Page.Vessels));
-        GuideTile(2, TransitArt.Building(Use.Housing), Tr("沿线地产"), Fmt($"日净租 +{actual.Rent:N0} 点"), () => SelectDistrict(station));
+        GuideTile(0, 8, actual.Shortfall > 0 ? Tr("停班保护") : Tr("客流缺口"), Fmt($"未登船 {actual.Missed:N0} 人"), () => Navigate(Page.Flow), Riders);
+        GuideTile(1, TransitArt.ShipStart + 1, Fmt($"自有 {fleet.Ships.Count} 艘"), Fmt($"维护 {actual.FleetCost:N0} 点"), () => Navigate(Page.Vessels), Cost);
+        GuideTile(2, TransitArt.Building(Use.Housing), Tr("沿线地产"), Fmt($"日净租 +{actual.Rent:N0} 点"), () => SelectDistrict(station), Rent);
     }
 
     private void DrawVessels()

@@ -1,0 +1,18 @@
+运营支出	Operating costs	運行費	운영비	Coûts du réseau	Betriebskosten	Gastos operativos	Custos operacionais	Costi operativi	Расходы сети	Koszty operacyjne
+基础维护	Base upkeep	基本維持費	기본 유지비	Coût de base	Grundkosten	Coste base	Custo base	Costo base	Базовая плата	Koszt bazowy
+{0} 座 · {1}%	{0} seats · {1}%	{0}席 · {1}%	{0}석 · {1}%	{0} places · {1}%	{0} Sitze · {1}%	{0} plazas · {1}%	{0} assentos · {1}%	{0} posti · {1}%	{0} мест · {1}%	{0} miejsc · {1}%
+基础维护另加每段每班的座位总数 ÷ 48，四舍五入。停航、归港免收。	Add total seats across all legs and departures ÷ 48 to base upkeep. Round to nearest. Paused and idle ships are free.	基本維持費に全便全区間の座席数合計 ÷ 48（四捨五入）を加算。運休・待機は無料。	기본 유지비에 전 구간·운항의 좌석 합계 ÷ 48을 반올림해 더합니다. 운휴·대기 시 무료입니다.	Coût de base + sièges de tous les trajets et tronçons ÷ 48, arrondi. Aucun coût à quai ou en pause.	Grundkosten plus alle Plätze je Abschnitt und Fahrt geteilt durch 48, gerundet. Stillstand ist gratis.	Base más asientos de todos los tramos y viajes ÷ 48, redondeado. En pausa o en puerto no se cobra.	Base mais assentos de todos os trechos e viagens ÷ 48, arredondado. Sem custo em pausa ou no porto.	Base più posti su tutte le tratte e corse ÷ 48, arrotondato. Gratis in pausa o in porto.	База плюс все места на всех участках и рейсах ÷ 48 с округлением. Простой и пауза бесплатны.	Podstawa plus suma miejsc na odcinkach wszystkich kursów ÷ 48 po zaokrągleniu. Postój i pauza są bezpłatne.
+首日出租	Day 1 occupancy	初日入居率	첫날 입주율	Occupation J1	Belegung Tag 1	Ocupación día 1	Ocupação dia 1	Occupazione 1° g.	Заселение в 1-й день	Obłożenie 1. dnia
+本栋净租	Net rent	純賃料	순임대료	Loyer net	Nettomiete	Alquiler neto	Aluguel líquido	Affitto netto	Чистая рента	Czynsz netto
+住房容量	Housing	住宅定員	주거 정원	Logements	Wohnplätze	Vivienda	Moradia	Alloggi	Жильё	Miejsca
+交易后余额	Balance after	取引後残高	거래 후 잔액	Solde après	Guthaben danach	Saldo final	Saldo final	Saldo finale	Остаток	Po transakcji
+首日较空地	Day 1 vs vacant lot	初日・更地との差	첫날 빈 땅 대비	J1 par rapport au terrain vide	Tag 1 gegenüber leerem Grundstück	Día 1 frente al solar vacío	Dia 1 em relação ao lote vazio	1° giorno rispetto al lotto vuoto	Первый день по сравнению с пустым участком	Dzień 1 względem pustej działki
+迁出	Moving out	転出	전출	Départs	Fortzüge	Emigran	Saídas	Trasferiti	Уедут	Wyprowadzki
+拆除费	Demolition	解体費	철거비	Démolition	Abrisskosten	Demolición	Demolição	Demolizione	Снос	Rozbiórka
+保留土地，可重建。建造费不退。	Keep the lot and rebuild. No construction refund.	土地を残し再建可能。建設費の返金なし。	토지는 남아 재건할 수 있습니다. 건설비는 환불되지 않습니다.	Terrain conservé. Reconstruction possible sans remboursement.	Grundstück bleibt bebaubar. Keine Erstattung der Baukosten.	Conservas el terreno para reconstruir. Sin reembolso.	O terreno fica para reconstrução. Sem reembolso da obra.	Il lotto resta edificabile. Nessun rimborso dei lavori.	Участок остаётся под застройку. Затраты не вернут.	Działka zostaje pod zabudowę. Bez zwrotu kosztów.
+转售后土地和建筑一并交给买家。	Sale transfers the land and building together.	売却で土地と建物を引き渡します。	매각 시 토지와 건물이 함께 양도됩니다.	La vente cède terrain et bâtiment.	Verkauf inklusive Grundstück und Gebäude.	La venta incluye terreno y edificio.	A venda inclui terreno e prédio.	La vendita comprende terreno ed edificio.	Покупатель получит участок и здание.	Sprzedaż obejmuje działkę i budynek.
+出租率	Occupancy	入居率	입주율	Occupation	Belegung	Ocupación	Ocupação	Occupazione	Занятость	Obłożenie
+租金	Gross rent	賃料	임대료	Loyer brut	Bruttomiete	Alquiler bruto	Aluguel bruto	Affitto lordo	Аренда	Czynsz brutto
+转售	Resale	売却	매각	Revente	Verkauf	Reventa	Revenda	Rivendita	Продажа	Sprzedaż
+失去以下贡献	Lost effects	失う効果	사라질 효과	Effets perdus	Entfällt	Efectos perdidos	Efeitos perdidos	Effetti persi	Потери	Utracone efekty
+估值	Valuation	評価額	평가액	Valeur	Wert	Valor	Valor	Valore	Оценка	Wartość

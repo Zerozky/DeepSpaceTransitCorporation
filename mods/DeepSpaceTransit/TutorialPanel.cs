@@ -190,8 +190,8 @@ public sealed partial class TransitPanel
             Shade(0, bottom, Width, Height - bottom, reading);
             Shade(0, top, left, action.height, reading);
             Shade(right, top, Width - right, action.height, reading);
-            if (reading.HasValue) LessonFrame(reading.Value, Teal);
-            LessonFrame(action, Gold);
+            if (reading.HasValue) LessonFrame(reading.Value, readOnly: true);
+            LessonFrame(action, readOnly: false);
 
             var overlay = lessonOverlay;
             var hit = Box(left, top, action.width, action.height, Ink);
@@ -206,8 +206,8 @@ public sealed partial class TransitPanel
             int x = left >= 460 ? 22 : Width - 454;
             int y = Math.Clamp((int)((top + bottom) * .5f) - 67, 74, Height - 163);
             if (x < right && x + 432 > left) y = bottom < Height / 2 ? 304 : 60;
-            if (step is Lesson.PayShips or Lesson.ConfirmLine or Lesson.ConfirmExtension or Lesson.BackFromTrack)
-                y = 94;
+            if (step is Lesson.PayShips or Lesson.BackFromTrack) y = 94;
+            if (step is Lesson.ConfirmLine or Lesson.ConfirmExtension) y = 242;
             if (step == Lesson.BackFromStation) { x = 506; y = 170; }
             DrawCue(step, x, y);
         }
@@ -229,15 +229,16 @@ public sealed partial class TransitPanel
         return new Rect(left, top, right - left, bottom - top);
     }
 
-    private void LessonFrame(Rect area, int color)
+    private void LessonFrame(Rect area, bool readOnly)
     {
+        int color = readOnly ? Riders : Gold;
         Box(area.xMin, area.yMin, area.width, 2, color);
         Box(area.xMin, area.yMax - 2, area.width, 2, color);
         Box(area.xMin, area.yMin, 2, area.height, color);
         Box(area.xMax - 2, area.yMin, 2, area.height, color);
-        if (color != Teal) return;
+        if (!readOnly) return;
         // The read-only cutout must also block map drag, wheel and click.
-        var shield = Box(area.xMin, area.yMin, area.width, area.height, Teal);
+        var shield = Box(area.xMin, area.yMin, area.width, area.height, color);
         shield.color = Color.clear;
         shield.raycastTarget = true;
     }
@@ -310,14 +311,14 @@ public sealed partial class TransitPanel
                 Label(x + 15, 188, 270, 32, title, Gold, 17);
                 Label(x + 15, 224, 270, 30, id == Tutorial.Home
                     ? Fmt($"人口  {before.Population:N0} → {after.Population:N0}")
-                    : Fmt($"岗位  {before.Jobs:N0} → {after.Jobs:N0}"), White, 17);
-                Label(x + 15, 257, 270, 30, Fmt($"出租 {plot.Occupancy}%   日净租 +{ledger.Land.DistrictRent(id)}"), Teal, 16);
+                    : Fmt($"岗位  {before.Jobs:N0} → {after.Jobs:N0}"), id == Tutorial.Home ? Residents : Seats, 17);
+                Label(x + 15, 257, 270, 30, Fmt($"出租 {plot.Occupancy}%   日净租 +{ledger.Land.DistrictRent(id)}"), Rent, 16);
             }
             Outcome(Tutorial.Home, 173, Tr("新希望 · 住宅"));
             Outcome(Tutorial.Mine, 488, Tr("赤岩 · 精炼厂"));
             int paid = 0;
             foreach (var report in ledger.History.Days) paid += report.Paid;
-            Label(173, 312, 614, 37, Fmt($"七晚合计入账 +{paid:N0} 点"), Teal, 20);
+            Label(173, 312, 614, 37, Fmt($"七晚合计入账 +{paid:N0} 点"), Income, 20);
             Button(576, 368, 211, 42, Tr("返回公司"), LeavePractice, Teal, Ink, 17);
         }
         else

@@ -103,18 +103,20 @@ public sealed partial class TransitPanel
                 Step(x + 80, 1, "+");
             }
         }
-        Label(654, 244, 282, 46, Tr("＋ 从普通班次调入，− 调回普通。\n优先调整新船，往返区间不变。"), Dim, 14);
-        (TMP_Text label, TMP_Text count) Metric(int y, string title, int before, int after)
+        bool preview = lineOrder != null;
+        if (preview)
         {
-            var label = Label(654, y, 95, 32, title, Dim, 14);
-            var count = Label(745, y, 189, 32, lineOrder == null ? $"{before:N0}" : $"{before:N0} → {after:N0}",
-                after < before ? Coral : Teal, 16, TextAlignmentOptions.MidlineRight);
-            return (label, count);
+            Label(657, 239, 102, 26, Tr("每日指标"), Dim, 13);
+            Label(760, 239, 91, 26, Tr("调整后"), Dim, 13, TextAlignmentOptions.MidlineRight);
+            Label(853, 239, 80, 26, Tr("变化"), Dim, 13, TextAlignmentOptions.MidlineRight);
+            Box(654, 264, 278, 1, Tile);
         }
-        Metric(281, Tr("出行需求"), traffic.Demand, plan.Demand);
-        var trips = Metric(312, Tr("全网送达"), traffic.Dispatch ? traffic.Trips : 0, plan.Dispatch ? plan.Trips : 0);
-        var income = Metric(343, Tr("今晚入账"), traffic.Payout, plan.Payout);
-        TeachNote(Lesson.ConfirmClasses, trips.label, income.count);
+        else Label(654, 243, 282, 43, Tr("＋ 从普通班次调入，− 调回普通。\n优先调整新船，往返区间不变。"), Dim, 14);
+        ChangeRow(preview ? 267 : 286, Tr("出行需求"), traffic.Demand, plan.Demand, Riders, preview);
+        var trips = ChangeRow(preview ? 293 : 314, Tr("全网送达"), Served(traffic), Served(plan), Riders, preview);
+        if (preview) ChangeRow(319, Tr("运营支出"), Operating(traffic), Operating(plan), Cost);
+        var income = ChangeRow(345, Tr("今晚入账"), traffic.Payout, plan.Payout, Income, preview);
+        TeachNote(Lesson.ConfirmClasses, trips.title, income.end);
         DispatchConfirm(lineOrder);
         string warning = notice.Length > 0 ? notice : DispatchWarning(line, plan);
         Label(16, 447, 925, 32, warning.Length > 0 ? warning :

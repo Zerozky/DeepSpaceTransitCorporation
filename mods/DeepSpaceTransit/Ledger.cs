@@ -20,7 +20,7 @@ internal sealed class Service
 
 internal sealed class Ledger
 {
-    internal const int BaseVersion = 13, CurrentVersion = 14;
+    internal const int BaseVersion = 13, CurrentVersion = 15;
     // Stay readable by the subscribed v0.22 package while the company uses
     // only its features. Never drop mixed-fare detail still needed by a report.
     internal bool NeedsExtensions =>
@@ -59,7 +59,10 @@ internal sealed class Ledger
 
     internal string Encode()
     {
-        int version = NeedsExtensions ? CurrentVersion : BaseVersion;
+        // v15 extends cost bounds only. Keep the oldest readable representation.
+        int version = Fleet.Ships.Exists(v => !HistoricalRules.ValidShipLoss(14, v)) ||
+            History.Days.Exists(d => !d.FitsCosts(14, Fleet.NextShip))
+            ? CurrentVersion : NeedsExtensions ? 14 : BaseVersion;
         var data = new StringBuilder().Append(version).Append('|');
         foreach (int level in Levels) data.Append((char)('0' + level));
         for (int i = 0; i < Lines.Length; i++)

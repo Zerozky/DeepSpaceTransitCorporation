@@ -118,9 +118,8 @@ public sealed partial class TransitPanel
             Label(17, 447, 924, 32, notice.Length == 0 ? warning : notice, Gold, 15);
         else if (desk == Desk.Upgrade)
             Label(17, 447, 924, 32, Tr("预计收益按今天的客流计算，次日可能变化。施工期间仍按原等级运营，已达标和在建航段跳过。"), Dim, 15);
-        else if (quick != null)
-            Label(17, 447, 924, 32, quick.Changed ? Fmt($"调入闲置 {quick.Reused} 艘     新购 {quick.Purchased} 艘     归港 {quick.Returned} 艘") :
-                Tr("默认增派普通全程船，优先用闲置船，缺船再买。确认后可在「更多设置」安排急行和特急。"), Blue, 15);
+        else if (quick != null && !quick.Changed)
+            Label(17, 447, 924, 32, Tr("基础维护另加每段每班的座位总数 ÷ 48，四舍五入。停航、归港免收。"), Dim, 15);
         else if (order != null) Label(17, 447, 924, 32, Tr("调整预览 · 确认后生效"), Dim, 15);
     }
 
@@ -230,16 +229,12 @@ public sealed partial class TransitPanel
 
     private void DrawImpact(Traffic plan, bool preview)
     {
-        UnityEngine.UI.Image Stat(int x, string title, int before, int after)
-        {
-            var card = Surface(x, 366, 301, 73);
-            Label(x + 13, 369, 275, 24, title, Dim, 14);
-            Label(x + 13, 394, 270, 36, preview ? $"{before:N0} → {after:N0}" : $"{after:N0}", White, 20);
-            if (preview) Label(x + 194, 396, 95, 32, Signed(after - before), after < before ? Coral : Teal, 15, TextAlignmentOptions.MidlineRight);
-            return card;
-        }
-        var trips = Stat(12, desk == Desk.Upgrade ? Tr("竣工后预计送达 · 人") : Tr("全网预计送达 · 人"), traffic.Dispatch ? traffic.Trips : 0, plan.Dispatch ? plan.Trips : 0);
-        var income = Stat(325, desk == Desk.Upgrade ? Tr("竣工后预计日入账 · 点") : Tr("今晚预计入账 · 点"), traffic.Payout, plan.Payout);
+        bool done = desk == Desk.Upgrade;
+        var trips = Reading(12, 366, 200, done ? Tr("竣工后预计送达 · 人") : Tr("全网预计送达 · 人"), Riders,
+            Served(plan), preview ? Served(traffic) : null);
+        Reading(218, 366, 200, Tr("运营支出"), Cost, Operating(plan), preview ? Operating(traffic) : null);
+        var income = Reading(424, 366, 202, done ? Tr("竣工后预计日入账 · 点") : Tr("今晚预计入账 · 点"), Income,
+            plan.Payout, preview ? traffic.Payout : null);
         if (desk == Desk.Ships) TeachNote(Lesson.PayShips, trips, income);
     }
 

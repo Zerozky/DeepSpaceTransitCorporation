@@ -6,6 +6,7 @@ internal static partial class Program
 {
     private static void CheckHistory()
     {
+        CheckRunningCosts();
         const string v5 = "5|1100000000|0,1,1,1,1,8,1,87,8|1,0,0|106,106,100,100,100,100,100,100,100,100|H1|D1,0,87,0,0,0:1:87";
         var route = Network.Routes[0];
         int fare = Infrastructure.Percent[2], premium = Fleet.Multipliers[2];
@@ -104,5 +105,78 @@ internal static partial class Program
         Check(Ledger.Decode(3, Vessel(9, 9 * 792 + 1)).Fleet.Ship(1).Riders == 9 * 792 + 1,
             "v9 retains vessel totals above the v8 bound");
         Reject(Vessel(9, 9L * capacity + 1), "v9 rejects impossible lifetime vessel totals");
+    }
+
+    private static void CheckRunningCosts()
+    {
+        // Each departure is the entire run. Even the fastest possible leg
+        // takes >= 2 minutes, so departures * legs never exceeds 30.
+        foreach (var edge in Network.Routes)
+        for (int grade = 1; grade <= 4; grade++)
+        foreach (var model in Fleet.Models)
+            if ((Infrastructure.Minutes(edge, grade) * 100 + model.Speed / 2) / model.Speed < 2)
+                throw new Exception("v15 running cost bound needs review");
+        int[] flat = { 2, 4, 7, 10, 16, 22 };
+        for (int i = 0; i < Fleet.Models.Length; i++)
+        {
+            var ship = new Vessel { Model = i, Days = 3, Earnings = -3 * flat[i] };
+            if (!HistoricalRules.ValidShipLoss(14, ship)) throw new Exception("lost old record");
+            ship.Earnings--;
+            if (HistoricalRules.ValidShipLoss(14, ship)) throw new Exception("weakened old record");
+            ship.Earnings = -3 * ship.Spec.DailyCost(Itinerary.MaxStops - 1, 1);
+            if (!HistoricalRules.ValidShipLoss(15, ship)) throw new Exception("long run rejected");
+            ship.Earnings--;
+            if (HistoricalRules.ValidShipLoss(15, ship)) throw new Exception("unexpected v15 cost");
+        }
+        Check(true, "all six ship models keep legacy bounds and allow up to 30 scheduled legs per day");
+
+        var ledger = Ledger.Decode(1, null);
+        Investment.FirstService(ledger, 1).Apply(ledger, false);
+        var first = DailySimulation.Advance(ledger, 1);
+        Check(first.FleetCost == 8 && first.Paid == first.Revenue - 10 && first.Shortfall == 0 &&
+            ledger.Encode().StartsWith("13|"), "first trip pays for four 64-seat flights and keeps the v13 representation");
+        var previous = ledger.Encode();
+        var old = Ledger.Decode(2, previous);
+        // A retained v13 receipt from the old flat tariff must never be repriced.
+        old.History.Latest.FleetCost = 2;
+        old.Fleet.Ship(1).Earnings += 6;
+        string original = old.Encode();
+        var update = Ledger.Decode(2, original);
+        var forecast = new Traffic(update, 2);
+        var next = DailySimulation.Advance(update, 2);
+        string saved = update.Encode();
+        var restored = Ledger.Decode(2, saved);
+        Check(restored.History.Days[0].Paid == first.Paid + 6 && next.Paid == forecast.Payout &&
+            next.FleetCost == 8 && DailySimulation.Advance(restored, 2) == null &&
+            restored.Encode() == saved && old.Encode() == original && ledger.Encode() == previous,
+            "old flat fee receipt, new settlement, reload and duplicate notification stay separate");
+
+        static bool Rejected(string text)
+        {
+            try { Ledger.Decode(2, text); return false; }
+            catch (InvalidOperationException) { return true; }
+        }
+        // Excess ships trigger protection. The uncharged shortfall alone may
+        // require v15 even though no vessel has yet recorded a loss.
+        var overloaded = Ledger.Decode(2, previous);
+        for (int i = 0; i < 100; i++)
+            overloaded.Fleet.Ships.Add(new Vessel { Id = overloaded.Fleet.NextShip++, Model = 5, Line = 1 });
+        var halted = DailySimulation.Advance(overloaded, 2);
+        string data = overloaded.Encode();
+        Check(halted.Shortfall > 0 && halted.FleetCost == 0 && data.StartsWith("15|") &&
+            Rejected("14|" + data.Substring(3)) && Ledger.Decode(2, data).Encode() == data,
+            "a large shortfall survives reload as v15 and cannot be mislabeled as v14");
+
+        foreach (var p in Estate.Catalog)
+        for (int occ = 0; occ <= 100; occ++)
+        for (int rate = 100; rate <= 400; rate++)
+        {
+            int gross = p.GrossAt(occ, rate), net = p.NetAt(occ, rate);
+            if (net != gross - p.MaintenanceAt(gross) || net < 0 || net > 71 ||
+                (gross <= p.Rent && net != Math.Max(0, gross - p.Upkeep)) ||
+                (occ > 0 && net < p.NetAt(occ - 1, rate)))
+                throw new Exception($"lease {p.Name} at {occ}% / {rate}%");
+        }
+        Check(true, "all projects at 0-100% occupancy and 100-400% rates reconcile rent, fees and increasing occupancy");
     }
 }

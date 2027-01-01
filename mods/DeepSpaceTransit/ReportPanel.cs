@@ -50,10 +50,10 @@ public sealed partial class TransitPanel
             Glyph(glyph, x + 119, 99, 16, color);
             Label(x + 14, 118, 130, 32, preview ? "—" : $"{value:N0}", color, 21);
         }
-        Metric(12, Tr("合计入账"), total, Teal, TransitGlyph.Price);
+        Metric(12, Tr("合计入账"), total, Income, TransitGlyph.Price);
         Metric(167, Tr("运输净额"), fares, Blue, TransitGlyph.Build);
-        Metric(322, Tr("地产净租"), rent, Gold, TransitGlyph.Develop);
-        Metric(477, Tr("送达人数"), trips, White, TransitGlyph.Population);
+        Metric(322, Tr("地产净租"), rent, Rent, TransitGlyph.Develop);
+        Metric(477, Tr("送达人数"), trips, Riders, TransitGlyph.Population);
         Box(12, 164, 614, 234, Panel);
         if (preview)
         {
@@ -89,9 +89,9 @@ public sealed partial class TransitPanel
                     Box(x - width / 2f, y - width / 2f, width, width, color);
                 }
             }
-            Curve(d => d.Paid, Teal, 5);
+            Curve(d => d.Paid, Income, 5);
             Curve(d => d.Net, Blue, 3);
-            Curve(d => d.Rent, Gold, 2);
+            Curve(d => d.Rent, Rent, 2);
             for (int i = first; i < days.Count; i++)
             {
                 int offset = days.Count - 1 - i;
@@ -108,9 +108,9 @@ public sealed partial class TransitPanel
                 var d = days[selected];
                 float x = X(selected);
                 Box(x - 1, 177, 2, 181, Dim);
-                Box(x - 6.5f, Y(d.Paid) - 6.5f, 13, 13, Teal);
+                Box(x - 6.5f, Y(d.Paid) - 6.5f, 13, 13, Income);
                 Box(x - 5.5f, Y(d.Net) - 5.5f, 11, 11, Blue);
-                Box(x - 5, Y(d.Rent) - 5, 10, 10, Gold);
+                Box(x - 5, Y(d.Rent) - 5, 10, 10, Rent);
                 if (selected > first) Button(14, 406, 98, 32, Tr("上一期"), () => SelectOffset(reportOffset + 1));
                 if (reportOffset > 0) Button(120, 406, 98, 32, Tr("下一期"), () => SelectOffset(reportOffset - 1));
                 DrawReportDetails(d, selected);
@@ -170,22 +170,22 @@ public sealed partial class TransitPanel
         Label(654, 92, 280, 26, state, report.Shortfall > 0 ? Coral : Dim);
         void Row(int y, string name, string amount, int color = White)
         {
-            Label(654, y, 126, 28, name, color);
+            Label(654, y, 126, 28, name, y == 291 ? White : Dim, 15);
             Label(782, y, 150, 28, amount, color, 17, TextAlignmentOptions.MidlineRight);
         }
-        Row(118, Tr("票款"), Signed(report.Revenue));
-        Row(142, Tr("航道与接驳"), Signed(-report.Expenses));
-        Row(166, Tr("船队维护"), Signed(-report.FleetCost));
+        Row(118, Tr("票款"), Signed(report.Revenue), Revenue);
+        Row(142, Tr("航道与接驳"), Signed(-report.Expenses), Cost);
+        Row(166, Tr("船队维护"), Signed(-report.FleetCost), Cost);
         Glyph(TransitGlyph.Purchase, 733, 172, 16, Dim);
-        Row(190, Tr("站内商业"), Signed(report.Retail));
-        Row(214, Tr("设施维护"), Signed(-report.Maintenance));
+        Row(190, Tr("站内商业"), Signed(report.Retail), Revenue);
+        Row(214, Tr("设施维护"), Signed(-report.Maintenance), Cost);
         Row(238, Tr("运输净额"), Signed(report.Net), Blue);
-        Row(262, Tr("地产净租"), Signed(report.Rent), Gold);
+        Row(262, Tr("地产净租"), Signed(report.Rent), Rent);
         Box(654, 290, 280, 1, Planned);
-        Row(291, preview ? Tr("预计入账") : Tr("实际入账"), Signed(report.Paid), Teal);
-        Row(318, Tr("送达"), Fmt($"{report.Trips:N0} 人"));
+        Row(291, preview ? Tr("预计入账") : Tr("实际入账"), Signed(report.Paid), Income);
+        Row(318, Tr("送达"), Fmt($"{report.Trips:N0} 人"), Riders);
         Row(344, Tr("换乘 / 直通段"), $"{report.Transfers:N0} / {report.Through:N0}");
         Row(370, Tr("未运"), Fmt($"{report.Missed:N0} 人"), report.Missed > 0 ? Coral : White);
-        if (selected > 0) Row(402, Tr("较上期入账"), Signed(report.Paid - ledger.History.Days[selected - 1].Paid), Dim);
+        if (selected > 0) Row(402, Tr("较上期入账"), Signed(report.Paid - ledger.History.Days[selected - 1].Paid), Income);
     }
 }

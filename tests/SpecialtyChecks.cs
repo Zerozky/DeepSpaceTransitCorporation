@@ -36,9 +36,9 @@ internal static partial class Program
             var bus = options.Single(o => o.Name == Infrastructure.Facilities.Single(f => f.Kind == Facility.Bus).Name);
             var item = options.Single(o => o.Name == specialty.Upgrade.Name);
             if (bus.Result.Demand <= flow.Demand || bus.Result.Lines[track].Capacity != flow.Lines[track].Capacity ||
-                bus.Result.Maintenance != flow.Maintenance + 1 || bus.Cost != 120 || bus.Result.Runs.Count != flow.Runs.Count)
+                bus.Result.Maintenance != flow.Maintenance + 2 || bus.Cost != 120 || bus.Result.Runs.Count != flow.Runs.Count)
                 throw new Exception("feeder bus at " + station);
-            if (item.Result.Maintenance != flow.Maintenance + 2 || item.Cost != specialty.Upgrade.Price ||
+            if (item.Result.Maintenance != flow.Maintenance + 3 || item.Cost != specialty.Upgrade.Price ||
                 item.Result.Requested[specialty.Purpose] <= flow.Requested[specialty.Purpose] ||
                 Enumerable.Range(0, 3).Any(i => i != specialty.Purpose && item.Result.Requested[i] != flow.Requested[i]))
                 throw new Exception("industry trips at " + station);

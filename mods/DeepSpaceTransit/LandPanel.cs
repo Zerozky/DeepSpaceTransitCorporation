@@ -91,9 +91,13 @@ public sealed partial class TransitPanel
                    i == station ? Blue : Tile, i == station ? Ink : local > 0 ? Teal : White, 13);
             if (Specialty.At(i) != null) Box(x, y + 1, 3, 20, Gold);
         }
-        Label(14, 122, 610, 28, Fmt($"地价 {land.LandPrice(station)}    人口 {area.Population:N0}    岗位 {area.Jobs:N0}    繁荣 {area.Prosperity}    本区日净租 +{land.DistrictRent(station):N0}"), White, 15);
+        LabeledValue(15, 123, 98, Tr("地价"), $"{land.LandPrice(station)}", Gold);
+        LabeledValue(121, 123, 123, Tr("人口"), $"{area.Population:N0}", Residents);
+        LabeledValue(252, 123, 123, Tr("岗位"), $"{area.Jobs:N0}", Seats);
+        LabeledValue(383, 123, 98, Tr("繁荣"), $"{area.Prosperity}", White);
+        LabeledValue(489, 123, 132, Tr("地产净租"), Signed(land.DistrictRent(station)), Rent);
         DrawParcels(false);
-        Label(14, 386, 610, 26, Fmt($"全公司   持有 {owned} 块    今晚净租 +{traffic.Rent:N0}    累计净租 +{land.TotalRent:N0}"), Teal);
+        Label(14, 386, 610, 26, Fmt($"全公司   持有 {owned} 块    今晚净租 +{traffic.Rent:N0}    累计净租 +{land.TotalRent:N0}"), Rent);
         Label(14, 414, 610, 24, notice.Length > 0 ? notice : Fmt($"区位租金 {land.RentRate(station)}% / 上限 {Estate.MaxRentRate(station)}%"), notice.Length > 0 ? Gold : Dim, 15);
         DrawProperty(false);
         IconButton(TransitGlyph.Network, 654, 388, 280, 36, Tr("查看本站航线"), () =>
@@ -154,12 +158,12 @@ public sealed partial class TransitPanel
             void Note(int dy, string text, int color) =>
                 Label(x + 70, y + dy, 53, 19, text, color, 13, TMPro.TextAlignmentOptions.Midline);
             Note(8, name, White);
-            Note(28, status, tint);
+            Note(28, status, plot.Owned && plot.Complete ? Rent : plot.Owned ? tint : Gold);
             Note(48, plot.Complete ? $"{plot.Occupancy}%" : plot.Remaining > 0 ? Tr("施工中") : plot.Owned ? Tr("可开发") : Tr("可购入"), Dim);
         }
     }
 
-    private delegate void ReviewProperty(string text, Action transaction, Use? project = null, bool clear = false);
+    private delegate void ReviewProperty(string text, Action transaction, Use? project = null, Demolition clear = null, OpeningForecast? opening = null);
 
     private void DrawProperty(bool compact)
     {
@@ -168,21 +172,23 @@ public sealed partial class TransitPanel
         string order = "";
         Action accept = null, refreshOffer = null;
         Use? target = null;
-        bool demolition = false;
+        Demolition demolition = null;
+        OpeningForecast? preview = null;
         refreshBudget = null;
-        void Review(string text, Action transaction, Use? project, bool clear)
+        void Review(string text, Action transaction, Use? project, Demolition clear, OpeningForecast? opening)
         {
             order = text;
             accept = transaction;
             target = project;
             demolition = clear;
+            preview = opening;
             refreshBudget = accept == null && !target.HasValue ? null : () => Draw(notice: Tr("余额已变化，请重新确认交易。"));
             refreshOffer();
         }
-        refreshOffer = CaptureRegion(() => RenderProperty(compact, order, accept, target, demolition, Review));
+        refreshOffer = CaptureRegion(() => RenderProperty(compact, order, accept, target, demolition, preview, Review));
     }
 
-    private void RenderProperty(bool compact, string order, Action accept, Use? target, bool demolition, ReviewProperty review)
+    private void RenderProperty(bool compact, string order, Action accept, Use? target, Demolition clearing, OpeningForecast? preview, ReviewProperty review)
     {
         int selected = Estate.PlotId(station, parcel);
         bool teach = compact && parcel == 0 && (station == Tutorial.Home || station == Tutorial.Mine);
@@ -200,10 +206,13 @@ public sealed partial class TransitPanel
             if (p.Complete) Glyph(TransitGlyph.Spark, 855, 96, 16, Gold);
         }
         int top = compact ? 214 : 188;
-        var guidance = Box(650, top, 287, 22, Grid);
-        Label(654, top, 280, 22, Estate.Guidance(station), Specialty.At(station) == null ? Teal : Gold, 13);
-        if (teach) TeachNote(station == Tutorial.Home ? Lesson.BuildHome : Lesson.BuildMine, guidance);
-        Label(654, top + 22, 284, 23, Fmt($"{(char)('A' + parcel)}  {p.Project.Name}    {(p.Owned ? Tr("自有") : Tr("待售"))}    地价 {land.LandPrice(station)}"), White, 15);
+        if (accept == null)
+        {
+            var guidance = Box(650, top, 287, 22, Grid);
+            Label(654, top, 280, 22, Estate.Guidance(station), Specialty.At(station) == null ? Teal : Gold, 13);
+            if (teach) TeachNote(station == Tutorial.Home ? Lesson.BuildHome : Lesson.BuildMine, guidance);
+            Label(654, top + 22, 284, 23, Fmt($"{(char)('A' + parcel)}  {p.Project.Name}    {(p.Owned ? Tr("自有") : Tr("待售"))}    地价 {land.LandPrice(station)}"), White, 15);
+        }
         int y = top + 45;
         if (target.HasValue && accept == null)
         {
@@ -216,7 +225,9 @@ public sealed partial class TransitPanel
         if (accept != null)
         {
             int quotedCash = balance;
-            var details = Label(654, y, 280, 106, order, demolition ? Coral : White, 13);
+            bool demolition = clearing != null;
+            var details = Box(650, top, 287, 151, Grid);
+            PropertyReceipt(top, order, p, rate, price, sale, target, clearing, preview);
             var confirm = Button(654, y + 110, 176, 36, demolition ? Tr("确认拆除") : Tr("确认交易"), () =>
             {
                 if (balance != quotedCash || !InLesson && PlayerStore.Instance.GetCash() != quotedCash)
@@ -239,26 +250,28 @@ public sealed partial class TransitPanel
         }
         if (p.Complete)
         {
-            Label(654, y, 280, 26, Fmt($"出租率 {p.Occupancy}%    估值 {price} 信用点"), Blue);
+            LabeledValue(654, y, 127, Tr("出租率"), p.Occupancy + "%", Rent);
+            LabeledValue(799, y, 134, Tr("估值"), $"{price:N0}", Gold);
             Box(654, y + 31, 280, 5, Tile);
-            Box(654, y + 31, p.Occupancy * 2.8f, 5, Teal);
+            Box(654, y + 31, p.Occupancy * 2.8f, 5, Rent);
             int net = p.Project.NetAt(p.Occupancy, rate);
-            int bonus = net - p.Project.NetAt(p.Occupancy, Estate.BaseRentRate);
-            Label(654, y + 38, 280, 24, Fmt($"租金 {p.Project.GrossAt(p.Occupancy, rate)}    维护 {p.Project.Upkeep}    日净租 +{net}"), Teal);
-            Label(654, y + 62, 280, 22, Fmt($"区位额外日净租 +{bonus}    上限 {Estate.MaxRentRate(station)}%"), Gold, 15);
+            int gross = p.Project.GrossAt(p.Occupancy, rate);
+            LabeledValue(654, y + 37, 127, Tr("租金"), Signed(gross), Rent, 23);
+            LabeledValue(799, y + 37, 134, Tr("维护"), Signed(-p.Project.MaintenanceAt(gross)), Cost, 23);
+            LabeledValue(654, y + 60, 279, Tr("本栋净租"), Signed(net), Rent, 24);
             if (p.Use == Use.Housing)
             {
                 var area = traffic.Areas[station];
                 int without = land.Region.Towns[station].HousingCapacity(station, area.Supply[(int)Use.Housing] - 1);
                 Label(654, y + 84, 280, 22,
-                    Fmt($"住房 +{area.Housing - without:N0}    全站近七晚人口 {Signed(land.Region.Trend(station).population)}"), Blue, 14);
+                    Fmt($"住房 +{area.Housing - without:N0}    全站近七晚人口 {Signed(land.Region.Trend(station).population)}"), Residents, 14);
             }
-            else Label(654, y + 84, 280, 22, Effect(p.Use, p.Occupancy), Blue, 14);
+            else Label(654, y + 84, 280, 22, Effect(p.Use, p.Occupancy), Seats, 14);
         }
         else if (p.Remaining > 0)
         {
             Label(654, y, 280, 30, Fmt($"施工中    剩余 {p.Remaining} 晚"), Gold, 18);
-            Label(654, y + 34, 280, 28, Fmt($"现区位满租净额 +{p.Project.NetAt(100, rate)} / 日"));
+            Label(654, y + 34, 280, 28, Fmt($"现区位满租净额 +{p.Project.NetAt(100, rate)} / 日"), Rent);
             Label(654, y + 66, 280, 26, Tr("施工期间无租金，不能转售。"), Dim);
         }
         else if (p.Owned)
@@ -314,14 +327,13 @@ public sealed partial class TransitPanel
         }
         else
         {
-            Label(654, y, 280, 24, Tr("购地后可建设    工期 1 至 3 晚"), Blue, 15);
+            Label(654, y + 6, 280, 30, Tr("购地后可建设    工期 1 至 3 晚"), White, 15);
             if (Specialty.At(station) is Specialty spec)
-                Label(654, y + 24, 280, 34, spec.Upgrade.Name + "\n" + spec.Upgrade.Effect, Gold, 13);
+                Label(654, y + 41, 280, 54, spec.Upgrade.Name + "\n" + spec.Upgrade.Effect, Gold, 14);
+            else if (Estate.CommercialCenter(station))
+                Label(654, y + 41, 280, 54, Tr("商圈住宅较难出租，优先建办公楼和综合体。\n可沿通勤线路到郊区建住宅。"), Dim, 14);
             else
-                Label(654, y + 24, 280, 23, Tr("同类越多，越难招租。民间项目也会竞争。"), Dim, 13);
-            bool commercial = Estate.CommercialCenter(station);
-            Label(654, y + 59, 280, 46, commercial ? Tr("商圈住宅较难出租，优先建办公楼和综合体。\n可沿通勤线路到郊区建住宅。")
-                : Tr("郊区地价低，宜沿线建住宅。\n通勤顺畅才易迁入，客流增长还需运力。"), commercial ? Gold : Teal, 13);
+                Label(654, y + 41, 280, 54, Tr("郊区地价低，宜沿线建住宅。\n通勤顺畅才易迁入，客流增长还需运力。"), Dim, 14);
         }
         bool canClear = p.Complete && p.Owned && !InLesson;
         int width = compact || canClear ? 163 : 280;
@@ -331,26 +343,19 @@ public sealed partial class TransitPanel
         if (!p.Owned)
         {
             var buy = Button(654, y + 110, width, 36, compact ? Fmt($"购入  {price:N0} 点") : Fmt($"购入  /  {price} 信用点"),
-                () => review(Fmt($"购入{p.Project.Name}，扣除 {price} 信用点\n交易后余额 {balance - price:N0}"),
-                    () => BuyPlot(selected, price), Use.Land), Teal, Ink);
+                () => review(Phrase(Tr("购入"), p.Project.Name), () => BuyPlot(selected, price), Use.Land), Gold, Ink);
             if (teach && !p.Complete) TeachTarget(station == Tutorial.Home ? Lesson.BuyHome : Lesson.BuyMine, buy.background);
         }
         else if (p.Remaining == 0 && !InLesson)
             Button(654, y + 110, width, 36, compact || canClear ? Fmt($"转售  +{sale:N0} 点") : Fmt($"转售  /  到手 {sale} 信用点"),
-                () => review(Fmt($"按估值的 85% 转售，入账 {sale} 点\n原有建筑保留，租金归新业主。"),
-                    () => Ledger.Sell(selected, sale)), Gold, Ink);
+                () => review(Phrase(Tr("转售"), p.Project.Name), () => Ledger.Sell(selected, sale)), Gold, Ink);
         if (canClear)
             Button(824, y + 110, 110, 36, Tr("拆除"), () =>
             {
                 Demolition proposal;
                 try { proposal = new Demolition(ledger, day, selected); }
                 catch (InvalidOperationException ex) { Draw(notice: ex.Message); return; }
-                int lost = p.Project.NetAt(p.Occupancy, rate);
-                string impact = p.Use == Use.Housing
-                    ? Fmt($"住房容量减少 {proposal.CapacityLoss:N0}，迁出 {proposal.Displaced:N0} 人")
-                    : Fmt($"失去以下贡献\n{Effect(p.Use, p.Occupancy)}");
-                review(Fmt($"拆除{p.Project.Name}，扣 {proposal.Cost} 点。建造费不退。\n保留土地，可重建。日净租减少 {lost}。") +
-                    "\n" + impact, () => Ledger.Demolish(proposal), clear: true);
+                review(Phrase(Tr("拆除"), p.Project.Name), () => Ledger.Demolish(proposal), clear: proposal);
             }, Grid, Coral, 15);
     }
 
@@ -375,16 +380,55 @@ public sealed partial class TransitPanel
         }
     }
 
-    private void ReviewProject(int id, Use use, string title, OpeningForecast opening, ReviewProperty review)
+    private void ReviewProject(int id, Use use, string title, OpeningForecast opening, ReviewProperty review) =>
+        review(title, () => DevelopPlot(id, use), use, opening: opening);
+
+    private void PropertyReceipt(int top, string title, Plot plot, int rate, int price, int sale,
+        Use? target, Demolition clearing, OpeningForecast? forecast)
     {
-        int rate = ledger.Land.RentRate(Estate.StationOf(id));
-        var project = Estate.Catalog[(int)use];
-        string benefit = use == Use.Housing ? "\n" + Fmt($"住房容量 +{opening.Housing:N0}") : Tr("\n满租  ") + Effect(use, 100);
-        review(title + benefit +
-            Fmt($"\n满租日净 +{project.NetAt(100, rate)}    区位租金 {rate}%") +
-            Fmt($"\n首日预计出租 {opening.Occupancy}%  本栋净租 +{opening.NetRent}") +
-            Fmt($"\n较空地  本站人口 {Signed(opening.Residents)}\n全网送达 {Signed(opening.Trips)}  公司入账 {Signed(opening.Payout)}"),
-            () => DevelopPlot(id, use), use);
+        void Pair(int row, string label, string amount, int tone, string other, string value, int color)
+        {
+            int y = top + row;
+            LabeledValue(657, y, 128, label, amount, tone);
+            Box(794, y + 5, 1, 16, Tile);
+            LabeledValue(803, y, 127, other, value, color);
+        }
+
+        if (forecast is OpeningForecast opening)
+        {
+            Label(657, top, 274, 28, title, Gold, 16);
+            Pair(29, Tr("首日出租"), opening.Occupancy + "%", Rent, Tr("本栋净租"), Signed(opening.NetRent), Rent);
+            bool home = target == Use.Housing;
+            int jobs = District.Contribution(target.Value, opening.Occupancy).jobs;
+            Pair(55, home ? Tr("住房容量") : Tr("岗位"), Signed(home ? opening.Housing : jobs), home ? Residents : Seats,
+                Tr("人口"), Signed(opening.Residents), opening.Residents == 0 ? Dim : Residents);
+            Box(657, top + 85, 273, 1, Tile);
+            Label(657, top + 89, 273, 25, Tr("首日较空地"), White, 14);
+            Pair(116, Tr("全网送达"), Signed(opening.Trips), opening.Trips == 0 ? Dim : Riders,
+                Tr("入账"), Signed(opening.Payout), opening.Payout == 0 ? Dim : Income);
+            return;
+        }
+
+        bool buy = target == Use.Land;
+        int amount = clearing != null ? -clearing.Cost : buy ? -price : sale;
+        long left = (long)balance + amount;
+        Label(657, top + 1, 270, 29, title, White, 16);
+        LabeledValue(657, top + 31, 273, clearing != null ? Tr("拆除费") : buy ? Tr("购入") : Tr("转售") + " 85%",
+            Signed(amount), Gold);
+        int net = plot.Project.NetAt(plot.Occupancy, rate);
+        Pair(58, Tr("交易后余额"), $"{left:N0}", left < 0 ? Coral : Gold,
+            Tr("本栋净租"), Signed(buy ? net : -net), net == 0 ? Dim : Rent);
+        Box(657, top + 87, 273, 1, Tile);
+        if (clearing != null)
+        {
+            if (plot.Use == Use.Housing)
+                Pair(88, Tr("住房容量"), Signed(-clearing.CapacityLoss), Residents, Tr("迁出"), $"{clearing.Displaced:N0}", Coral);
+            else
+                Label(657, top + 88, 273, 26, Tr("失去以下贡献") + "  " + Effect(plot.Use, plot.Occupancy), Cost, 13);
+            Label(657, top + 114, 273, 34, Tr("保留土地，可重建。建造费不退。"), Dim, 13);
+        }
+        else
+            Label(657, top + 91, 273, 54, buy ? Estate.Guidance(station) : Tr("转售后土地和建筑一并交给买家。"), Dim, 14);
     }
 
     private static string Effect(Use use, int occ)

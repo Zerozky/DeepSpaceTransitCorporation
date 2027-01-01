@@ -50,7 +50,7 @@ internal sealed class Sailing
             duration += Minutes[i] + (i > 0 && route.Calls(i, ship.Class) ? 2 : 0);
         }
         Departures = Math.Clamp(60 / duration, 1, 4);
-        Maintenance = ship.Spec.Upkeep;
+        Maintenance = ship.Spec.DailyCost(n, Departures);
         for (int i = 0; i < n; i++) Quota[i] = ship.Spec.Seats * Departures;
     }
 

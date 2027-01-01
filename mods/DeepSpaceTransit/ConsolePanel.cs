@@ -93,25 +93,28 @@ public sealed partial class TransitPanel
     {
         // Draw over the native window chrome. Keep its own title drag area,
         // close button and Escape handler as the only window controls.
-        Box(-12, -44, Width + 24, 44, 0x10263F);
+        Box(-12, -44, Width + 24, 44, 0x29283B);
         Box(-12, 0, 12, Height + 10, Ink);
         Box(Width, 0, 12, Height + 10, Ink);
         Box(0, Height, Width, 10, Ink);
-        Box(-11, -43, Width + 22, 1, 0x4D8AAA);
-        Box(-11, -42, 1, Height + 51, 0x325371);
-        Box(Width + 10, -42, 1, Height + 51, 0x325371);
-        Box(-11, Height + 8, Width + 22, 1, 0x325371);
-        Box(-10, -2, Width + 20, 2, 0x244767);
+        Box(-11, -43, Width + 22, 1, 0x8D735A);
+        Box(-11, -42, 1, Height + 51, 0x544D5E);
+        Box(Width + 10, -42, 1, Height + 51, 0x544D5E);
+        Box(-11, Height + 8, Width + 22, 1, 0x544D5E);
+        Box(-10, -2, Width + 20, 2, 0x504656);
+        // Brass strip and punched notches on the shop terminal.
+        Box(7, -2, 185, 2, Gold);
+        for (int i = 0; i < 4; i++) Box(196 + i * 7, -2, 4, 2, Gold);
         Box(6, -42, 38, 38, 0xFFFFFF).sprite = ConsoleArt.Get(Finish.Crest);
         Label(53, -43, Words.Chinese ? 155 : 334, 40, Tr("深空运输公司"), White, 22);
-        if (Words.Chinese) Label(209, -42, 182, 39, "DEEP SPACE TRANSIT", Blue, 14);
+        if (Words.Chinese) Label(209, -42, 182, 39, "DEEP SPACE TRANSIT", Gold, 14);
         Box(395, -33, 1, 21, Planned);
         Label(413, -42, 133, 39, Fmt($"第 {day} 天   {((day - 1) % 7 >= 5 ? Tr("周末") : Tr("平日"))}"), White, 16);
         Box(538, -33, 1, 21, Planned);
         Glyph(TransitGlyph.Price, 553, -31, 17, Gold);
         cash = Label(578, -42, 186, 39, BalanceText(), Gold, 15);
         Box(767, -33, 1, 21, Planned);
-        Label(782, -42, 146, 39, forecast, traffic.Net < 0 ? Gold : Teal, 15);
+        Label(782, -42, 146, 39, forecast, Income, 15);
         var close = Skin(Box(933, -36, 28, 28, 0x593141), Finish.Key);
         foreach (int angle in new[] { 45, -45 })
             Box(939, -23, 16, 2, 0xFFB3A7).rectTransform.localRotation = Quaternion.Euler(0, 0, angle);
@@ -121,13 +124,13 @@ public sealed partial class TransitPanel
         {
             int x = 10 + index * 225;
             bool selected = page == target || target == Page.Data && InData;
-            var tab = Skin(Box(x, 4, 220, 37, selected ? 0x21566D : 0x162E47), Finish.Tab);
+            var tab = Skin(Box(x, 4, 220, 37, selected ? 0x664833 : 0x302D45), Finish.Tab);
             Link(tab, target == Page.Data && returnPage.HasValue ? ReturnToData : () => Navigate(target));
             if (target == Page.Fleet) TeachTarget(Lesson.Fleet, tab);
             if (target == Page.Map) TeachTarget(Lesson.Map, tab);
-            Glyph(glyph, x + 56, 13, 19, selected ? Teal : Blue);
-            Label(x + 85, 4, 130, 36, title, selected ? Teal : White, 17);
-            Box(x + 2, 40, 216, selected ? 3 : 1, selected ? Teal : 0x25405D);
+            Glyph(glyph, x + 56, 13, 19, selected ? Gold : Dim);
+            Label(x + 85, 4, 130, 36, title, selected ? Gold : White, 17);
+            Box(x + 2, 40, 216, selected ? 3 : 1, selected ? Gold : Tile);
         }
         Tab(0, TransitGlyph.Spark, Tr("指南与教程"), Page.Guide);
         Tab(1, TransitGlyph.Network, Tr("航线星图"), Page.Map);

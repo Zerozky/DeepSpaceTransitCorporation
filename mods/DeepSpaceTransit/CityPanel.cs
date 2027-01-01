@@ -103,9 +103,9 @@ public sealed partial class TransitPanel
             Label(22, y, 98, 21, Network.Stations[id].Short + "  L" + area.Level, ink, 14);
             void Number(int x, int w, string value, int color) =>
                 Label(x, y, w, 21, value, selected ? Ink : color, 14, TextAlignmentOptions.MidlineRight);
-            Number(128, 80, $"{area.Population:N0}", White);
-            Number(225, 80, $"{area.Jobs:N0}", White);
-            Number(322, 76, history ? Signed(delta) : "—", delta < 0 ? Coral : delta > 0 ? Teal : Dim);
+            Number(128, 80, $"{area.Population:N0}", Residents);
+            Number(225, 80, $"{area.Jobs:N0}", Seats);
+            Number(322, 76, history ? Signed(delta) : "—", delta != 0 ? Residents : Dim);
             Number(415, 53, area.Prosperity.ToString(), Gold);
             var glyph = DistrictGlyph(id, area.Focus);
             Glyph(glyph, 500, y + 4, 13, selected ? Ink : DistrictTint(glyph));
@@ -229,7 +229,7 @@ public sealed partial class TransitPanel
         {
             var next = TomorrowLand().Region.Week;
             var change = next[next.Count - 1];
-            Label(652, 310, 282, 28, Fmt($"预计明日人口变化   {Signed(change.Population[id])}"), Blue);
+            Label(652, 310, 282, 28, Fmt($"预计明日人口变化   {Signed(change.Population[id])}"), Residents);
             Label(652, 342, 282, 25, Fmt($"内部净迁 {Signed(change.Internal[id])}    外部净增 {Signed(change.Population[id] - change.Internal[id])}"), White, 15);
         }
     }

@@ -53,6 +53,18 @@ internal static class HistoricalRules
         return total;
     }
 
+    // Up to v14 each vessel had a flat fee. The v15 bounds include flown seats.
+    // Every leg takes at least two minutes, so in an hour there are at most
+    // 30 legs, even with multiple departures. Longer trips run once.
+    private static readonly int[] FlatFees = { 2, 4, 7, 10, 16, 22 };
+    private static readonly int[] FlownFees = { 43, 81, 160, 113, 109, 327 };
+    internal static bool ValidShipLoss(int version, Vessel ship) =>
+        ship.Earnings >= -(long)(version < 15 ? FlatFees : FlownFees)[ship.Model] * ship.Days;
+
+    internal static long FleetLimit(int version, int nextShip) =>
+        (version < 15 ? 22L : 327L) * (version < 11 ? Fleet.LegacyMaxShips :
+            System.Math.Max(Fleet.LegacyMaxShips, nextShip - 1));
+
     internal sealed class ReportLine
     {
         internal readonly int Frequency, Riders, Grade, Fare, Express, Limited, Rate, Cost, Revenue;

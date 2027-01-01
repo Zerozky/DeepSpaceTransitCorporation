@@ -20,7 +20,13 @@ internal sealed class Project
     }
 
     internal int GrossAt(int occupancy, int rate) => (Rent * occupancy * rate + 5000) / 10000;
-    internal int NetAt(int occupancy, int rate) => Math.Max(0, GrossAt(occupancy, rate) - Upkeep);
+    // Charge a share of the premium only when actual receipts exceed base full rent.
+    internal int MaintenanceAt(int gross) => Math.Min(gross, Upkeep + (Math.Max(0, gross - Rent) + 2) / 5);
+    internal int NetAt(int occupancy, int rate)
+    {
+        int gross = GrossAt(occupancy, rate);
+        return gross - MaintenanceAt(gross);
+    }
 }
 
 internal sealed class Plot
@@ -140,7 +146,7 @@ internal sealed class Estate
         new("办公楼", 80, 2, 12, 3),
         new("商业综合体", 96, 2, 18, 4),
         new("酒店", 120, 3, 19, 5),
-        new("社区商铺", 38, 1, 7, 1),
+        new("社区商铺", 38, 1, 7, 2),
         new("精炼厂", 126, 3, 18, 5),
         new("商贸双塔", 156, 3, 19, 5),
         new("星景酒店", 148, 3, 19, 5),

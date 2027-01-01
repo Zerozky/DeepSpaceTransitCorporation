@@ -31,12 +31,12 @@ internal static class Infrastructure
     internal static readonly int[] Percent = { 70, 85, 100, 120, 150 };
     internal static readonly Improvement[] Facilities =
     {
-        new(Facility.Gates, "自动检票系统", "吞吐 +30%", 90, 1),
-        new(Facility.Transfer, "快速换乘通道", "换乘 9→3，接续 2→0", 140, 2),
-        new(Facility.Shops, "站内商业街", "按客流计，日收上限 20", 210, 3),
-        new(Facility.Feeder, "交通接驳中心", "住宅办公招租 +15", 110, 1),
-        new(Facility.Lounge, "观景大厅", "旅游吸引力 +1", 160, 2),
-        new(Facility.Bus, "站前接驳巴士", "本站出发需求 +15%，不占航道班次", 120, 1)
+        new(Facility.Gates, "自动检票系统", "吞吐 +30%", 90, 2),
+        new(Facility.Transfer, "快速换乘通道", "换乘 9→3，接续 2→0", 140, 3),
+        new(Facility.Shops, "站内商业街", "按客流计，日收上限 20", 210, 5),
+        new(Facility.Feeder, "交通接驳中心", "住宅办公招租 +15", 110, 2),
+        new(Facility.Lounge, "观景大厅", "旅游吸引力 +1", 160, 3),
+        new(Facility.Bus, "站前接驳巴士", "本站出发需求 +15%，不占航道班次", 120, 2)
     };
 
     // The concourse has finite frontage even when the gates can serve thousands.

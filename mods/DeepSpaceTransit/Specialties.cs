@@ -18,7 +18,7 @@ internal sealed class Specialty
         Project = project;
         this.name = name;
         this.landmark = landmark;
-        Upgrade = new Improvement(Facility.Special, facility, effect, cost, 2);
+        Upgrade = new Improvement(Facility.Special, facility, effect, cost, 3);
         Purpose = purpose;
         Bonus = bonus;
     }

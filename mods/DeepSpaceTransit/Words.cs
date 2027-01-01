@@ -11,7 +11,7 @@ internal static class Words
 {
     internal static readonly string[] Codes = { "zh", "en", "ja", "ko", "fr", "de", "es", "ptBR", "it", "ru", "pl" };
     private static readonly string[] Files =
-        { "Places.tsv", "Controls.tsv", "Messages.tsv", "Formats.tsv", "Station.tsv", "Estate.tsv", "Tutorial.tsv" };
+        { "Places.tsv", "Controls.tsv", "Messages.tsv", "Formats.tsv", "Station.tsv", "Estate.tsv", "Tutorial.tsv", "Metrics.tsv" };
     private static Dictionary<string, string> active;
     private static int language;
     internal static bool Chinese => language == 0;

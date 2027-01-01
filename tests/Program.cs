@@ -625,7 +625,7 @@ internal static partial class Program
         Check(StationOrder(0, "快速").Result.Demand > basis.Demand &&
               StationOrder(0, "观景").Result.Requested[2] > basis.Requested[2], "transfer and destination facilities induce different trips");
         Ledger.Invest(StationOrder(0, "自动"));
-        Check(Today().Stops[0].Capacity == 1170 && Today().Maintenance == 1 &&
+        Check(Today().Stops[0].Capacity == 1170 && Today().Maintenance == 2 &&
               Investment.StationOptions(Read(), 1, 0).All(o => !o.Name.Contains("商业")), "gates and single occupied facility slot");
         before = Cash();
         Ledger.Invest(StationOrder(0, "拆除"));
@@ -637,7 +637,7 @@ internal static partial class Program
         var shop = Today();
         Sleep();
         Sleep();
-        Check(shop.Retail == Infrastructure.ShopRevenue(shop.Stops[0].Used) && shop.Retail > 3 && shop.Maintenance == 3 &&
+        Check(shop.Retail == Infrastructure.ShopRevenue(shop.Stops[0].Used) && shop.Retail > 5 && shop.Maintenance == 5 &&
               Read().History.Latest.Retail == shop.Retail && Read().History.Latest.Paid == shop.Payout &&
               Cash() == before - 210 + shop.Payout, "retail and upkeep reconcile once with real station use");
         for (int level = 1; level <= 5; level++) Ledger.Upgrade(1, level);
@@ -646,7 +646,7 @@ internal static partial class Program
         Ledger.Invest(StationOrder(1, "快速"));
         Ledger.Invest(StationOrder(1, "自动"));
         Ledger.Invest(StationOrder(1, "观景"));
-        Check(Today().Stops[1].Capacity == 31200 && Today().Maintenance == 8, "three distinct slots at central terminal");
+        Check(Today().Stops[1].Capacity == 31200 && Today().Maintenance == 13, "three distinct slots at central terminal");
         Ledger.SetRunning(0, false);
         Ledger.SetRunning(1, false);
         Check(Today().Retail == 0 && Today().Maintenance == 0, "idle terminals cannot earn or incur operating costs");

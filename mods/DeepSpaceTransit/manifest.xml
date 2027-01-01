@@ -3,7 +3,7 @@
   <ID>zeroz_deep_space_transit</ID>
   <Name>深空运输公司</Name>
   <Author>zeroz</Author>
-  <ModVersion>0.24.1</ModVersion>
+  <ModVersion>0.25.0</ModVersion>
   <Description>点店内「深空运输」或按 Home 经营星际私铁。跟着免费新手教程铺线、配船、安排快慢车，建设住宅和精炼厂。正式经营与当铺共用余额，180 点即可开通首航。规划 72 站、77 段航道，发展矿业、商贸、观光和科研站区。入睡结算，界面跟随游戏语言，无前置模组。 Click Transit in the shop or press Home. Free practice tutorial. Supports 11 languages.</Description>
   <GameVersions><Version>1.0.*</Version></GameVersions>
   <Prerequisites />

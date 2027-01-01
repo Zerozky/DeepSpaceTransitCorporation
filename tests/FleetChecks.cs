@@ -88,7 +88,7 @@ internal static partial class Program
         Ledger.Invest(buy);
         var service = Today();
         Check(service.Runs.Count == 1 && cash - Cash() == 180 && service.Payout == buy.Result.Payout &&
-              service.Through > 0 && service.Transfers < auto.Transfers && service.FleetCost == 4,
+              service.Through > 0 && service.Transfers < auto.Transfers && service.FleetCost == 16,
               "true through boarding removes transfer and charges ship upkeep once");
         Console.WriteLine($"Three stations: automatic {auto.Trips}/{auto.Transfers}/{auto.Payout}, direct {service.Trips}/{service.Transfers}/{service.Payout}, through {service.Through}");
         cash = Cash();
@@ -177,7 +177,7 @@ internal static partial class Program
         var busy = Today();
         Check(busy.Runs.Count == 7 && busy.Lines[1].Departures > 0 && busy.Lines[1].Capacity <= Traffic.MaxCapacity(1) &&
               busy.Runs.Sum(r => r.Quota[Array.IndexOf(r.Edges, 1)]) == busy.Lines[1].Capacity - (busy.Lines[1].Manual ? 0 : Traffic.Seats(busy.Lines[1].Frequency)) &&
-              busy.Runs.All(r => r.Departures > 0) && busy.FleetCost == 65,
+              busy.Runs.All(r => r.Departures > 0) && busy.FleetCost == busy.Runs.Sum(r => r.Ship.Spec.BaseUpkeep + (r.Ship.Spec.Seats * r.Edges.Length * r.Departures + 24) / 48),
               "two lines and six hulls share one physical ceiling");
         Check(busy.Runs[1].Minutes[0] > busy.Runs[5].Minutes[0], "hull speed changes travel time");
         int reserve = Read().Fleet.NextShip;
@@ -325,7 +325,7 @@ internal static partial class Program
         cash = Cash();
         sleep();
         var cancelled = DailyReport.Capture(1, Today());
-        Check(Today().FleetCost == 22 && Today().ChargedFleetCost == 0,
+        Check(Today().FleetCost == 67 && Today().ChargedFleetCost == 0,
             "loss protection retains planned upkeep but charges nothing");
         Check(Today().Trips == 13 && cancelled.Trips == 0 && cancelled.Missed == 13 &&
             cancelled.Revenue == 0 && cancelled.FleetCost == 0 && cancelled.Shortfall > 0,
@@ -481,7 +481,7 @@ internal static partial class Program
         Investment Upgrade() => Investment.RouteOptions(Read(), 1, 0).Single(o => o.Nights > 0);
         var quote = Upgrade();
         var leg = quote.Result.Lines[0];
-        Check(leg.Capacity == 256 && leg.Cost == 4 && quote.Result.FleetCost == 2 &&
+        Check(leg.Capacity == 256 && leg.Cost == 4 && quote.Result.FleetCost == 8 &&
               quote.Detail.Contains("排班 256 座") && quote.Detail.Contains("航段 4/日"),
               "upgrade quote uses scheduled seats and corridor cost excluding vessel upkeep");
         Ledger.SetRunning(0, false);

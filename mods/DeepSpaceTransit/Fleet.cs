@@ -9,15 +9,19 @@ internal sealed class Hull
 {
     private readonly string name;
     internal string Name => Tr(name);
-    internal readonly int Seats, Speed, Price, Upkeep;
+    internal readonly int Seats, Speed, Price, BaseUpkeep;
     internal Hull(string name, int seats, int speed, int price, int upkeep)
     {
         this.name = name;
         Seats = seats;
         Speed = speed;
         Price = price;
-        Upkeep = upkeep;
+        BaseUpkeep = upkeep;
     }
+
+    // One seat on one scheduled leg is one unit, occupied or empty.
+    internal int DailyCost(int legs, int departures) =>
+        BaseUpkeep + (Seats * legs * departures + 24) / 48;
 }
 
 // A vehicle is either berthed (Line == 0) or assigned to exactly one service.
@@ -111,9 +115,9 @@ internal sealed class Fleet
     internal static int Color(int color) => color < Colors.Length ? Colors[color] : color & 0xFFFFFF;
     internal static readonly Hull[] Models =
     {
-        new("小型接驳船", 64, 90, 80, 2), new("标准通勤船", 120, 100, 180, 4),
-        new("大型客运船", 240, 90, 360, 7), new("高速客运船", 160, 140, 520, 10),
-        new("豪华特急船", 144, 180, 900, 16), new("巨型星际客轮", LargestHull, 110, 1500, 22)
+        new("小型接驳船", 64, 90, 80, 3), new("标准通勤船", 120, 100, 180, 6),
+        new("大型客运船", 240, 90, 360, 10), new("高速客运船", 160, 140, 520, 13),
+        new("豪华特急船", 144, 180, 900, 19), new("巨型星际客轮", LargestHull, 110, 1500, 27)
     };
     internal readonly List<Itinerary> Routes = new();
     internal readonly List<Vessel> Ships = new();
@@ -147,7 +151,7 @@ internal sealed class Fleet
         {
             if (v.Id <= last || v.Id >= NextShip || (uint)v.Model >= Models.Length || (uint)v.Class > 2 ||
                 (v.Line == 0 && v.Class != 0) || v.Days < 0 || v.Days > day || v.Riders < 0 ||
-                v.Riders > dailyLimit * v.Days || v.Earnings < -(long)v.Spec.Upkeep * v.Days ||
+                v.Riders > dailyLimit * v.Days || !HistoricalRules.ValidShipLoss(version, v) ||
                 v.Earnings > dailyLimit * v.Days) throw Ledger.Invalid();
             if (v.Line != 0)
             {

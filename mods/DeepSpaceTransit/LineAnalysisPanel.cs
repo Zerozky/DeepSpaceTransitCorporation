@@ -39,8 +39,8 @@ public sealed partial class TransitPanel
             Label(x + 11, 87, 108, 41, title, Dim, 14);
             Label(x + 121, 87, 94, 41, value, color, 18, TextAlignmentOptions.MidlineRight);
         }
-        Metric(12, Tr("登船人次"), $"{report.Boardings:N0}", Teal);
-        Metric(247, Tr("航段平均占用"), report.Peak < 0 ? "—" : $"{report.OverallLoad}%", Blue);
+        Metric(12, Tr("登船人次"), $"{report.Boardings:N0}", Riders);
+        Metric(247, Tr("航段平均占用"), report.Peak < 0 ? "—" : $"{report.OverallLoad}%", Seats);
         Metric(482, Tr("舱位流失"), $"{report.SeatDenied:N0}", report.SeatDenied > 0 ? Coral : White);
         Metric(717, Tr("航站流失"), $"{report.StationDenied:N0}", report.StationDenied > 0 ? Coral : White);
 
@@ -167,8 +167,8 @@ public sealed partial class TransitPanel
             bool transfer = activity.Transfers[id] > 0;
             Glyph(transfer ? TransitGlyph.Transfer : TransitGlyph.Call, 413, y + 2, 14, transfer ? Teal : Dim);
             Label(430, y, 64, 18, AnalysisStation(id), selected ? Blue : White, 13);
-            Count(0, y, $"{activity.Boarded[id]:N0}", White);
-            Count(1, y, $"{activity.Alighted[id]:N0}", White);
+            Count(0, y, $"{activity.Boarded[id]:N0}", Riders);
+            Count(1, y, $"{activity.Alighted[id]:N0}", Riders);
             Count(2, y, $"{activity.Transfers[id]:N0}", Teal);
             Count(3, y, activity.StationDenied[id] == 0 ? "—" : $"{activity.StationDenied[id]:N0}",
                 activity.StationDenied[id] == 0 ? Dim : Coral);
@@ -188,8 +188,8 @@ public sealed partial class TransitPanel
                 Dim, 12, TextAlignmentOptions.MidlineRight);
             Label(728, y + 21, 98, 19, Tr("票款"), Dim, 13);
             Label(831, y + 21, 99, 19, Tr("运营净额"), Dim, 13, TextAlignmentOptions.MidlineRight);
-            Label(728, y + 40, 98, 21, AnalysisMoney(service.Fare), White, 14);
-            Label(831, y + 40, 99, 21, AnalysisMoney(service.Net), service.Net < 0 ? Coral : Teal, 14,
+            Label(728, y + 40, 98, 21, AnalysisMoney(service.Fare), Revenue, 14);
+            Label(831, y + 40, 99, 21, AnalysisMoney(service.Net), service.Net == 0 ? Dim : Blue, 14,
                 TextAlignmentOptions.MidlineRight);
         }
         Label(724, 409, 211, 29, Tr("扣船舶维护及自营航段分摊"), Dim, 12);

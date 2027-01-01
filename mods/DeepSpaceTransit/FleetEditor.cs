@@ -84,7 +84,7 @@ public sealed partial class TransitPanel
             Button(905, 229, 29, 24, "", () => { showPalette = true; refresh(); }, Tile);
             for (int i = 0; i < 7; i++) Box(906 + 4 * i, 230, 4, 22, Hue(i, 7, .8f, 1));
             Label(652, 264, 283, 29, Tr("点色块更换线路颜色，点彩条自定义。"), Dim, 14);
-            var costs = Label(652, 301, 283, 23, Fmt($"新建 {works.NewTracks} 段   {works.TrackCost:N0} 点      扩站 {works.Expansions} 次   {works.StationCost:N0} 点"), Dim, 14);
+            var costs = Label(652, 301, 283, 23, Fmt($"新建 {works.NewTracks} 段   {works.TrackCost:N0} 点      扩站 {works.Expansions} 次   {works.StationCost:N0} 点"), Gold, 14);
             Label(652, 326, 283, 23, works.Resumed > 0 ? Fmt($"将复开沿途已暂停的 {works.Resumed} 段航道") :
                 editing.Id == 0 ? Tr("开线后请采购或调配飞船") : Tr("调整路径不会拆除原有航道"), works.Resumed > 0 ? Gold : Blue, 14);
             string total = Fmt($"建设预算   {works.Cost:N0} 点");
@@ -203,27 +203,30 @@ public sealed partial class TransitPanel
         var next = plan.Result;
         Label(16, 52, showShip ? 438 : 595, 38, plan.Name + Tr("   /   预计经营变化"), White, 21);
         Label(16, 94, showShip ? 438 : 606, 30, plan.Detail, Blue, 14);
-        void Compare(int y, string label, int a, int b, int color = White)
+        var trips = Reading(12, 133, 200, Tr("送达人数"), Riders, Served(next), Served(traffic));
+        Reading(218, 133, 200, Tr("运营支出"), Cost, Operating(next), Operating(traffic));
+        var income = Reading(424, 133, 202, Tr("含租入账"), Income, next.Payout, traffic.Payout);
+        if (!showShip) TeachNote(draft?.Id == 0 ? Lesson.ConfirmLine : Lesson.ConfirmExtension, trips, income);
+
+        void Compare(int y, string label, int a, int b, int tone)
         {
-            Box(12, y, 614, 28, Panel);
-            Label(26, y, 200, 28, label, color);
-            Label(228, y, 110, 28, a.ToString(), Dim, 16, TextAlignmentOptions.MidlineRight);
-            Label(352, y, 112, 28, b.ToString(), color, 16, TextAlignmentOptions.MidlineRight);
-            Label(482, y, 120, 28, Signed(b - a), color, 16, TextAlignmentOptions.MidlineRight);
+            Box(12, y, 614, 30, a == b ? Grid : Panel);
+            if (a != b) Box(12, y + 5, 3, 20, tone);
+            Label(26, y, 186, 30, label, a == b ? Dim : White, 15);
+            Number(216, y, 112, 30, $"{a:N0}", Dim, 15);
+            Number(344, y, 116, 30, $"{b:N0}", a == b ? Dim : tone, 16);
+            Number(475, y, 130, 30, a == b ? "—" : Signed(b - a), a == b ? Dim : tone, 16);
         }
-        Label(26, 132, 188, 26, Tr("每日指标"), Dim);
-        Label(228, 132, 110, 26, Tr("当前"), Dim, 16, TextAlignmentOptions.MidlineRight);
-        Label(352, 132, 112, 26, Tr("调整后"), Dim, 16, TextAlignmentOptions.MidlineRight);
-        Label(482, 132, 120, 26, Tr("变化"), Dim, 16, TextAlignmentOptions.MidlineRight);
-        Compare(162, Tr("全网航段座位"), SegmentSeats(traffic), SegmentSeats(next), Blue);
-        Compare(193, Tr("送达人数"), traffic.Dispatch ? traffic.Trips : 0, next.Dispatch ? next.Trips : 0);
-        Compare(224, Tr("换乘次数"), traffic.Dispatch ? traffic.Transfers : 0, next.Dispatch ? next.Transfers : 0);
-        Compare(255, Tr("同船直通段数"), traffic.Dispatch ? traffic.Through : 0, next.Dispatch ? next.Through : 0);
-        Compare(286, Tr("票款"), traffic.Dispatch ? traffic.Revenue : 0, next.Dispatch ? next.Revenue : 0);
-        Compare(317, Tr("船队维护"), traffic.ChargedFleetCost, next.ChargedFleetCost);
-        Compare(348, Tr("运输净额"), traffic.Dispatch ? traffic.Net : 0, next.Dispatch ? next.Net : 0, Blue);
-        Compare(379, Tr("含租入账"), traffic.Payout, next.Payout, Teal);
-        Compare(410, Tr("次日净租"), view.TomorrowRent, plan.TomorrowRent, Gold);
+        Label(26, 214, 188, 26, Tr("每日指标"), Dim, 14);
+        Label(216, 214, 112, 26, Tr("当前"), Dim, 14, TextAlignmentOptions.MidlineRight);
+        Label(344, 214, 116, 26, Tr("调整后"), Dim, 14, TextAlignmentOptions.MidlineRight);
+        Label(475, 214, 130, 26, Tr("变化"), Dim, 14, TextAlignmentOptions.MidlineRight);
+        Compare(242, Tr("全网航段座位"), SegmentSeats(traffic), SegmentSeats(next), Seats);
+        Compare(276, Tr("票款"), traffic.Dispatch ? traffic.Revenue : 0, next.Dispatch ? next.Revenue : 0, Revenue);
+        Compare(310, Tr("船队维护"), traffic.ChargedFleetCost, next.ChargedFleetCost, Cost);
+        Compare(344, Tr("设施维护"), traffic.Dispatch ? traffic.Maintenance : 0, next.Dispatch ? next.Maintenance : 0, Cost);
+        Compare(378, Tr("运输净额"), traffic.Dispatch ? traffic.Net : 0, next.Dispatch ? next.Net : 0, Blue);
+        Compare(412, Tr("次日净租"), view.TomorrowRent, plan.TomorrowRent, Rent);
     }
 
     private void DrawFleetQuote(Investment plan)
@@ -231,9 +234,8 @@ public sealed partial class TransitPanel
         DrawForecastTable(plan);
         var next = plan.Result;
         Label(654, 63, 278, 32, plan.Cost < 0 ? Fmt($"出售回收   +{-plan.Cost}") : Fmt($"本次投资   {plan.Cost}"), Gold, 20);
-        Label(654, 108, 278, 28, Fmt($"交易后余额  {(long)balance - plan.Cost:N0}"));
-        var operations = Label(654, 151, 278, 28, Fmt($"排班 {next.Runs.Count} 艘    日入账 {Signed(next.Payout)}"), Teal);
-        TeachNote(draft?.Id == 0 ? Lesson.ConfirmLine : Lesson.ConfirmExtension, operations);
+        Label(654, 108, 278, 28, Fmt($"交易后余额  {(long)balance - plan.Cost:N0}"), balance < plan.Cost ? Coral : Gold);
+        LabeledValue(654, 151, 278, Tr("出航飞船"), Fmt($"{(next.Dispatch ? next.Runs.Count : 0)} 艘"), Seats, 28);
         int days = plan.Payback(traffic);
         string outcome = plan.Cost <= 0 ? Tr("一次性交易不计入每日盈亏") :
             days < 0 ? Tr("以当前收益无法回本") : Fmt($"预计 {days} 天回本");
@@ -251,6 +253,6 @@ public sealed partial class TransitPanel
             }), plan.Cost == 0 ? Teal : Gold, Ink).background);
         else Label(654, 316, 278, 42, Fmt($"还差 {plan.Cost - balance} 信用点"), Coral);
         Button(654, turns == null ? 374 : 316, 278, 40, Tr("返回修改"), () => Draw());
-        Label(16, 450, 920, 28, Tr("乘客换乘也只算送达一次。预计回本天数按今天的收益计算，已扣除维护费。"), Dim, 15);
+        if (plan.Cost > 0) Label(16, 450, 920, 28, Tr("按今日客流和租金估算回本"), Dim, 14);
     }
 }

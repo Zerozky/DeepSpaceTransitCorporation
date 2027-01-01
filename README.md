@@ -4,10 +4,10 @@
 
 [第一条航线](#第一条航线) · [72 站路网图](docs/NETWORK.svg) · [经营规则](docs/DESIGN.md) · [构建与测试](docs/VERIFICATION.md) · [English](#english)
 
-**v0.24.1** · 无前置模组。清单匹配 `1.0.*`，已用游戏 **1.0.1.5** 的程序集完成离线验证。其他版本的兼容性有待确认。
+**v0.25.0** · 无前置模组。清单匹配 `1.0.*`，已用游戏 **1.0.1.5** 的程序集完成离线验证。其他版本的兼容性有待确认。
 
 > [!IMPORTANT]
-> 更新前备份存档，试用建议单独开档。调整线路票价、安装新增设施或开发专属地产后，公司记录可能升级至 v14。v0.22.0 无法读取 v14，回退时请恢复旧备份。
+> 更新前请备份存档。v0.25.0 可读取旧公司记录。部分高成本船队的亏损或日报会触发 v15，v0.24.1 及更早版本无法读取 v15。想回退时请用升级前的备份。
 
 ## 安装与启动
 
@@ -29,6 +29,10 @@
 **正式开通**时，打开 **指南与教程 → 查看首航方案**，预览「新希望 → 天狼星」。建航道及两端简易站花 100 点，配一艘小型接驳船花 80 点。合计 **180 点**，与当铺共用余额，请留足进货款。确认前可以直接返回。
 
 开通后船队自动运营。入睡结算，第二天打开 **指南与教程 → 首份日报** 查看票款、维护费和净收入。自己铺线时，记得在「调整配船」里安排飞船。
+
+**买船前先看三项**。青色是送达人数，珊瑚色是运营支出，薄荷绿是含租入账。大字显示方案生效后的数值，旁边的正负数表示与现在的差额。没有变化的项目淡化显示。送达增加、入账减少时，可以试试换用小船或缩短运营区间。
+
+船队维护按船型、座位、班次和途经航段计算，空座也计费。住宅满租时基础日净租仍为 5 点。高租金地区的额外维护只对超过满租基础租金的部分计收。详见[费用规则](docs/DESIGN.md#航段线路与飞船)和[回本实验](docs/SCENARIOS.md)。
 
 | 想做什么 | 从哪里进入 |
 | --- | --- |
@@ -75,7 +79,8 @@
 - **Start your company** with **Guide & tutorial → First trip plan**. The New Hope–Sirius link and one shuttle cost **180 credits** from the shop's balance. Sleep to settle the day.
 - **Develop land** near stations. Compare projected occupancy, population and income with leaving the lot vacant. Demolishing a completed building costs 10% of its construction price, rounded up, and keeps the lot. Selling transfers both the lot and the building.
 - **Set fares** in **Dispatch → More settings → Classes · stops & fares**. Compare demand, passengers served and income before confirming.
-- **Back up your save** before trying v0.24.1. The manifest targets `1.0.*`. Offline checks used game assemblies from 1.0.1.5. Versions 0.23.0 and 0.24.0 read both v13 and v14 company records. Version 0.22.0 cannot read v14. Restore a pre-upgrade save to roll back.
+- Check passengers delivered (cyan), operating costs (coral) and total payout (mint) before buying. Signed changes compare the proposal with your current network. Ships pay for scheduled seats on every leg, even when empty.
+- **Back up your save** before trying v0.25.0. The manifest targets `1.0.*`. Offline checks used game assemblies from 1.0.1.5. v0.24.1 can read v13 and v14 records, but higher operating losses can require v15. Older versions cannot read v15. Restore a pre-upgrade save to roll back.
 
 ### Licensing
 

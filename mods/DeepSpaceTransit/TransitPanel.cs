@@ -11,9 +11,9 @@ public sealed partial class TransitPanel : MonoBehaviour
 {
     private const string Id = Ledger.ModId + ".office";
     private const int Width = 960, Height = 484;
-    private const int Ink = 0x081528, Panel = 0x192F4A, Tile = 0x284969, Grid = 0x112942;
-    private const int White = 0xF0F7FF, Dim = 0xABC4DC, Teal = 0x5CE9CE, Gold = 0xFFD280;
-    private const int Planned = 0x587B97, Blue = 0x83D4FF;
+    private const int Ink = 0x101221, Panel = 0x24283E, Tile = 0x393F5C, Grid = 0x191D32;
+    private const int White = 0xFFF4DE, Dim = 0xB7BDCE, Teal = 0x6BE6B5, Gold = 0xFFCF62;
+    private const int Planned = 0x687895, Blue = 0x91CBFF;
     private CustomUIWindow window;
     private RectTransform board;
     private TMP_FontAsset font;
@@ -305,7 +305,7 @@ public sealed partial class TransitPanel : MonoBehaviour
     }
 
 
-    private const int Coral = 0xFF9686;
+    private const int Coral = 0xFF928C;
     private static string Signed(long value) => value.ToString("+0;-0;0");
 
     private void DrawTraffic()
@@ -318,7 +318,7 @@ public sealed partial class TransitPanel : MonoBehaviour
             int x = 10 + i * 156;
             Box(x, 50, 150, 74, Panel);
             Label(x + 12, 56, 126, 24, titles[i], Dim, 15);
-            Label(x + 12, 80, 126, 38, $"{values[i]:N0}", i == 3 && values[i] > 0 ? Coral : Teal, 24);
+            Label(x + 12, 80, 126, 38, $"{values[i]:N0}", i == 3 && values[i] > 0 ? Coral : Riders, 24);
         }
         Box(10, 130, 618, 104, Panel);
         string[] purposes = { Tr("通勤"), Tr("购物"), Tr("旅游") };
@@ -339,11 +339,12 @@ public sealed partial class TransitPanel : MonoBehaviour
             Label(24, 300, 590, 30, Fmt($"净租抵扣后仍差 {actual.Shortfall} 点，试试减班或调整船队。"), Gold);
             return;
         }
-        Label(428, 134, 192, 23, Fmt($"绕行 {traffic.Diverted}   直通段 {traffic.Through}"), Blue, 14);
-        Label(432, 180, 190, 23, Fmt($"商业 {traffic.Retail}   维护 {traffic.Maintenance}"), Gold, 15);
-        Label(428, 157, 194, 23, Fmt($"票款 {traffic.Revenue}   航运 {traffic.Expenses + traffic.FleetCost}"), White, 14);
-        Label(432, 203, 190, 23, Fmt($"运输净额   {Signed(traffic.Net)}"), traffic.Net < 0 ? Coral : Teal);
-        Label(16, 240, 600, 30, Tr("拥堵位置    /    流失人数"), Gold);
+        LabeledValue(428, 134, 190, Tr("票款"), Signed(actual.Revenue), Revenue, 23);
+        LabeledValue(428, 157, 190, Tr("站内商业"), Signed(actual.Retail), Revenue, 23);
+        LabeledValue(428, 180, 190, Tr("运营支出"), Signed(-Operating(traffic)), Cost, 23);
+        LabeledValue(428, 203, 190, Tr("运输净额"), Signed(traffic.Net), Blue, 23);
+        Label(16, 240, 310, 30, Tr("拥堵位置    /    流失人数"), Gold);
+        Label(326, 240, 292, 30, Fmt($"绕行 {traffic.Diverted}   直通段 {traffic.Through}"), Blue, 14, TextAlignmentOptions.MidlineRight);
         var blocks = Congestion.Ranked(traffic);
         int pages = (blocks.Count + 9) / 10;
         congestionPage = Math.Min(congestionPage, Math.Max(0, pages - 1));
@@ -456,13 +457,13 @@ public sealed partial class TransitPanel : MonoBehaviour
         TeachNote(id == Tutorial.Home ? Lesson.HomeLand : Lesson.MineLand, guidance);
         var stop = traffic.Stops[id];
         string people = Tr("人口") + " " + area.Population.ToString("N0");
-        Button(654, 235, 280, 27, Fmt($"{Tr(s.Zone)} · {people}    客流 >"), () => { page = Page.Flow; Draw(); }, Grid, Gold, 14);
+        Button(654, 235, 280, 27, Fmt($"{Tr(s.Zone)} · {people}    客流 >"), () => { page = Page.Flow; Draw(); }, Grid, Residents, 14);
         if (level > 0)
         {
-            Label(656, 267, 282, 25, Fmt($"Lv.{level}     吞吐 {stop.Used:N0} / {stop.Capacity:N0}"), White, 17);
+            Label(656, 267, 282, 25, Fmt($"Lv.{level}     吞吐 {stop.Used:N0} / {stop.Capacity:N0}"), Seats, 17);
             Box(656, 296, 274, 5, Ink);
             if (stop.Used > 0 && stop.Capacity > 0)
-                Box(656, 296, 274f * stop.Used / stop.Capacity, 5, stop.Blocked > 0 ? Coral : Teal);
+                Box(656, 296, 274f * stop.Used / stop.Capacity, 5, stop.Blocked > 0 ? Coral : Seats);
             Label(656, 306, 280, 29, Fmt($"席位 {ledger.At(id, true)}/{Network.Capacity(level)}       流失 {stop.Blocked:N0} 人"),
                 stop.Blocked > 0 ? Coral : Blue, 16);
             var upgrade = Button(654, 345, 280, 37, Fmt($"扩站与设施    {Infrastructure.Used(ledger.Equipment[id])}/{Infrastructure.Slots(level)} 槽"), () => Draw(-1), Teal, Ink);
@@ -470,7 +471,7 @@ public sealed partial class TransitPanel : MonoBehaviour
         }
         else
         {
-            Label(654, 280, 280, 50, Fmt($"首条航线含简易站 · {Traffic.Throughput(1)} 人/日"), Teal);
+            Label(654, 280, 280, 50, Fmt($"首条航线含简易站 · {Traffic.Throughput(1)} 人/日"), Seats);
             if (industry != null) Label(654, 327, 280, 45, Fmt($"专属建筑 · {Estate.Catalog[(int)industry.Project].Name}\n专属设施 · {industry.Upgrade.Name}"), Gold, 15);
         }
         StartRouteHere(id);
@@ -507,8 +508,9 @@ public sealed partial class TransitPanel : MonoBehaviour
         else
         {
             string prefix = line.Running ? (plan.Dispatch ? Tr("今日") : Tr("计划")) : Tr("开行后");
-            Label(654, 177, 280, 20, Fmt($"{prefix} {flow.Riders} / {flow.Capacity} 人    流失 {flow.Blocked}"), flow.Blocked > 0 ? Coral : Blue);
-            Label(654, 198, 280, 20, Fmt($"票款 {flow.Revenue}    成本 {flow.Cost}    净额 {Signed(flow.Net)}"), flow.Net < 0 ? Coral : Teal);
+            Label(654, 177, 280, 20, Fmt($"{prefix} {flow.Riders} / {flow.Capacity} 人    流失 {flow.Blocked}"), flow.Blocked > 0 ? Coral : Riders);
+            LabeledValue(654, 197, 126, Tr("票款"), $"{flow.Revenue:N0}", Revenue, 24);
+            LabeledValue(792, 197, 142, Tr("航段净额"), Signed(flow.Net), Blue, 24);
         }
         if (line.Built)
         {
@@ -520,11 +522,11 @@ public sealed partial class TransitPanel : MonoBehaviour
             }, Tile, Blue, 15);
             if (service > 0)
                 Button(772, 226, 162, 28, Tr("调配飞船"), () => ManageLine(service, edge: id), Tile, Teal, 15);
-            Label(654, 261, 280, 20, Fmt($"自营 {flow.Departures}/{Traffic.Slots(line.Grade)} 班   上限 {Traffic.FleetSeats(line.Grade):N0} 座"), Blue, 14);
+            Label(654, 261, 280, 20, Fmt($"自营 {flow.Departures}/{Traffic.Slots(line.Grade)} 班   上限 {Traffic.FleetSeats(line.Grade):N0} 座"), Seats, 14);
         }
         else
         {
-            Label(654, 222, 280, 24, Fmt($"建设 {edge.Cost}    含两端简易站"));
+            Label(654, 222, 280, 24, Fmt($"建设 {edge.Cost}    含两端简易站"), Gold);
             if (full < 0)
                 Label(654, 249, 280, 24, Tr("铺设后须开线配船"), plan.Net < 0 ? Coral : Teal);
         }

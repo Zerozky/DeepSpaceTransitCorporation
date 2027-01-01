@@ -24,7 +24,7 @@ internal static partial class Program
 
         land.Region.Towns[central].ServiceDays = 57;
         land.Region.Towns[outer].ServiceDays = 57;
-        Check(land.DistrictRent(central) == 71 && land.DistrictRent(outer) < land.DistrictRent(central) &&
+        Check(land.DistrictRent(central) == 60 && hotel.MaintenanceAt(76) == 16 && land.DistrictRent(outer) < land.DistrictRent(central) &&
             land.DistrictRent(outer) > hotel.NetAt(100, 100), "mature markets reward expensive central locations");
         var centralPlot = land.Plots[Estate.PlotId(central, 0)];
         centralPlot.Owned = false;

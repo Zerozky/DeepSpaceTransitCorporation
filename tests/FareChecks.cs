@@ -92,6 +92,12 @@ internal static partial class Program
               Rejects(settled.Replace(",125;", ",000;")),
               "mixed fare counts reject bad classes, duplicate or unordered tiers, overcounts and invalid encodings");
 
+        Check(settled.StartsWith("15|") && Rejects("14|" + settled.Substring(3)) &&
+            loaded.Fleet.Ships.Any(v => !HistoricalRules.ValidShipLoss(14, v)),
+            "high running losses require v15 without relaxing earlier ship records");
+        // Remove the only other reason for a higher format before testing expiry.
+        foreach (var ship in loaded.Fleet.Ships.ToArray())
+            Investment.SellShip(loaded, day, ship.Id).Apply(loaded, false);
         loaded.Fleet.Route(1).Prices = default;
         for (int offset = 0; offset <= Reports.Limit; offset++)
         {

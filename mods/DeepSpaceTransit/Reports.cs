@@ -80,6 +80,16 @@ internal sealed class DailyReport
         }
     }
 
+    // Reports retain actual charges even after the underlying ships are sold.
+    internal bool FitsCosts(int version, int nextShip)
+    {
+        int stations = version < 10 ? 10 : Network.Stations.Length;
+        int facilities = version < 6 ? 0 : stations * (version < 15 ? 7 : 11);
+        long ships = version < 7 ? 0 : HistoricalRules.FleetLimit(version, nextShip);
+        return Maintenance <= facilities && FleetCost <= ships &&
+            (Shortfall == 0 || Shortfall <= facilities + ships + HistoricalRules.MaxOperatingCost(version >= 6 ? 4 : 1));
+    }
+
     internal static DailyReport Read(string record, Ledger ledger, int previous, int version)
     {
         if (!record.StartsWith("D", StringComparison.Ordinal)) throw Ledger.Invalid();
@@ -88,7 +98,6 @@ internal sealed class DailyReport
         if (fields.Length < start || fields.Length > start + ledger.Lines.Length) throw Ledger.Invalid();
         int Field(int i) => Ledger.Number(fields[i]);
         var report = new DailyReport(Field(0), Field(1), Field(2), Field(3), Field(4));
-        long maxCost = 0;
         int grade = version >= 6 ? 4 : 1;
         int stations = version < 10 ? 10 : ledger.Levels.Length;
         int maxLegs = (version < 10 ? 15 : ledger.Lines.Length) * HistoricalRules.Capacity(version, grade);
@@ -96,26 +105,19 @@ internal sealed class DailyReport
         {
             report.Retail = Field(5);
             report.Maintenance = Field(6);
-            maxCost = stations * 7;
-            if (report.Maintenance > maxCost || report.Retail > stations * 20 ||
+            if (report.Retail > stations * 20 ||
                 (report.Retail > 0 && report.Maintenance < 3)) throw Ledger.Invalid();
         }
         if (version >= 7)
         {
             report.Through = Field(7);
             report.FleetCost = Field(8);
-            // Migrated reports were valid up to 32 ships independently of
-            // present IDs. Newer sales and trades retain the next ship ID.
-            long maxFleetCost = 22L * (version < 11 ? Fleet.LegacyMaxShips :
-                Math.Max(Fleet.LegacyMaxShips, ledger.Fleet.NextShip - 1));
-            maxCost += maxFleetCost;
-            if (report.Through > maxLegs || report.FleetCost > maxFleetCost ||
+            if (report.Through > maxLegs ||
                 report.FleetCost == 1 || (report.Through > 0 && report.FleetCost == 0)) throw Ledger.Invalid();
         }
-        maxCost += HistoricalRules.MaxOperatingCost(grade);
         if (report.Day <= previous || report.Day > ledger.Land.LastDay ||
             report.Rent > Estate.MaxDailyRent(version) || report.Trips > maxLegs ||
-            report.Missed > (version < 10 ? 100000 : 50000000) || report.Shortfall > maxCost) throw Ledger.Invalid();
+            report.Missed > (version < 10 ? 100000 : 50000000) || !report.FitsCosts(version, ledger.Fleet.NextShip)) throw Ledger.Invalid();
         report.Transfers -= report.Through;
         for (int i = start; i < fields.Length; i++)
         {

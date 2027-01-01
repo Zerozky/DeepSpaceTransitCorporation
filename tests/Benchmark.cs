@@ -50,7 +50,7 @@ internal static partial class Program
 
     private static void RoutingFingerprint()
     {
-        // Reference: v0.21.0, fleet takeover on every route, DirectIndex disabled. Review any intentional model changes before updating.
+        // Reference: v0.25.0, fleet takeover on every route, DirectIndex disabled. Review any intentional model changes before updating.
         var rng = new Random(902);
         using var hash = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
         void Add(int value) => hash.AppendData(BitConverter.GetBytes(value));
@@ -84,8 +84,8 @@ internal static partial class Program
             foreach (var f in t.Lines) { Add(f.Riders); Add(f.Revenue); Add(f.Blocked); }
             foreach (var r in t.Runs) { Add(r.Boardings); Add(r.Receipts); foreach (int u in r.Used) Add(u); }
         }
-        Check(Convert.ToHexString(hash.GetHashAndReset()) == "D3AC4FA760B288E0AA0799D552C7B3DD0C7FCF935A00F1EFE19B720700E6E6BE",
-            "180 fleet schedules match v0.21.0 exhaustive routing, fares, passengers and blocked resources (seed 902)");
+        Check(Convert.ToHexString(hash.GetHashAndReset()) == "F5F3F0CBD3A3737AD8A5FE2C33CE304B9DB52E58F6BDE14703F017EA984EE6FB",
+            "180 fleet schedules match v0.25.0 exhaustive routing, fares, passengers and blocked resources (seed 902)");
     }
 
     private static void Benchmark()

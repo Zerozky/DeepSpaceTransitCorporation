@@ -146,6 +146,8 @@ public sealed partial class TransitPanel
         Label(24, 94, 126, 28, Tr("型号"), Dim, 15);
         void Cell(int column, int y, string text, int color) =>
             Label(150 + column * 92, y, 84, 28, text, color, 15, TextAlignmentOptions.MidlineRight);
+        void Delta(int column, int y, int amount, int tone) =>
+            Cell(column, y, amount == 0 ? "—" : Signed(amount), amount == 0 ? Dim : tone);
         Cell(0, 94, Tr("采购价"), Dim);
         Cell(1, 94, Tr("航段座位"), Dim);
         Cell(2, 94, Tr("送达人数"), Dim);
@@ -160,11 +162,11 @@ public sealed partial class TransitPanel
             Button(12, y, 612, 43, "", () => BeginPurchase(model));
             Label(24, y, 126, 43, Fleet.Models[i].Name);
             Cell(0, y + 7, plan.Cost.ToString(), balance < plan.Cost ? Coral : Gold);
-            Cell(1, y + 7, Signed(SegmentSeats(next) - baseline), Blue);
-            Cell(2, y + 7, Signed((next.Dispatch ? next.Trips : 0) - (traffic.Dispatch ? traffic.Trips : 0)), White);
-            Cell(3, y + 7, Signed(next.ChargedFleetCost - traffic.ChargedFleetCost), White);
+            Delta(1, y + 7, SegmentSeats(next) - baseline, Seats);
+            Delta(2, y + 7, Served(next) - Served(traffic), Riders);
+            Delta(3, y + 7, next.ChargedFleetCost - traffic.ChargedFleetCost, Cost);
             int gain = (next.Dispatch ? next.Net : 0) - (traffic.Dispatch ? traffic.Net : 0);
-            Cell(4, y + 7, Signed(gain), gain < 0 ? Coral : Teal);
+            Delta(4, y + 7, gain, Blue);
         }
     }
 
@@ -289,7 +291,8 @@ public sealed partial class TransitPanel
                     Glyph(TransitGlyph.Services, x + 129, y + 33, 44, Blue);
                 Label(x + 12, y + 1, 140, 22, h.Name, White, 16);
                 Label(x + 153, y + 1, 137, 22, Fmt($"采购  {h.Price:N0} 点"), balance < h.Price ? Coral : Gold, 15, TextAlignmentOptions.MidlineRight);
-                Label(x, y + 87, 302, 21, Fmt($"{h.Seats} 座     航速 {h.Speed}%     日维护 {h.Upkeep}"), Blue, 14, TextAlignmentOptions.Midline);
+                Label(x + 9, y + 85, 158, 24, Fmt($"{h.Seats} 座 · {h.Speed}%"), Seats, 14);
+                Label(x + 169, y + 85, 123, 24, Tr("基础维护") + " " + h.BaseUpkeep, Cost, 14, TextAlignmentOptions.MidlineRight);
             }
         }
         if (DrawLineMenu(true)) return;
@@ -297,7 +300,7 @@ public sealed partial class TransitPanel
         DrawTarget(104, true);
         if (fleetLine != 0 && ledger.Fleet.Route(fleetLine).Path.Length > 2)
             PickerButton(654, 183, 278, 29, (targetSpan ?? default).Description(ledger.Fleet.Route(fleetLine)), StartTurns);
-        Label(654, 215, 278, 69, Tr("点船型查看价格和预计收益。归港或停航免收维护费。"), Dim, 15);
+        Label(654, 215, 278, 69, Tr("基础维护另加每段每班的座位总数 ÷ 48，四舍五入。停航、归港免收。"), Dim, 15);
         if (fleetLine != 0)
             Button(654, 287, 278, 35, compareModels ? Tr("查看船型参数") : Tr("比较各船型的全网增量"),
                 () => { compareModels = !compareModels; Draw(); }, Teal, Ink);
@@ -346,7 +349,7 @@ public sealed partial class TransitPanel
             int count = purchaseQuantity;
             long total = (long)hull.Price * count;
             Label(654, 241, 278, 30, Fmt($"总价    {total:N0}"), Gold, 18);
-            Label(654, 272, 278, 28, Fmt($"交易后余额    {balance - total:N0}"), balance < total ? Coral : White);
+            Label(654, 272, 278, 28, Fmt($"交易后余额    {balance - total:N0}"), balance < total ? Coral : Gold);
             if (count < 1 || count > Investment.PurchaseBatch || (count > 1 && total > balance))
             {
                 string hint = count < 1 ? Tr("请输入正整数数量。") : count > Investment.PurchaseBatch ?
@@ -359,8 +362,9 @@ public sealed partial class TransitPanel
             {
                 var plan = Investment.Purchase(ledger, day, model, fleetLine, fleetKind, count, targetSpan ?? default);
                 DrawForecastTable(plan, true);
+                int days = plan.Payback(traffic);
                 Label(654, 302, 278, 26, !plan.Result.Dispatch && plan.Result.Expenses > 0 ? Tr("调整后将触发停班保护") :
-                    Fmt($"日入账变化   {Signed(plan.Result.Payout - traffic.Payout)}"), plan.Result.Dispatch ? Teal : Gold, 15);
+                    days < 0 ? Tr("以当前收益无法回本") : Fmt($"预计 {days} 天回本"), days < 0 ? Gold : White, 15);
                 if (balance >= total)
                     Button(654, 337, 278, 39, Fmt($"确认购买 {count} 艘"), () =>
                     {
@@ -530,14 +534,16 @@ public sealed partial class TransitPanel
                 bool pictured = Picture(TransitArt.ShipStart + v.Model, x + 191, y - 2, 26);
                 var model = pictured ? Label(x + 242, y, 29, 22, v.Spec.Name.Substring(0, 2), White, 12)
                     : Label(x + 191, y, 80, 22, v.Spec.Name, White, 13);
-                var cost = Label(x + 272, y, 26, 22, v.Spec.Upkeep.ToString(), White, 13, TextAlignmentOptions.MidlineRight);
+                int charge = traffic.Dispatch ? traffic.Runs.Find(r => r.Ship.Id == v.Id)?.Maintenance ?? 0 : 0;
+                var cost = Number(x + 270, y, 30, 22, charge.ToString(), Cost, 13);
                 paint.Add(() =>
                 {
                     bool on = fleetSelection.Contains(v.Id);
                     check.background.color = Tint(on ? Teal : Planned);
                     check.text.text = on ? "√" : "";
                     row.background.color = Tint(on ? Blue : slot % 2 == 0 ? Tile : Grid);
-                    number.color = name.color = model.color = cost.color = Tint(on ? Ink : White);
+                    number.color = name.color = model.color = Tint(on ? Ink : White);
+                    cost.color = Tint(on ? Ink : charge == 0 ? Dim : Cost);
                     kind.color = Tint(on ? Ink : v.Class == 2 ? Gold : v.Class == 1 ? Teal : Dim);
                 });
             }

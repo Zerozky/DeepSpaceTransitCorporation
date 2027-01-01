@@ -95,7 +95,7 @@ public sealed partial class TransitPanel
         Draw();
     }
 
-    private void GuideTile(int index, int art, string title, string caption, Action action)
+    private void GuideTile(int index, int art, string title, string caption, Action action, int tone = Blue)
     {
         int y = 108 + index * 107;
         var tile = Surface(650, y, 288, 96, action == null ? Panel : 0x1E4057);
@@ -108,7 +108,7 @@ public sealed partial class TransitPanel
         else if (art >= TransitArt.ShipStart) Picture(art, 648, y + 23, 50);
         else Picture(art, 654, y + 7, 82);
         Label(749, y + 11, 168, 32, title, action == null ? Dim : White, 17);
-        Label(749, y + 42, 165, 42, caption, action == null ? Dim : Blue, 14);
+        Label(749, y + 42, 165, 42, caption, action == null ? Dim : tone, 14);
     }
 
     private void DrawFirstService(Investment order)
@@ -118,17 +118,16 @@ public sealed partial class TransitPanel
         var edge = Network.Routes[0];
         var ship = Fleet.Models[0];
         var next = order.Result;
-        Surface(10, 50, 618, 390, 0x0E2641);
+        Surface(10, 50, 618, 390, Grid);
         Box(12, 52, 614, 229, Blue).sprite = Sky();
         Glow(327, 192, 480, 154, 0x246484);
         Label(36, 68, 550, 40, edge.Name, White, 25);
         RouteScene(edge.A, edge.B, 42, 119, 552, 110, Teal, 0);
         Label(36, 246, 550, 29, Fmt($"普通往返    /    {ship.Name}    ·    每班 {ship.Seats} 座"), Blue);
-        Label(36, 296, 550, 32, next.Dispatch
-            ? Fmt($"预计送达 {next.Trips:N0} 人    ·    运输净额 {Signed(next.Net)} 点")
-            : Tr("目前预计停班，建议先检查运营成本。"), next.Dispatch ? White : Gold, 19);
-        Label(36, 334, 550, 30, Fmt($"今晚全公司预计入账 {Signed(next.Payout)} 点，入睡时结算。"), Teal, 17);
-        Label(36, 380, 550, 36, Tr("明天按 Home，在「数据中心 → 收支」查看日报。"), Dim);
+        Reading(24, 290, 190, Tr("预计送达"), Riders, Served(next));
+        Reading(222, 290, 190, Tr("运营支出"), Cost, Operating(next));
+        Reading(420, 290, 192, Tr("今晚入账"), Income, next.Payout);
+        Label(36, 380, 550, 36, !next.Dispatch ? Tr("目前预计停班，建议先检查运营成本。") : Tr("明天按 Home，在「数据中心 → 收支」查看日报。"), Dim);
 
         Label(656, 65, 268, 36, Tr("首航方案"), White, 21);
         Label(656, 113, 273, 28, Fmt($"铺线及两座简易站    {edge.Cost} 点"), Blue);
@@ -136,7 +135,7 @@ public sealed partial class TransitPanel
         Box(656, 192, 274, 1, Planned);
         Label(656, 202, 275, 36, Fmt($"合计支出  {order.Cost:N0} 点"), Gold, 20);
         long left = (long)balance - order.Cost;
-        Label(656, 245, 275, 35, left < 0 ? Fmt($"还差 {-left:N0} 点") : Fmt($"当铺将剩余 {left:N0} 点"), left < 0 ? Coral : White, 17);
+        Label(656, 245, 275, 35, left < 0 ? Fmt($"还差 {-left:N0} 点") : Fmt($"当铺将剩余 {left:N0} 点"), left < 0 ? Coral : Gold, 17);
         Label(656, 281, 278, 31, left < 0 ? Tr("攒够信用点再来，尚未扣款。") : Tr("与当铺共用余额，请留好进货款。"), Dim, 15);
         if (left >= 0)
             Button(654, 324, 280, 42, Fmt($"确认支付 {order.Cost:N0} 点并开通"), () => Act(() => Ledger.Invest(order)), Gold, Ink, 17);
@@ -185,7 +184,7 @@ public sealed partial class TransitPanel
             Draw();
         }
 
-        Surface(10, 50, 618, 390, 0x0E2641);
+        Surface(10, 50, 618, 390, Grid);
         Box(12, 52, 614, 235, Blue).sprite = Sky();
         Glow(466, 187, 330, 212, 0x246484);
         Glow(174, 203, 318, 128, 0x154669);
@@ -251,14 +250,14 @@ public sealed partial class TransitPanel
         }
         else
         {
-            GuideTile(0, 8, Tr("客流缺口"), suspended ? Tr("停班保护") : Fmt($"未登船 {traffic.Missed:N0} 人"), () => Navigate(Page.Flow));
+            GuideTile(0, 8, Tr("客流缺口"), suspended ? Tr("停班保护") : Fmt($"未登船 {traffic.Missed:N0} 人"), () => Navigate(Page.Flow), Riders);
             if (ledger.History.Days.Count == 1)
-                GuideTile(1, TransitArt.ShipStart, Tr("首份日报"), Fmt($"已入账 {ledger.History.Latest.Paid:N0} 点"), Report);
+                GuideTile(1, TransitArt.ShipStart, Tr("首份日报"), Fmt($"已入账 {ledger.History.Latest.Paid:N0} 点"), Report, Income);
             else if (launching)
-                GuideTile(1, TransitArt.ShipStart, Tr("今晚收支"), Fmt($"预计入账 {traffic.Payout:N0} 点"), Report);
+                GuideTile(1, TransitArt.ShipStart, Tr("今晚收支"), Fmt($"预计入账 {traffic.Payout:N0} 点"), Report, Income);
             else
                 GuideTile(1, TransitArt.ShipStart + 1, Tr("航线收益"), Fmt($"运输净额 {Signed(traffic.Payout - traffic.Rent)} 点"), () => Navigate(Page.Assets));
-            GuideTile(2, TransitArt.Building(Use.Housing), Tr("沿线地产"), Fmt($"日净租 +{traffic.Rent:N0} 点"), () => Locate(district, estate: true));
+            GuideTile(2, TransitArt.Building(Use.Housing), Tr("沿线地产"), Fmt($"日净租 +{traffic.Rent:N0} 点"), () => Locate(district, estate: true), Rent);
         }
     }
 }
