@@ -9,8 +9,21 @@ internal static class TransitArt
     internal const int Pitch = 160, Width = Pitch * 8, Height = Pitch * 8;
     internal const int ShipStart = 16, PreviewStart = 22, Count = PreviewStart + 9;
     internal const int Buildings = Specialty.FirstSprite + 12, Wonders = Buildings + 4;
-    private static Sprite[] sprites, specialties;
-    private static bool unavailable, extraUnavailable;
+    internal const int SkyWidth = 2048, SkyHeight = 1710, SymbolPitch = 224;
+    private static readonly Atlas transit = new("Transit.png", Width, Height, Count, i =>
+    {
+        var (x, y, w, h) = Cell(i);
+        return new Rect(x * Pitch + w * 2, Height - (y + h) * Pitch + h * 2, w * 156, h * 156);
+    });
+    private static readonly Atlas specialties = new("Specialties.png", 1024, Height, 20, i =>
+    {
+        int tile = i < 12 ? i % 3 * 4 + i / 3 : i;
+        return new Rect(tile % 4 * 256 + 4, Height - (tile / 4 + 1) * 256 + 4, 248, 248);
+    });
+    private static readonly Atlas bodies = new("Celestial.png", SymbolPitch * 4, SymbolPitch * 4, 16,
+        i => new Rect(i % 4 * SymbolPitch + 4, (3 - i / 4) * SymbolPitch + 4, SymbolPitch - 8, SymbolPitch - 8));
+    private static readonly Atlas backdrop = new("Starmap.png", SkyWidth, SkyHeight, 1,
+        _ => new Rect(0, 0, SkyWidth, SkyHeight));
 
     internal static int Stage(int level) => level >= 5 ? 2 : level >= 4 ? 1 : 0;
     internal static int Station(int id, int level)
@@ -38,48 +51,66 @@ internal static class TransitArt
         return bytes;
     }
 
-    internal static Sprite Get(int index) => index < Count ? Load(index, false, ref sprites, ref unavailable)
-        : Load(index - Specialty.FirstSprite, true, ref specialties, ref extraUnavailable);
+    internal static Sprite Get(int index) => index < Count ? transit.Get(index) : specialties.Get(index - Specialty.FirstSprite);
+    internal static Sprite Scenery(Celestial symbol) =>
+        symbol == Celestial.Nebula ? Get(Wonders + 2) : bodies.Get((int)symbol);
+    internal static Sprite Starmap() => backdrop.Get(0);
 
-    private static Sprite Load(int index, bool extra, ref Sprite[] cache, ref bool failed)
+    // Decode each sheet only when first visible. Keep one texture per sheet,
+    // with no readable CPU copy. A bad sheet must not hide the other artwork.
+    private sealed class Atlas
     {
-        if (failed) return null;
-        if (cache != null && cache[index] != null) return cache[index];
-        var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-        var entries = new Sprite[extra ? 20 : Count];
-        try
+        private readonly string file;
+        private readonly int width, height, count;
+        private readonly System.Func<int, Rect> cell;
+        private Sprite[] cache;
+        private bool failed;
+
+        internal Atlas(string file, int width, int height, int count, System.Func<int, Rect> cell)
         {
-            var bytes = ReadAtlas(extra ? "Specialties.png" : "Transit.png");
-            if (bytes == null || !ImageConversion.LoadImage(texture, bytes, true) ||
-                texture.width != (extra ? 1024 : Width) || texture.height != Height) return null;
-            texture.name = "Deep Space Transit";
-            texture.hideFlags = HideFlags.HideAndDontSave;
-            texture.wrapMode = TextureWrapMode.Clamp;
-            texture.filterMode = FilterMode.Bilinear;
-            for (int i = 0; i < entries.Length; i++)
+            this.file = file;
+            this.width = width;
+            this.height = height;
+            this.count = count;
+            this.cell = cell;
+        }
+
+        internal Sprite Get(int index)
+        {
+            if (failed) return null;
+            if (cache != null && cache[index] != null) return cache[index];
+            var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            var entries = new Sprite[count];
+            try
             {
-                var (x, y, w, h) = Cell(i);
-                int tile = i < 12 ? i % 3 * 4 + i / 3 : i;
-                var rect = extra ? new Rect(tile % 4 * 256 + 4, Height - (tile / 4 + 1) * 256 + 4, 248, 248) :
-                    new Rect(x * Pitch + w * 2, Height - (y + h) * Pitch + h * 2, w * 156, h * 156);
-                entries[i] = Sprite.Create(texture, rect, new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect);
-                entries[i].hideFlags = HideFlags.HideAndDontSave;
+                var bytes = ReadAtlas(file);
+                if (bytes == null || !ImageConversion.LoadImage(texture, bytes, true) ||
+                    texture.width != width || texture.height != height) return null;
+                texture.name = "Deep Space Transit " + file;
+                texture.hideFlags = HideFlags.HideAndDontSave;
+                texture.wrapMode = TextureWrapMode.Clamp;
+                texture.filterMode = FilterMode.Bilinear;
+                for (int i = 0; i < count; i++)
+                {
+                    entries[i] = Sprite.Create(texture, cell(i), new Vector2(.5f, .5f), 100, 0, SpriteMeshType.FullRect);
+                    entries[i].hideFlags = HideFlags.HideAndDontSave;
+                }
+                cache = entries;
+                return entries[index];
             }
-            cache = entries;
-            return entries[index];
-        }
-        catch (System.Exception ex)
-        {
-            Debug.LogWarning("Deep Space Transit artwork: " + ex.Message);
-            return null;
-        }
-        finally
-        {
-            if (cache != entries)
+            catch (System.Exception ex)
             {
-                failed = true;
-                foreach (var sprite in entries) if (sprite != null) Object.Destroy(sprite);
-                Object.Destroy(texture);
+                Debug.LogWarning("Deep Space Transit artwork " + file + ": " + ex.Message);
+                return null;
+            }
+            finally
+            {
+                if (cache != entries)
+                {
+                    failed = true;
+                    foreach (var sprite in entries) if (sprite != null) Object.Destroy(sprite);
+                    Object.Destroy(texture);
+                }
             }
         }
     }

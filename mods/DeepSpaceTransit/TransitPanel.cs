@@ -446,12 +446,15 @@ public sealed partial class TransitPanel : MonoBehaviour
         Glow(794, 174, 300, 158, 0x195476);
         Box(762, 227, 64, 2, Blue);
         var industry = Specialty.At(id);
-        if (industry != null)
+        var landmark = MapLayout.Landmarks[id];
+        bool hasView = landmark.Size > 0;
+        if (hasView)
         {
-            Picture(TransitArt.Wonders + industry.Index, 657, 95, 82);
-            Label(735, 92, 194, 23, industry.Landmark, Gold, 14, TextAlignmentOptions.MidlineRight);
+            var sprite = TransitArt.Scenery(landmark.Symbol);
+            if (sprite != null) Box(652, 92, 100, 100, 0xFFFFFF).sprite = sprite;
+            Label(750, 92, 179, 23, landmark.Name, industry == null ? Blue : Gold, 14, TextAlignmentOptions.MidlineRight);
         }
-        StationScene(TransitArt.Station(id, area.Level), industry == null ? 794 : 810, 201, 278, industry == null ? 110 : 88);
+        StationScene(TransitArt.Station(id, area.Level), hasView ? 815 : 794, 201, 278, hasView ? 88 : 110);
         var guidance = IconButton(TransitGlyph.Develop, 650, 202, 287, 25, Estate.Guidance(id), () => OpenEstateDetail(id),
             Grid, industry == null ? Teal : Gold, 13);
         TeachNote(id == Tutorial.Home ? Lesson.HomeLand : Lesson.MineLand, guidance);

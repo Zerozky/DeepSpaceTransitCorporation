@@ -4,10 +4,10 @@
 
 [第一条航线](#第一条航线) · [72 站路网图](docs/NETWORK.svg) · [经营规则](docs/DESIGN.md) · [构建与测试](docs/VERIFICATION.md) · [English](#english)
 
-**v0.25.0** · 无前置模组。清单匹配 `1.0.*`，已用游戏 **1.0.1.5** 的程序集完成离线验证。其他版本的兼容性有待确认。
+**v0.26.0** · 无前置模组。清单匹配 `1.0.*`，已用游戏 **1.0.1.5** 的程序集完成离线验证。其他版本的兼容性有待确认。
 
 > [!IMPORTANT]
-> 更新前请备份存档。v0.25.0 可读取旧公司记录。部分高成本船队的亏损或日报会触发 v15，v0.24.1 及更早版本无法读取 v15。想回退时请用升级前的备份。
+> 更新前请备份存档。v0.26.0 与 v0.25.0 的公司记录可互读。部分高成本船队的亏损或日报会触发 v15，v0.24.1 及更早版本无法读取 v15。想回退时请用升级前的备份。
 
 ## 安装与启动
 
@@ -44,6 +44,12 @@
 | 开发沿线地产 | 在星图点站 → 地产，或在数据中心 → 地产选站。先购地，再选建筑 |
 | 查账和排查拥堵 | 数据中心 → 收支、客流、航线或船队。日报可切换最近 7 期和 28 期 |
 
+### 在星图上认路
+
+在 **航线星图 → 路网** 用滚轮缩放，拖动查看各条走廊。新希望旁是亮着城市灯火的行星。从天狼星向西南，暖色矿带沿铸星、铜川、熔谷延伸到灰山，向西分出一条通往新矿的冰晶带。往北可沿中子星、黑洞和戴森环找到望塔、苍穹和极点。
+
+点站台可对照站景和地标名称。切到客流、拥堵、来往、人口、地价，或进入铺线时，背景会变暗，大型天体会隐去。天体仅作地标，建造仍以站点专精和「推荐」标记为准。
+
 ### 去哪些站投资
 
 选中自有空地，先看建筑卡片顶部的 **推荐** 标记。**青色**表示适合当地的通用建筑，**金色**表示该站的专精建筑。新希望适合住宅和社区商铺，核心商圈优先考虑办公楼与综合体。向郊区延伸线路，把住宅接到就业地，再看客流决定是否加船。
@@ -77,10 +83,11 @@
 - **Install** a built package under `Mods/DeepSpaceTransit`, enable the mod in the main menu and restart the game. A local copy takes priority over a Workshop subscription. The GitHub archive contains [source code and build instructions](docs/VERIFICATION.md#building-on-windows).
 - **Practice** by clicking **Transit** in the shop or pressing **Home**. The tutorial opens automatically on the first visit for each save, including existing companies. Click the gold frame and read the figures in teal. Use **Previous** to undo one step, even after simulating a week. Practice funds and assets stay separate. Replay from **Guide & tutorial → Tutorial · Free practice**.
 - **Start your company** with **Guide & tutorial → First trip plan**. The New Hope–Sirius link and one shuttle cost **180 credits** from the shop's balance. Sleep to settle the day.
+- **Explore the network** by dragging and using the scroll wheel. Follow the ore belt southwest or the line of observatories north. Select a station to identify a landmark. Large objects fade out of the map when you plan a line or inspect data.
 - **Develop land** near stations. Compare projected occupancy, population and income with leaving the lot vacant. Demolishing a completed building costs 10% of its construction price, rounded up, and keeps the lot. Selling transfers both the lot and the building.
 - **Set fares** in **Dispatch → More settings → Classes · stops & fares**. Compare demand, passengers served and income before confirming.
 - Check passengers delivered (cyan), operating costs (coral) and total payout (mint) before buying. Signed changes compare the proposal with your current network. Ships pay for scheduled seats on every leg, even when empty.
-- **Back up your save** before trying v0.25.0. The manifest targets `1.0.*`. Offline checks used game assemblies from 1.0.1.5. v0.24.1 can read v13 and v14 records, but higher operating losses can require v15. Older versions cannot read v15. Restore a pre-upgrade save to roll back.
+- **Back up your save** before trying v0.26.0. Company records are compatible with v0.25.0. The manifest targets `1.0.*`. Offline checks used game assemblies from 1.0.1.5. v0.24.1 can read v13 and v14 records, but higher operating losses can require v15. Older versions cannot read v15. Restore a pre-upgrade save to roll back.
 
 ### Licensing
 

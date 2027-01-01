@@ -21,11 +21,8 @@ internal static partial class Program
               "22 specialized stations each offer exactly one additional project; the other 50 retain five");
         foreach (int station in sites)
         {
-            var (x, y) = MapLayout.Landmarks[station];
-            if (x < 40 || y < 40 || x + 40 > MapLayout.Width || y + 40 > MapLayout.Height ||
-                MapLayout.Stations.Any(p => Math.Abs(x - p.x) < MapLayout.HalfTarget + 40 &&
-                    y + 40 > p.y - 92 && y - 40 < p.y + MapLayout.BelowTrack))
-                throw new Exception("landmark overlaps a station at " + station);
+            if (MapLayout.Landmarks[station].Size < 80)
+                throw new Exception("missing specialty landmark at " + station);
             var specialty = Specialty.At(station);
             var state = Ledger.Decode(day, null);
             int track = Array.FindIndex(Network.Routes, r => r.Other(station) >= 0);

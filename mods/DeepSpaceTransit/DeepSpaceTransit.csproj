@@ -1,11 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
-    <Version>0.25.0</Version>
+    <Version>0.26.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="TransitChecks" />
     <EmbeddedResource Include="Languages/*.tsv" LogicalName="%(Filename).tsv" />
+    <EmbeddedResource Include="Art/Celestial.png;Art/Starmap.png" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="Art/Specialties.png" LogicalName="Specialties.png" />
     <EmbeddedResource Include="Art/Transit.png" LogicalName="Transit.png" Condition="Exists('Art/Transit.png')" />
     <Reference Include="Unity.Localization;Unity.TextMeshPro;UnityEngine.UIModule;UnityEngine.ImageConversionModule" Private="false">

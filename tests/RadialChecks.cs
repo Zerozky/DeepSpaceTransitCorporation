@@ -39,6 +39,30 @@ internal static partial class Program
             midpoints.All(q => Math.Abs(q.x - p.x) >= half + 29 ||
                 p.y - q.y >= Roof(i) + 21 || q.y - p.y >= below + 21)).All(ok => ok),
             "frameless station hit areas clear each other and route buttons at minimum zoom even with mature skylines");
+        var landmarks = MapLayout.Landmarks.Where(l => l.Size > 0).ToArray();
+        Check(landmarks.Length == 29 && Enum.GetValues<Celestial>().All(type => landmarks.Any(l => l.Symbol == type)) &&
+            Enumerable.Range(0, positions.Length).Where(i => Specialty.At(i)?.Project == Use.Lab)
+                .Select(i => MapLayout.Landmarks[i].Symbol).Distinct().Count() == 5,
+            "all 17 kinds of scenery are represented and each research base has its own landmark");
+        Check(landmarks.All(l =>
+        {
+            // Check the complete image, not the old fixed 80-unit icon.
+            double r = l.Size / 2.0;
+            return l.X >= r && l.Y >= r && l.X + r <= MapLayout.Width && l.Y + r <= MapLayout.Height &&
+                positions.Select((p, i) => Math.Abs(l.X - p.x) >= r + half ||
+                    l.Y + r <= p.y - Roof(i) || l.Y - r >= p.y + below).All(clear => clear) &&
+                midpoints.All(p => Math.Abs(l.X - p.x) >= r + 34 || Math.Abs(l.Y - p.y) >= r + 26);
+        }), "landmark bounds clear every mature platform, caption and zoomed route button");
+        Check(landmarks.All(l => Network.Routes.All(edge =>
+        {
+            var a = positions[edge.A];
+            var b = positions[edge.B];
+            double dx = b.x - a.x, dy = b.y - a.y;
+            double t = Math.Clamp(((l.X - a.x) * dx + (l.Y - a.y) * dy) / (dx * dx + dy * dy), 0, 1);
+            double x = l.X - a.x - t * dx, y = l.Y - a.y - t * dy;
+            double radius = l.Size / 2.0 + 24;
+            return x * x + y * y >= radius * radius;
+        })), "the visible discs leave room for the full selection halo along all 77 tracks");
         float zoomed = TransitPanel.MapPosition(-400, 120, 1.25f, 4775, 620);
         Check(zoomed == -530 && TransitPanel.MapPosition(zoomed, 120, .8f, 3820, 620) == -400 &&
             TransitPanel.MapPosition(-400, 120, .11f, 420, 620) == 0 &&

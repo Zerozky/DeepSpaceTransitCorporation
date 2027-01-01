@@ -40,7 +40,7 @@ internal static partial class Program
             var loaded = Ledger.Decode(day, record);
             var plan = new Traffic(loaded, day);
             var lessonText = Enum.GetValues<Lesson>().Select(s => Tutorial.Tip(s) + Tutorial.Topic(Tutorial.Chapter(s)));
-            Check(keys.Count >= 1074 && lessonText.All(s => code is "zh" or "ja" || !han.IsMatch(s)) &&
+            Check(keys.Count >= 1087 && lessonText.All(s => code is "zh" or "ja" || !han.IsMatch(s)) &&
                   (code == "zh" || Words.Tr("上一步") != "上一步" && Words.Tr("推荐") != "推荐") &&
                   loaded.Fleet.Route(1).Name.Contains("01") &&
                   (code == "zh" || loaded.Fleet.Route(1).Name != original.StoredName) &&
@@ -49,6 +49,8 @@ internal static partial class Program
                   Network.Stations.Select(s => s.Short).Distinct().Count() == Network.Stations.Length &&
                   Network.Stations.All(s => code == "zh" || code == "ja" || !han.IsMatch(s.Name + s.Industry + Words.Tr(s.Zone))) &&
                   Fleet.Classes[1] == Words.Tr("急行") && Network.Stations[0].Short == Words.Tr("新希望") &&
+                  MapLayout.Landmarks.All(scene => scene.Size == 0 || !string.IsNullOrWhiteSpace(scene.Name) &&
+                      (code == "zh" ? keys.Contains(scene.Name) : code == "ja" || !han.IsMatch(scene.Name))) &&
                   Specialty.At(7).Name == Words.Tr("矿业基地"),
                   code + " · all " + keys.Count + " strings, formats, live names, fares and save identity");
         }

@@ -73,6 +73,17 @@ internal static partial class Program
             BinaryPrimitives.ReadInt32BigEndian(extra.AsSpan(20)) == 1280 && extra[25] == 6 &&
             TransitArt.Count == Specialty.FirstSprite && TransitArt.Wonders + 4 == TransitArt.Count + 20,
             "embedded RGBA atlas contains twelve specialized stations, four properties and four landmarks");
+        bool Chart(string file, int width, int height)
+        {
+            var png = TransitArt.ReadAtlas(file);
+            return png?.Length > 32 && png.Take(8).SequenceEqual(data.Take(8)) && png[25] == 6 &&
+                BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16)) == width &&
+                BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20)) == height;
+        }
+        Check(Chart("Celestial.png", TransitArt.SymbolPitch * 4, TransitArt.SymbolPitch * 4) &&
+            Chart("Starmap.png", TransitArt.SkyWidth, TransitArt.SkyHeight) &&
+            Math.Abs(TransitArt.SkyHeight - TransitArt.SkyWidth * (double)MapLayout.Height / MapLayout.Width) < 1,
+            "embedded celestial atlas and full-world starfield match their sampling grid and map aspect");
         var occupied = new int[8, 8];
         for (int i = 0; i < TransitArt.Count; i++)
         {

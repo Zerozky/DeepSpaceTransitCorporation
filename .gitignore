@@ -27,6 +27,8 @@
 /mods/DeepSpaceTransit/Art/*
 !/mods/DeepSpaceTransit/Art/Transit.png
 !/mods/DeepSpaceTransit/Art/Specialties.png
+!/mods/DeepSpaceTransit/Art/Celestial.png
+!/mods/DeepSpaceTransit/Art/Starmap.png
 !/mods/DeepSpaceTransit/Languages/
 /mods/DeepSpaceTransit/Languages/*
 !/mods/DeepSpaceTransit/Languages/*.tsv

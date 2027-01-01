@@ -306,25 +306,42 @@ public sealed partial class TransitPanel
         return sky;
     }
 
-    private void DrawSky()
+    private void DrawScenery(bool network)
     {
-        Glow(108, 74, 530, 370, 0x113553);
-        Glow(552, 285, 570, 390, 0x182E4F);
-        Box(0, 0, ViewWidth, ViewHeight, 0xFFFFFF).sprite = Sky();
+        // Same parent as the rails. Panning and zooming move the belts, scenery
+        // and tracks together. Leave the statistical layers free of large forms.
+        var skyChart = TransitArt.Starmap();
+        if (skyChart != null)
+        {
+            var field = Box(0, 0, MapLayout.Width, MapLayout.Height, 0xFFFFFF);
+            field.sprite = skyChart;
+            field.color = new Color(1, 1, 1, network ? 1 : .34f);
+        }
+        if (!network) return;
+        foreach (var body in MapLayout.Landmarks)
+        {
+            if (body.Size == 0) continue;
+            var sprite = TransitArt.Scenery(body.Symbol);
+            if (sprite == null) continue;
+            float radius = body.Size * .5f;
+            var picture = Box(body.X - radius, body.Y - radius, body.Size, body.Size, 0xFFFFFF);
+            picture.sprite = sprite;
+            if (body.Symbol != Celestial.BlackHole) picture.color = new Color(1, 1, 1, .78f);
+        }
     }
 
-    private void DrawViewport(System.Action draw)
+    private void DrawViewport(System.Action draw, bool network = false)
     {
         Surface(10, MapTop, 620, 395, 0x112840);
         var parent = board;
-        var viewport = Box(10, MapTop, ViewWidth, ViewHeight, 0x081725);
+        var viewport = Box(10, MapTop, ViewWidth, ViewHeight, 0x080E1B);
         viewport.raycastTarget = true;
         viewport.gameObject.AddComponent<RectMask2D>();
         var scroll = mapScroll = viewport.gameObject.AddComponent<RailwayScroll>();
         scroll.viewport = viewport.rectTransform;
         scroll.movementType = ScrollRect.MovementType.Clamped;
         board = viewport.rectTransform;
-        DrawSky();
+        Box(0, 0, ViewWidth, ViewHeight, 0xFFFFFF).sprite = Sky();
         var content = Place("Railway", 0, 0, MapLayout.Width, MapLayout.Height);
         content.anchorMin = content.anchorMax = new Vector2(0.5f, 0.5f);
         scroll.content = content;
@@ -334,7 +351,11 @@ public sealed partial class TransitPanel
             content.anchoredPosition, cursor);
         scroll.onValueChanged.AddListener(_ => { if (scroll == mapScroll) mapOffset = content.anchoredPosition; });
         board = content;
-        try { draw(); }
+        try
+        {
+            DrawScenery(network);
+            draw();
+        }
         finally { board = parent; }
         hintBox = Surface(0, 0, 250, 42, 0x163450);
         hintLabel = Label(0, 0, 244, 40, "", White, 13, TMPro.TextAlignmentOptions.Midline);
@@ -345,23 +366,12 @@ public sealed partial class TransitPanel
     private void DrawMap()
     {
         if (layer == Layer.Arrivals) route = -1;
-        DrawViewport(DrawRailway);
+        DrawViewport(DrawRailway, layer == Layer.Network);
         DrawLayers();
     }
 
     private void DrawRailway()
     {
-        if (layer == Layer.Network)
-            for (int i = 0; i < MapLayout.Landmarks.Length; i++)
-                if (Specialty.At(i) is Specialty industry)
-                {
-                    var (x, y) = MapLayout.Landmarks[i];
-                    var sprite = TransitArt.Get(TransitArt.Wonders + industry.Index);
-                    if (sprite == null) continue;
-                    var wonder = Box(x - 40, y - 40, 80, 80, 0xFFFFFF);
-                    wonder.sprite = sprite;
-                    wonder.color = new Color(1, 1, 1, .78f);
-                }
         selectedRail = Box(0, 0, 1, 48, Blue);
         selectedRail.sprite = RailArt.Get(RailStyle.Halo);
         var colorsByEdge = new int[Network.Routes.Length];
