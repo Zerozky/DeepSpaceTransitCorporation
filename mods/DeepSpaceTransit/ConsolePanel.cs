@@ -86,6 +86,9 @@ public sealed partial class TransitPanel
     private Image Surface(int x, int y, int w, int h, int color = Panel) =>
         Skin(Box(x, y, w, h, color), Finish.Surface);
 
+    // Only two-column pages use a fixed inspector. Full-width views own their backgrounds.
+    private void DrawSidebar() => Surface(638, 50, 312, 390);
+
     private void DrawConsole(string forecast)
     {
         // Draw over the native window chrome. Keep its own title drag area,
@@ -120,17 +123,19 @@ public sealed partial class TransitPanel
             bool selected = page == target || target == Page.Data && InData;
             var tab = Skin(Box(x, 4, 220, 37, selected ? 0x21566D : 0x162E47), Finish.Tab);
             Link(tab, target == Page.Data && returnPage.HasValue ? ReturnToData : () => Navigate(target));
+            if (target == Page.Fleet) TeachTarget(Lesson.Fleet, tab);
+            if (target == Page.Map) TeachTarget(Lesson.Map, tab);
             Glyph(glyph, x + 56, 13, 19, selected ? Teal : Blue);
             Label(x + 85, 4, 130, 36, title, selected ? Teal : White, 17);
             Box(x + 2, 40, 216, selected ? 3 : 1, selected ? Teal : 0x25405D);
         }
-        Tab(0, TransitGlyph.Spark, Tr("经营指南"), Page.Guide);
+        Tab(0, TransitGlyph.Spark, Tr("指南与教程"), Page.Guide);
         Tab(1, TransitGlyph.Network, Tr("航线星图"), Page.Map);
         Tab(2, TransitGlyph.Services, Tr("船队调度"), Page.Fleet);
         Tab(3, TransitGlyph.Riders, Tr("数据中心"), Page.Data);
         Button(913, 5, 37, 36, "?", ShowHelp, Tile, Blue, 21);
         if (InData) DrawDataTabs();
-        Surface(638, 50, 312, 390);
+        if (InData || page is Page.Map or Page.Guide) DrawSidebar();
     }
 
     private void ShowHelp()

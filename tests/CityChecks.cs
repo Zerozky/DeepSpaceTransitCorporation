@@ -292,5 +292,90 @@ internal static partial class Program
                 "city level threshold " + level);
         Check(Cities.Level(100000, 500, 140) == 1 && Cities.Level(100000, 60000, 20) == 1,
               "population alone cannot grant metropolis status");
+        CheckRedevelopment(sleep, save, restore, old);
+    }
+
+    private static void CheckRedevelopment(Action sleep, Action save, Action restore, string legacy)
+    {
+        Ledger Read() => Ledger.Load(StoreStation.GetDayCounter());
+        string Record() => ModHelper.GetModData(Ledger.ModId, Ledger.Key, null);
+        int Cash() => PlayerStore.Instance.GetCash();
+        void Blocked(Action attempt, string label)
+        {
+            string before = Record();
+            int cash = Cash();
+            try { attempt(); }
+            catch (InvalidOperationException)
+            {
+                Check(Record() == before && cash == Cash(), label);
+                return;
+            }
+            throw new Exception("not rejected: " + label);
+        }
+
+        Reset(3, 1000);
+        ModHelper.SetModData(Ledger.ModId, Ledger.Key, legacy);
+        Blocked(() => new Demolition(Read(), 3, 0), "unregistered legacy residents survive attempted demolition");
+        sleep();
+        int residents = Read().Land.Snapshot()[0].Population;
+        int capacity = Read().Land.Region.Towns[0].HousingCapacity(0, 0);
+        var quote = new Demolition(Read(), 3, 0);
+        int cash = Cash();
+        Check(quote.Cost == 5 && quote.CapacityLoss == 3200 && residents > capacity && quote.Displaced == residents - capacity,
+            "after first settlement a legacy home can be cleared, with only the housing shortfall displaced");
+        PlayerStore.Instance.playerCash = 0;
+        Blocked(() => Ledger.Demolish(quote), "insufficient demolition funds preserve title, tenants and cash");
+        PlayerStore.Instance.playerCash = cash;
+        int rent = Read().History.Latest.Rent;
+        Ledger.Demolish(quote);
+        string clear = Record();
+        Blocked(() => Ledger.Demolish(quote), "cannot charge a demolition twice");
+        Blocked(() => new Demolition(Read(), 3, 0), "cannot demolish vacant land");
+        save();
+        restore();
+        sleep();
+        var vacant = Read();
+        Check(Record() == clear && Cash() == cash - quote.Cost && vacant.Land.Plots[0].Owned &&
+            vacant.Land.Plots[0].Use == Use.Land && vacant.Land.Plots[0].Occupancy == 0 &&
+            vacant.Land.Snapshot()[0].Population == capacity && vacant.History.Latest.Rent == rent &&
+            vacant.Land.Rent == 0, "teardown keeps title and past income across ES3 reload and duplicate sleep");
+        Ledger.Develop(0, Use.Office);
+        Blocked(() => new Demolition(Read(), 3, 0), "construction cannot be demolished for a refund");
+        for (int day = 4; day <= 5; day++)
+        {
+            StoreStation.Instance.dayCounter = day;
+            sleep();
+        }
+        var building = Read();
+        var stale = new Demolition(building, 5, 0);
+        int before = Cash();
+        Ledger.Sell(0, building.Land.Sale(0));
+        Blocked(() => Ledger.Demolish(stale), "changing ownership invalidates demolition quote");
+        Blocked(() => new Demolition(Read(), 5, 0), "a sold office is no longer ours to clear");
+        Ledger.Buy(0, Read().Land.Value(0));
+        Check(Cash() < before && Read().Land.Plots[0].Complete, "resale and repurchase lose the spread and preserve the office");
+        StoreStation.Instance.dayCounter++;
+        Blocked(() => Ledger.Demolish(stale), "old demolition quote expires on a new day");
+        int jobs = Read().Land.Snapshot()[0].Jobs;
+        Ledger.Demolish(new Demolition(Read(), 6, 0));
+        Check(Read().Land.Snapshot()[0].Jobs < jobs && Read().Land.Plots[0].Owned && Cash() < before,
+            "rebuilt office can be cleared without generating cash or leaving phantom jobs");
+
+        Reset(1, 1000);
+        int mine = Estate.PlotId(7, 0);
+        Ledger.Buy(mine, Read().Land.Value(mine));
+        Ledger.Develop(mine, Use.Refinery);
+        for (int day = 1; day <= 3; day++)
+        {
+            StoreStation.Instance.dayCounter = day;
+            sleep();
+        }
+        var refinery = new Demolition(Read(), 3, mine);
+        int beforeClear = Cash();
+        Check(Record().StartsWith("14|"), "specialty building starts in v14");
+        Ledger.Demolish(refinery);
+        Check(Record().StartsWith("13|") && Read().Land.Plots[mine].Use == Use.Land &&
+            Read().Land.Plots[mine].Owned && Cash() == beforeClear - 13,
+            "clearing the final specialty building preserves a readable v13 lot and rounds the fee up");
     }
 }

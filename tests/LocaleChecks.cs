@@ -39,7 +39,9 @@ internal static partial class Program
             }
             var loaded = Ledger.Decode(day, record);
             var plan = new Traffic(loaded, day);
-            Check(keys.Count >= 965 && loaded.Fleet.Route(1).Name.Contains("01") &&
+            var lessonText = Enum.GetValues<Lesson>().Select(s => Tutorial.Tip(s) + Tutorial.Topic(Tutorial.Chapter(s)));
+            Check(keys.Count >= 1054 && lessonText.All(s => code is "zh" or "ja" || !han.IsMatch(s)) &&
+                  loaded.Fleet.Route(1).Name.Contains("01") &&
                   (code == "zh" || loaded.Fleet.Route(1).Name != original.StoredName) &&
                   loaded.Fleet.Route(2).Name == "医院-Mün07" && loaded.Encode() == record &&
                   ledger.Encode() == record && plan.Payout == forecast.Payout && plan.Trips == forecast.Trips &&

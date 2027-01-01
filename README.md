@@ -4,7 +4,7 @@
 
 [第一条航线](#第一条航线) · [72 站路网图](docs/NETWORK.svg) · [经营规则](docs/DESIGN.md) · [构建与测试](docs/VERIFICATION.md) · [English](#english)
 
-**v0.23.0** · 无前置模组。清单匹配 `1.0.*`，已用游戏 **1.0.1.5** 的程序集完成离线验证。其他版本的兼容性有待确认。
+**v0.24.0** · 无前置模组。清单匹配 `1.0.*`，已用游戏 **1.0.1.5** 的程序集完成离线验证。其他版本的兼容性有待确认。
 
 > [!IMPORTANT]
 > 更新前备份存档，试用建议单独开档。调整线路票价、安装新增设施或开发专属地产后，公司记录可能升级至 v14。v0.22.0 无法读取 v14，回退时请恢复旧备份。
@@ -20,9 +20,13 @@
 
 ## 第一条航线
 
-打开 **经营指南 → 查看首航方案**，预览「新希望 → 天狼星」。建航道及两端简易站花 100 点，配一艘小型接驳船花 80 点。合计 **180 点**，与当铺共用余额，请留足进货款。确认前可以直接返回。
+**第一次打开**时，尚无公司记录的存档会进入免费演练。跟着金框点选，铺设「新希望 → 天狼星」，买两艘船，延长到赤岩。让一艘跑急行，另一艘照顾中间站，再建一栋住宅和一座精炼厂，模拟一周查看人口、岗位、出租率和入账。演练用独立的 1,000 点练习金，线路、地产和收益都留在演练里。
 
-开通后船队自动运营。入睡结算，第二天打开 **经营指南 → 首份日报** 查看票款、维护费和净收入。自己铺线时，记得在「调整配船」里安排飞船。
+可以跳过或中途退出。已有公司或想再练一次时，点 **指南与教程 → 新手教程 · 免费演练**。
+
+**正式开通**时，打开 **指南与教程 → 查看首航方案**，预览「新希望 → 天狼星」。建航道及两端简易站花 100 点，配一艘小型接驳船花 80 点。合计 **180 点**，与当铺共用余额，请留足进货款。确认前可以直接返回。
+
+开通后船队自动运营。入睡结算，第二天打开 **指南与教程 → 首份日报** 查看票款、维护费和净收入。自己铺线时，记得在「调整配船」里安排飞船。
 
 | 想做什么 | 从哪里进入 |
 | --- | --- |
@@ -30,12 +34,17 @@
 | 修改线路走向 | 船队调度 → 选线路 → 调整停站。共线区间的轨道等级与星图同步 |
 | 安排快车和调价 | 船队调度 → 更多设置 → 安排快慢车 · 停站与票价。分别修改普通、急行、特急的船数和票价，急行与特急可选停靠站 |
 | 给最挤的一段加车 | 船队调度 → 更多设置 → 区间往返。点两个端点，预览全网送达和入账的变化 |
-| 开发沿线地产 | 经营指南 → 沿线地产，或在星图点站 → 地产。点「查看全部地产」进入数据中心 |
+| 升级站台和航道 | 星图点站台 → 扩站与设施。点航段编号可升级单段，船队调度 → 整线升级可一次改善多段 |
+| 开发沿线地产 | 在星图点站 → 地产，或在数据中心 → 地产选站。先购地，再选建筑 |
 | 查账和排查拥堵 | 数据中心 → 收支、客流、航线或船队。日报可切换最近 7 期和 28 期 |
 
 ### 去哪些站投资
 
-72 座车站中，22 座有专属建筑、设施和星图地标。在这些站的「地产」中购买空地，再到「扩站与设施」查看对应升级。
+每站都标出宜建项目。**青色**表示适合当地的通用建筑，**金色**表示该站的专精建筑。新希望适合住宅和社区商铺，核心商圈优先考虑办公楼与综合体。向郊区延伸线路，把住宅接到就业地，再看客流决定是否加船。
+
+一栋住宅最多增加 3,200 人的住房容量。开工前的报价会对照保留空地的情况，显示首个收租日预计能多住多少人、送达多少乘客、公司多收多少。建成后可查全站近七晚人口变化。想换用途，选自有的已竣工建筑点 **拆除**，支付建造费的 10%（向上取整）并保留土地。**转售**会把地和建筑一起卖掉。
+
+72 座车站中，22 座有专属建筑、设施和星图地标。点「扩站与设施」可查看专精升级、车站升级和站内设施的效果。
 
 | 示例站 | 地标 | 专属地产 | 配套设施与影响 |
 | --- | --- | --- | --- |
@@ -60,9 +69,11 @@
 **Deep Space Transit** adds a passenger network and property management to **Probably Stolen**. Run services across 72 stations and 77 links. Develop mining, trade, tourism and research districts. The interface follows the game's language.
 
 - **Install** a built package under `Mods/DeepSpaceTransit`, enable the mod in the main menu and restart the game. A local copy takes priority over a Workshop subscription. The GitHub archive contains [source code and build instructions](docs/VERIFICATION.md#building-on-windows).
-- **Start** by clicking **Transit** in the shop or pressing **Home**. Open **Business guide → First trip plan**. The New Hope–Sirius link and one shuttle cost **180 credits** from the shop's balance. Sleep to settle the day.
+- **Practice** by clicking **Transit** in the shop or pressing **Home**. Follow the highlights to run a line, schedule local and express ships, build homes and a refinery, and simulate a week. Practice funds and assets stay separate. Replay from **Guide & tutorial → Tutorial · Free practice**.
+- **Start your company** with **Guide & tutorial → First trip plan**. The New Hope–Sirius link and one shuttle cost **180 credits** from the shop's balance. Sleep to settle the day.
+- **Develop land** near stations. Compare projected occupancy, population and income with leaving the lot vacant. Demolishing a completed building costs 10% of its construction price, rounded up, and keeps the lot. Selling transfers both the lot and the building.
 - **Set fares** in **Dispatch → More settings → Classes · stops & fares**. Compare demand, passengers served and income before confirming.
-- **Back up your save** before trying v0.23.0. The manifest targets `1.0.*`. Offline checks used game assemblies from 1.0.1.5. Version 0.22.0 cannot read v14 company records. Restore a pre-upgrade save to roll back.
+- **Back up your save** before trying v0.24.0. The manifest targets `1.0.*`. Offline checks used game assemblies from 1.0.1.5. Version 0.23.0 reads both v13 and v14 company records. Version 0.22.0 cannot read v14. Restore a pre-upgrade save to roll back.
 
 ### Licensing
 

@@ -89,6 +89,7 @@ internal static partial class Program
         CheckRadial();
         CheckArt();
         CheckEstateRent();
+        CheckStationProjects();
         CheckLinePlanning();
         Reset(4, 99);
         Sleep();
@@ -782,6 +783,7 @@ internal static partial class Program
         Network.Stations[8] = shipyard;
         Network.Stations[9] = frontier;
         CheckFirstService(Sleep, Save, Restore);
+        CheckTutorial(Sleep, Save, Restore);
         Benchmark();
         CheckScenarios();
         CheckHistory();

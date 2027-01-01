@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace DeepSpaceTransit;
 
 // Scoped to one window and one immutable source record. Never used to commit an order.
-internal sealed class Forecast
+internal sealed partial class Forecast
 {
     internal readonly Ledger State;
     internal readonly Traffic Today;

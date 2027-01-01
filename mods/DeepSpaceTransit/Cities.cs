@@ -13,7 +13,7 @@ internal sealed class City
     internal int Buildings => Homes + Offices + Shops + Hotels;
     internal int Supply(Use use) => use switch
     {
-        Use.Housing => Homes, Use.Office => Offices, Use.Mall => Shops, Use.Hotel => Hotels, _ => 0
+        Use.Housing => Homes, Use.Office => Offices, Use.Mall or Use.Shop => Shops, Use.Hotel => Hotels, _ => 0
     };
 
     internal City(Station station)
@@ -24,6 +24,13 @@ internal sealed class City
 
     internal City Copy() => (City)MemberwiseClone();
 
+    internal int HousingCapacity(int id, int residences)
+    {
+        int baseline = Math.Max(Network.Stations[id].Population,
+            id < Network.LegacyPopulation.Length ? Network.LegacyPopulation[id] : 0);
+        return Math.Min(Cities.MaxResidents, baseline * 11 / 10 + 500 + Homes * 6000 + residences * 3200);
+    }
+
     internal void Apply(District area, int id)
     {
         var station = Network.Stations[id];
@@ -31,8 +38,7 @@ internal sealed class City
         area.Jobs += Jobs - station.Jobs;
         area.Prosperity += Prosperity - station.Prosperity;
         area.Visitors += Hotels * Strength / 2;
-        area.Housing = Math.Min(Cities.MaxResidents, Math.Max(station.Population, id < Network.LegacyPopulation.Length ? Network.LegacyPopulation[id] : 0) * 11 / 10 + 500 + Homes * 6000 +
-            area.Supply[(int)Use.Housing] * 3200);
+        area.Housing = HousingCapacity(id, area.Supply[(int)Use.Housing]);
         // Original character remains until a new industry has a substantial presence.
         int best = 2;
         for (int k = 1; k <= 4; k++)

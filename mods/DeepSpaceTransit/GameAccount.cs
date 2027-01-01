@@ -7,6 +7,13 @@ internal sealed class GameAccount : CompanyTransaction
 
     internal static int Day => StoreStation.GetDayCounter();
     internal static bool Ready => PlayerStore.HasInstance;
+
+    // A per-save preference, independent of the versioned company record.
+    private const string TutorialKey = "tutorial";
+    internal static bool OfferTutorial() => Ready && Day > 0 && Current.Read() == null &&
+        ModHelper.GetModData(Ledger.ModId, TutorialKey, null) == null;
+    internal static void DismissTutorial() => ModHelper.SetModData(Ledger.ModId, TutorialKey, "1");
+
     internal string Read()
     {
         if (Blocked) throw new System.InvalidOperationException(Tr("交易恢复未确认，已暂停写入。请勿保存，退出后重新读档。"));

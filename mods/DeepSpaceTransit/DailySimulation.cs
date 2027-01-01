@@ -13,7 +13,6 @@ internal static class DailySimulation
         for (int i = 0; i < current.Lines.Length; i++)
         {
             Service line = current.Lines[i];
-            if (line.Remaining > 0 && --line.Remaining == 0) line.Grade++;
             if (report.Lines[i] == null) continue;
             var flow = traffic.Lines[i];
             line.Last = day;
@@ -23,7 +22,16 @@ internal static class DailySimulation
             line.Earnings = checked(line.Earnings + flow.Net);
         }
         current.Fleet.Settle(traffic);
-        current.Land.Advance(traffic, day);
+        AdvanceDevelopment(current, traffic, day);
         return report;
+    }
+
+    // Only these changes affect tomorrow's demand and schedule. A property
+    // preview must not settle the ships referenced by a shared traffic plan.
+    internal static void AdvanceDevelopment(Ledger current, Traffic traffic, int day)
+    {
+        foreach (var line in current.Lines)
+            if (line.Remaining > 0 && --line.Remaining == 0) line.Grade++;
+        current.Land.Advance(traffic, day);
     }
 }

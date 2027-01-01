@@ -63,21 +63,13 @@ public sealed partial class TransitPanel : MonoBehaviour
         RemoveTerminal();
         checkAt = 0;
         Close();
-        fleetLine = fleetShip = fleetKind = 0;
-        ResetFleetSelection();
-        fleetPage = FleetPage.Routes;
-        draft = null;
-        station = parcel = reportOffset = congestionPage = cityPage = assetPage = landPage = pathPage = 0;
-        mapZoom = LocalZoom;
-        mapOffset = FocusMap(2);
+        practice = null;
+        offerOnOpen = true;
+        ResetNavigation();
+        reportOffset = congestionPage = cityPage = assetPage = landPage = pathPage = 0;
         citySort = CitySort.People;
         cityDetail = CityDetail.Analysis;
-        arrivalPeer = -1;
-        layer = Layer.Network;
         ranking = Ranking.Forecast;
-        route = -1;
-        page = Page.Guide;
-        returnPage = null;
     }
 
     internal void Close()
@@ -88,6 +80,7 @@ public sealed partial class TransitPanel : MonoBehaviour
 
     private void ResetWindow()
     {
+        ClearLessonControls();
         ResetStationDetail();
         ResetFleetSelection();
         refreshSelection = null;
@@ -104,10 +97,10 @@ public sealed partial class TransitPanel : MonoBehaviour
         if (!PlayerStore.HasInstance) { RemoveTerminal(); return; }
         CheckTerminal();
         if (Input.GetKeyDown(KeyCode.Home)) ToggleOffice();
-        if (window != null && day != StoreStation.GetDayCounter()) { Close(); return; }
+        if (window != null && openedDay != StoreStation.GetDayCounter()) { Close(); return; }
         if (window != null && page == Page.Map) AnimateMap();
         if (window != null && page == Page.Fleet) AnimateDispatch();
-        if (window != null && cash != null && balance != PlayerStore.Instance.GetCash())
+        if (window != null && !InLesson && cash != null && balance != PlayerStore.Instance.GetCash())
         {
             balance = PlayerStore.Instance.GetCash();
             cash.text = BalanceText();
@@ -115,7 +108,7 @@ public sealed partial class TransitPanel : MonoBehaviour
         }
     }
 
-    private string BalanceText() => Fmt($"当铺余额   {balance:N0}  信用点");
+    private string BalanceText() => InLesson ? Fmt($"练习金   {balance:N0} 点") : Fmt($"当铺余额   {balance:N0}  信用点");
 
     private void Open()
     {
@@ -130,7 +123,8 @@ public sealed partial class TransitPanel : MonoBehaviour
         float scale = 0.82f * Mathf.Min(area.width / (Width + 24), area.height / (Height + 54));
         if (scale > 0) window.Rect.localScale = Vector3.one * scale;
         ui.Show();
-        Draw();
+        openedDay = StoreStation.GetDayCounter();
+        OpenCompany();
     }
 
     private static Color Tint(int rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
@@ -182,7 +176,7 @@ public sealed partial class TransitPanel : MonoBehaviour
         return (image, Label(x, y, w, h, title, fg, size, TextAlignmentOptions.Midline));
     }
 
-    private static void Link(Image image, Action click, Image artwork = null)
+    private void Link(Image image, Action click, Image artwork = null)
     {
         image.raycastTarget = true;
         var button = image.gameObject.AddComponent<Button>();
@@ -193,6 +187,9 @@ public sealed partial class TransitPanel : MonoBehaviour
         colors.fadeDuration = .09f;
         button.colors = colors;
         button.onClick.AddListener(() => click());
+        // The practice overlay forwards only the highlighted action. Disable
+        // keyboard navigation on underlying controls as well as pointer input.
+        if (InLesson && board != lessonOverlay && board != terminal) button.enabled = false;
     }
 
     private void SelectStation(int id)
@@ -221,8 +218,9 @@ public sealed partial class TransitPanel : MonoBehaviour
         Draw();
     }
 
-    private void Draw(int? choice = null, string notice = "", string order = "", Action accept = null, Investment proposal = null)
+    private void Draw(int? choice = null, string notice = "", Investment proposal = null)
     {
+        ClearLessonControls();
         refreshSelection = null;
         ClearMotion();
         refreshBudget = null;
@@ -237,11 +235,11 @@ public sealed partial class TransitPanel : MonoBehaviour
         board.sizeDelta = new Vector2(Width, Height);
         board.anchoredPosition = Vector2.zero;
         board.gameObject.AddComponent<Image>().color = Tint(Ink);
-        day = StoreStation.GetDayCounter();
-        balance = PlayerStore.Instance.GetCash();
+        day = practice?.CurrentDay ?? StoreStation.GetDayCounter();
+        balance = InLesson ? practice.Balance : PlayerStore.Instance.GetCash();
         try
         {
-            view = Forecast.Read(view, day);
+            view = InLesson ? practice.View : Forecast.Read(view, day);
             ledger = view.State;
         }
         catch (Exception ex) { Label(24, 96, 900, 48, ex.Message, Gold); return; }
@@ -252,12 +250,12 @@ public sealed partial class TransitPanel : MonoBehaviour
         try
         {
             DrawConsole(forecast);
-            DrawContent(choice, notice, order, accept, proposal);
+            DrawContent(choice, notice, proposal);
         }
         finally { board = root; }
     }
 
-    private void DrawContent(int? choice, string notice, string order, Action accept, Investment proposal)
+    private void DrawContent(int? choice, string notice, Investment proposal)
     {
         if (page == Page.Guide) { DrawGuide(proposal, notice); return; }
         if (page == Page.Cities) { DrawCities(); return; }
@@ -268,12 +266,7 @@ public sealed partial class TransitPanel : MonoBehaviour
             return;
         }
         if (page == Page.Report) { DrawReports(); return; }
-        if (page == Page.Land)
-        {
-            if (accept != null) refreshBudget = () => Draw(notice: Tr("余额已变化，请重新确认交易。"));
-            DrawEstate(order, accept, notice);
-            return;
-        }
+        if (page == Page.Land) { DrawEstate(notice); return; }
         if (InData)
         {
             if (page == Page.Data) DrawOverview();
@@ -445,7 +438,9 @@ public sealed partial class TransitPanel : MonoBehaviour
         var area = traffic.Areas[id];
         Label(650, 54, 120, 28, s.Name, White, 18);
         Button(796, 55, 67, 25, Tr("城市"), () => OpenCityDetail(id), Tile, Blue, 14);
-        Button(869, 55, 67, 25, Tr("地产"), () => OpenEstateDetail(id), Tile, Teal, 14);
+        var property = Button(869, 55, 67, 25, Tr("地产"), () => OpenEstateDetail(id), Tile, Teal, 14);
+        if (id == Tutorial.Home) TeachTarget(Lesson.HomeLand, property.background);
+        if (id == Tutorial.Mine) TeachTarget(Lesson.MineLand, property.background);
         Surface(648, 86, 291, 142, 0x081C36);
         Box(650, 88, 287, 138, Blue).sprite = Sky();
         Glow(794, 174, 300, 158, 0x195476);
@@ -456,9 +451,12 @@ public sealed partial class TransitPanel : MonoBehaviour
             Picture(TransitArt.Wonders + industry.Index, 657, 95, 82);
             Label(735, 92, 194, 23, industry.Landmark, Gold, 14, TextAlignmentOptions.MidlineRight);
         }
-        StationScene(TransitArt.Station(id, area.Level), industry == null ? 794 : 810, 224, 278, industry == null ? 134 : 112);
+        StationScene(TransitArt.Station(id, area.Level), industry == null ? 794 : 810, 201, 278, industry == null ? 110 : 88);
+        IconButton(TransitGlyph.Develop, 650, 202, 287, 25, Estate.Guidance(id), () => OpenEstateDetail(id),
+            Grid, industry == null ? Teal : Gold, 13);
         var stop = traffic.Stops[id];
-        Button(654, 235, 280, 27, Fmt($"{Tr(s.Zone)} · {industry?.Name ?? s.Industry}    客流 >"), () => { page = Page.Flow; Draw(); }, Grid, Gold, 14);
+        string people = Tr("人口") + " " + area.Population.ToString("N0");
+        Button(654, 235, 280, 27, Fmt($"{Tr(s.Zone)} · {people}    客流 >"), () => { page = Page.Flow; Draw(); }, Grid, Gold, 14);
         if (level > 0)
         {
             Label(656, 267, 282, 25, Fmt($"Lv.{level}     吞吐 {stop.Used:N0} / {stop.Capacity:N0}"), White, 17);
@@ -467,7 +465,8 @@ public sealed partial class TransitPanel : MonoBehaviour
                 Box(656, 296, 274f * stop.Used / stop.Capacity, 5, stop.Blocked > 0 ? Coral : Teal);
             Label(656, 306, 280, 29, Fmt($"席位 {ledger.At(id, true)}/{Network.Capacity(level)}       流失 {stop.Blocked:N0} 人"),
                 stop.Blocked > 0 ? Coral : Blue, 16);
-            Button(654, 345, 280, 37, Fmt($"扩站与设施    {Infrastructure.Used(ledger.Equipment[id])}/{Infrastructure.Slots(level)} 槽"), () => Draw(-1), Teal, Ink);
+            var upgrade = Button(654, 345, 280, 37, Fmt($"扩站与设施    {Infrastructure.Used(ledger.Equipment[id])}/{Infrastructure.Slots(level)} 槽"), () => Draw(-1), Teal, Ink);
+            if (id == Tutorial.Home) TeachTarget(Lesson.PreviewStation, upgrade.background);
         }
         else
         {
@@ -549,7 +548,7 @@ public sealed partial class TransitPanel : MonoBehaviour
             string status = line.Remaining > 0 ? Fmt($"施工余 {line.Remaining} 晚") : Infrastructure.Tracks[line.Grade];
             if (line.Remaining > 0 || line.Grade == 4)
                 Label(654, 352, 280, 34, line.Remaining > 0 ? status : Tr("航道已升至最高等级"), Gold, 15);
-            else Button(654, 352, 280, 34, Fmt($"{status}  /  升级航道"), () => Draw(-1), Blue, Ink, 15);
+            else TeachTarget(Lesson.PreviewTrack, Button(654, 352, 280, 34, Fmt($"{status}  /  升级航道"), () => Draw(-1), Blue, Ink, 15).background);
         }
         StartRouteHere(edge.A, edge.B);
     }

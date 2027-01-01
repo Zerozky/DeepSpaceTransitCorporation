@@ -11,6 +11,9 @@ internal sealed partial class Investment
     internal readonly int Day, Cost, Nights, TomorrowRent;
     internal readonly string Name, Detail;
     internal readonly Traffic Result;
+    // Match facility rows by catalog entry, independent of language or row order.
+    internal Improvement StationFacility { get; private set; }
+    internal bool RemovingFacility => StationFacility != null && Cost == 0;
     private readonly Action<Ledger> change;
     private readonly int[] construction;
     internal int TrackCount => construction.Length;
@@ -68,7 +71,8 @@ internal sealed partial class Investment
         Investment best = null;
         foreach (var option in choices)
         {
-            if (option.Cost > cash || option.Result.Payout <= baseline.Payout || !option.Result.Dispatch) continue;
+            // One day's saved upkeep cannot value a permanent loss of facilities.
+            if (option.RemovingFacility || option.Cost > cash || option.Result.Payout <= baseline.Payout || !option.Result.Dispatch) continue;
             if (best == null || option.Result.Payout > best.Result.Payout ||
                 (option.Result.Payout == best.Result.Payout && option.Cost < best.Cost)) best = option;
         }
@@ -87,7 +91,11 @@ internal sealed partial class Investment
         if (!source.CanUpgrade(id)) throw Ledger.Invalid();
         int level = source.Levels[id];
         var mask = source.Equipment[id];
-        string detail = Fmt($"{Network.Capacity(level + 1)} 席 · 吞吐 {Infrastructure.Capacity(level + 1, mask)} · 设施 {Infrastructure.Slots(level + 1)} 槽");
+        string Change(int before, int after) => before == after ? $"{after}" : $"{before}→{after}";
+        string capacity = Change(Infrastructure.Capacity(level, mask), Infrastructure.Capacity(level + 1, mask));
+        string berths = Change(Network.Capacity(level), Network.Capacity(level + 1));
+        string slots = Change(Infrastructure.Slots(level), Infrastructure.Slots(level + 1));
+        string detail = Fmt($"吞吐 {capacity}    席位 {berths}    设施 {slots} 槽");
         return new Investment(source, day, Infrastructure.Terminals[level + 1], detail,
             Network.UpgradeCost(level), l => l.Levels[id]++);
     }
@@ -161,7 +169,7 @@ internal sealed partial class Investment
             if (!remove && Infrastructure.Used(mask) >= Infrastructure.Slots(level)) return;
             options.Add(new Investment(source, day, remove ? Phrase(Tr("拆除"), item.Name) : item.Name,
                 remove ? Tr("释放一槽，拆除不退款") : Fmt($"{item.Effect} · 维护 {item.Maintenance}/日"),
-                remove ? 0 : item.Price, l => l.Equipment[id] ^= item.Kind));
+                remove ? 0 : item.Price, l => l.Equipment[id] ^= item.Kind) { StationFacility = item });
         }
     }
 }

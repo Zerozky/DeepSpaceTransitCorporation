@@ -73,6 +73,9 @@ public sealed partial class TransitPanel
         var target = Box(x - half, y - top, half * 2, top + MapLayout.BelowTrack, Ink);
         target.color = Color.clear;
         Link(target, () => select(id), art);
+        if (id == Tutorial.Home) TeachTarget(planning ? Lesson.Origin : Lesson.Home, target);
+        if (id == 1 && planning) TeachTarget(Lesson.Destination, target);
+        if (id == Tutorial.Mine) TeachTarget(planning ? Lesson.Extend : Lesson.Mine, target);
 
         int tint = network || layer == Layer.Arrivals ? White : LayerColor(id, true);
         if (tint == Planned) tint = Dim;

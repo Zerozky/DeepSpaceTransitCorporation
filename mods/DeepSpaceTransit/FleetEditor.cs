@@ -46,7 +46,8 @@ public sealed partial class TransitPanel
             if (showCalls) { DrawCalls(editing, focusCall, refresh, Back); return; }
             int length = editing.Path.Length;
             var works = new LineWorks(ledger, editing);
-            LineField(652, 60, 188, editing.Name, 10, name => editing.Name = name);
+            if (InLesson) Label(652, 60, 188, 32, editing.Name);
+            else LineField(652, 60, 188, editing.Name, 10, name => editing.Name = name);
             Button(847, 60, 88, 32, Tr("放弃编辑"), () => { draft = null; Draw(); }, Tile, Dim, 14);
             string title = length == 0 ? Tr("在星图上点选起点") : length == 1 ?
                 Fmt($"从{Network.Stations[editing.Path[0]].Short}出发 · 请选择下一站") :
@@ -90,14 +91,15 @@ public sealed partial class TransitPanel
             if (balance < works.Cost) total += Fmt($"    还差 {works.Cost - balance:N0}");
             Label(652, 353, 283, 30, total, balance < works.Cost ? Coral : Gold, 16);
             if (length < 2) Label(652, 390, 283, 35, Tr("至少连接两个站点"), Dim);
-            else Button(652, 390, 283, 36, Tr("预览线路与费用"), () =>
+            else TeachTarget(editing.Id == 0 ? Lesson.ReviewLine : Lesson.ReviewExtension,
+                Button(652, 390, 283, 36, Tr("预览线路与费用"), () =>
             {
                 editing.Name = editing.StoredName.Trim();
                 if (editing.StoredName.Length == 0 || Array.Exists(editing.StoredName.ToCharArray(),
                     c => !char.IsLetterOrDigit(c) && c != ' ' && c != '-' && c != '·'))
                 { Draw(notice: Tr("请输入 1–10 字的线路名称，可用汉字、字母、数字、空格、短横线和间隔号。")); return; }
                 PreviewFleet(() => Investment.OpenItinerary(ledger, day, editing));
-            }, Teal, Ink);
+            }, Teal, Ink).background);
         });
         refreshBudget = refresh;
     }
@@ -239,11 +241,12 @@ public sealed partial class TransitPanel
         Label(654, 235, 278, 64, reserve ? Fmt($"建成后不足 {Fleet.Models[0].Price} 点，暂时买不起首艘船。") : !next.Dispatch && next.Expenses > 0 ? Fmt($"停班保护，尚差 {-next.Net - next.Rent} 点。\n计划船队维护 {next.FleetCost} 点，未扣款。") :
             "", reserve || !next.Dispatch && next.Expenses > 0 ? Gold : Dim, 15);
         if (plan.Cost <= balance)
-            Button(654, turns == null ? 316 : 367, 278, 42, Phrase(Tr("确认"), plan.Name), () => Act(() =>
+            TeachTarget(draft?.Id == 0 ? Lesson.ConfirmLine : Lesson.ConfirmExtension,
+                Button(654, turns == null ? 316 : 367, 278, 42, Phrase(Tr("确认"), plan.Name), () => Act(() =>
             {
-                Ledger.Invest(plan);
+                ApplyOrder(plan);
                 AfterFleetOrder(plan);
-            }), plan.Cost == 0 ? Teal : Gold, Ink);
+            }), plan.Cost == 0 ? Teal : Gold, Ink).background);
         else Label(654, 316, 278, 42, Fmt($"还差 {plan.Cost - balance} 信用点"), Coral);
         Button(654, turns == null ? 374 : 316, 278, 40, Tr("返回修改"), () => Draw());
         Label(16, 450, 920, 28, Tr("乘客换乘也只算送达一次。预计回本天数按今天的收益计算，已扣除维护费。"), Dim, 15);

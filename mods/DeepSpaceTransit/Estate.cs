@@ -146,6 +146,37 @@ internal sealed class Estate
         new("星景酒店", 148, 3, 19, 5),
         new("实验室", 138, 2, 18, 4)
     };
+
+    // Inner ring describes the transport network and rents, not a single
+    // tenant market. Keep the original industries stable across city growth.
+    private static (Use first, Use second) Market(int station) => station switch
+    {
+        0 or 4 or 9 => (Use.Housing, Use.Shop),
+        1 or 5 or 7 or 8 => (Use.Office, Use.Housing),
+        6 => (Use.Hotel, Use.Shop),
+        _ => Network.Stations[station].Hub ? (Use.Office, Use.Mall) : (Use.Housing, Use.Shop)
+    };
+
+    internal static bool Recommended(int station, Use use)
+    {
+        var (first, second) = Market(station);
+        return use == first || use == second || Specialty.At(station)?.Project == use;
+    }
+
+    internal static bool CommercialCenter(int station) => Market(station).second == Use.Mall;
+
+    internal static string Guidance(int station)
+    {
+        var spec = Specialty.At(station);
+        var (first, second) = Market(station);
+        string Short(Use use) => use switch
+        {
+            Use.Office => Tr("办公"), Use.Mall => Tr("综合体"), Use.Shop => Tr("商铺"), _ => Catalog[(int)use].Name
+        };
+        string local = Short(first) + " / " + Short(second);
+        string projects = spec == null ? local : Short(spec.Project) + " / " + local;
+        return Fmt($"{spec?.Name ?? Network.Stations[station].Industry} · 宜建 {projects}");
+    }
     internal readonly Plot[] Plots = new Plot[PlotStation.Length];
     internal readonly int[] Index = new int[Network.Stations.Length];
     internal Cities Region = new();
@@ -269,7 +300,7 @@ internal sealed class Estate
         {
             var area = traffic.Areas[i];
             var stop = traffic.Stops[i];
-            int riders = traffic.Dispatch ? stop.Used : 0;
+            int riders = traffic.Dispatch ? stop.Entries + stop.Exits : 0;
             int access = traffic.Dispatch ? stop.Access : 0;
             int occupied = 0;
             int completed = 0;
@@ -297,21 +328,29 @@ internal sealed class Estate
                     Use.Mall => area.Population / 1200 + riders / 5,
                     _ => area.Prosperity / 5 + (traffic.Dispatch ? stop.Exits / 3 : 0) + (i == 6 ? 18 : 0)
                 };
-                if (traffic.Dispatch && stop.Active && (stop.Facilities & Facility.Feeder) != 0 &&
-                    (plot.Use == Use.Housing || plot.Use == Use.Office)) draw += 15;
+                bool feeder = traffic.Dispatch && stop.Active && (stop.Facilities & Facility.Feeder) != 0 &&
+                    (plot.Use == Use.Housing || plot.Use == Use.Office);
                 if (specialized && traffic.Dispatch && stop.Active && (stop.Facilities & Facility.Special) != 0) draw += 15;
-                int competition = 14 * (supply[(int)plot.Use] - 1) +
-                    Math.Min(20, 2 * Region.Towns[i].Supply(plot.Use));
-                bool hub = Network.Stations[i].Hub;
+                int others = supply[(int)plot.Use] - 1;
+                int municipal = Math.Min(20, 2 * Region.Towns[i].Supply(plot.Use));
+                int competition = 14 * others + municipal;
                 bool local = plot.Use == Use.Housing || plot.Use == Use.Shop;
-                bool suited = specialized || hub != local;
+                bool suited = Recommended(i, plot.Use);
+                bool businessHotel = plot.Use == Use.Hotel && CommercialCenter(i);
                 if (specialized) competition /= 2;
-                else if (suited) competition /= 8;
+                else if (suited && local)
+                    competition = (Network.Stations[i].Hub ? 4 * others : 14 * others / 8) + municipal;
+                else if (suited || businessHotel) competition /= 8;
                 // Location sets a ceiling even when the entire network is reachable.
-                int ceiling = suited ? 100 : local ? 69 : 42;
-                if (suited) draw += local ? 54 : 18;
+                int ceiling = suited ? 100 : businessHotel ? 96 : local ? 69 : 42;
+                // Neighborhood stores complement, but cannot replace, the
+                // residential base at the more competitive inner-ring sites.
+                if (plot.Use == Use.Shop && Network.Stations[i].Hub && Market(i).first == Use.Housing) ceiling = 78;
+                if (suited || businessHotel) draw += local ? 54 : 18;
+                if (riders == 0 && local) ceiling = Math.Min(ceiling, 50);
                 if (traffic.Dispatch && stop.Fast) draw += 12;
                 int demand = Math.Min(ceiling, 12 + draw + access + riders / 7);
+                if (feeder) demand = Math.Min(100, demand + 15);
                 int target = Math.Max(5, demand - competition);
                 plot.Occupancy = plot.Occupancy == 0 ? target : Approach(plot.Occupancy, target, 12);
                 occupied += plot.Occupancy;

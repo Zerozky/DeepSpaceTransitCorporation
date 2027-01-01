@@ -436,6 +436,7 @@ public sealed partial class TransitPanel
             var marker = Button(x - w / 2, y - 12, w, 24, label, () => SelectRoute(id),
                 rim, White, label.Length > 3 ? 12 : 14);
             routeMarkers.Add((frame, marker.background, marker.text));
+            if (id == 0) TeachTarget(Lesson.Track, marker.background);
             ScaleMarker(id);
             Hint(marker.background, $"{id + 1:00}  {edge.Name}  ·  {line.Status}");
         }

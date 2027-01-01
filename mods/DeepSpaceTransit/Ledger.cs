@@ -246,22 +246,41 @@ internal sealed class Ledger
     internal static void Buy(int id, int quote)
     {
         Ledger current = Load(GameAccount.Day);
-        var plot = current.Land.Plots[id];
-        if (plot.Owned) return;
-        if (current.Land.Value(id) != quote) throw new InvalidOperationException(Tr("报价已变化，请重新确认。"));
+        if (current.Acquire(id, quote)) current.Commit(-quote);
+    }
+
+    internal bool Acquire(int id, int quote)
+    {
+        var plot = Land.Plots[id];
+        if (plot.Owned) return false;
+        if (Land.Value(id) != quote) throw new InvalidOperationException(Tr("报价已变化，请重新确认。"));
         plot.Owned = true;
-        current.Commit(-quote);
+        return true;
     }
 
     internal static void Develop(int id, Use use)
     {
         Ledger current = Load(GameAccount.Day);
-        var plot = current.Land.Plots[id];
+        int cost = current.StartProject(id, use);
+        current.Commit(-cost);
+    }
+
+    internal int StartProject(int id, Use use)
+    {
+        var plot = Land.Plots[id];
         if (!plot.Owned || plot.Use != Use.Land || !Specialty.Available(Estate.StationOf(id), use))
             throw new InvalidOperationException(Tr("只能在自有空地上建设。"));
         plot.Use = use;
         plot.Remaining = plot.Project.Nights;
-        current.Commit(-plot.Project.Cost);
+        return plot.Project.Cost;
+    }
+
+    internal static void Demolish(Demolition order)
+    {
+        int day = GameAccount.Day;
+        var current = Load(day);
+        order.Apply(current, day);
+        current.Commit(-order.Cost);
     }
 
     internal static void Sell(int id, int quote)

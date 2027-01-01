@@ -28,6 +28,7 @@ public sealed partial class TransitPanel
         if (fleetShip != 0 && !fleet.Ships.Exists(s => s.Id == fleetShip)) fleetShip = 0;
         if (proposal == null && turns != null)
         {
+            DrawSidebar();
             DrawTurnaround(notice);
             return;
         }
@@ -37,6 +38,7 @@ public sealed partial class TransitPanel
             Label(16, 450, 928, 30, Tr("选中拥挤航段可直接调度区间。"), Dim, 14);
             return;
         }
+        DrawSidebar();
         if (proposal == null && draft == null && fleetPage == FleetPage.Shop && purchaseModel >= 0)
         {
             DrawPurchase(notice);
@@ -115,7 +117,7 @@ public sealed partial class TransitPanel
             Label(812, y, 56, 26, trips.ToString());
             Label(874, y, 60, 26, seats == 0 ? "—" : $"{100 * used / seats}%", Teal);
         }
-        IconButton(TransitGlyph.Fast, 654, 258, 279, 35, Tr("安排快慢车 · 停站与票价"), () => StartServices(line), Teal, Ink, 16);
+        TeachTarget(Lesson.Classes, IconButton(TransitGlyph.Fast, 654, 258, 279, 35, Tr("安排快慢车 · 停站与票价"), () => StartServices(line), Teal, Ink, 16));
         Button(654, 396, 135, 30, line.Paused ? Tr("恢复运营") : Tr("暂停线路"), () =>
         {
             var edit = line.Copy();

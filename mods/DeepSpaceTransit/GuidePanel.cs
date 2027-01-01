@@ -233,6 +233,7 @@ public sealed partial class TransitPanel
         else
             Suggest(Tr("当前运力充足"), Fmt($"预计送达 {traffic.Trips:N0} 人    入账 +{traffic.Payout:N0} 点"), Tr("查看经营数据"), () => Navigate(Page.Data));
 
+        IconButton(TransitGlyph.Spark, 296, 376, 303, 43, Tr("新手教程 · 免费演练"), StartTutorial, Tile, Gold, 17);
         Label(656, 60, 168, 38, offer ? Tr("其他起步方式") : starting ? Tr("起步清单") : Tr("经营速览"), White, 19);
         Label(851, 62, 88, 34, Tr("入睡结算"), Dim, 14);
         if (offer)

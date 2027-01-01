@@ -34,15 +34,37 @@ public sealed partial class TransitPanel
 
         void Metric(int x, string title, string value, int color)
         {
-            Box(x, 87, 225, 41, Panel);
+            Surface(x, 87, 225, 41);
             Box(x, 87, 3, 41, color);
-            Label(x + 11, 87, 94, 41, title, Dim, 14);
-            Label(x + 102, 87, 113, 41, value, color, 17, TextAlignmentOptions.MidlineRight);
+            Label(x + 11, 87, 108, 41, title, Dim, 14);
+            Label(x + 121, 87, 94, 41, value, color, 18, TextAlignmentOptions.MidlineRight);
         }
         Metric(12, Tr("登船人次"), $"{report.Boardings:N0}", Teal);
         Metric(247, Tr("航段平均占用"), report.Peak < 0 ? "—" : $"{report.OverallLoad}%", Blue);
         Metric(482, Tr("舱位流失"), $"{report.SeatDenied:N0}", report.SeatDenied > 0 ? Coral : White);
         Metric(717, Tr("航站流失"), $"{report.StationDenied:N0}", report.StationDenied > 0 ? Coral : White);
+
+        // Keep headers and their backgrounds outside the changing heatmap selection.
+        void Column(int x, int width, string title, int color)
+        {
+            Surface(x, 180, width, 260, Grid);
+            Box(x, 186, 3, 16, color);
+            Label(x + 10, 181, width - 20, 26, title, White, 17);
+        }
+        Column(12, 390, Tr("区间占用"), Blue);
+        Column(411, 297, Tr("沿线航站"), Teal);
+        Column(717, 225, Tr("按停站方式计收支"), Gold);
+        DrawServiceOperations(report);
+        int full = 0, shortRuns = 0;
+        foreach (var ship in ledger.Fleet.Ships)
+        {
+            if (ship.Line != line.Id) continue;
+            if (ship.Span.Full) full++; else shortRuns++;
+        }
+        Glyph(TransitGlyph.Full, 430, 410, 24, Blue);
+        Label(457, 410, 108, 25, Fmt($"全程 {full} 艘"), Blue, 14);
+        Glyph(TransitGlyph.Short, 568, 410, 24, Teal);
+        Label(597, 410, 106, 25, Fmt($"区间 {shortRuns} 艘"), Teal, 14);
 
         CaptureRegion(refresh =>
         {
@@ -77,45 +99,33 @@ public sealed partial class TransitPanel
             }
             DrawSegments(report, SelectSegment, refresh);
             DrawLineStations(report);
-            DrawServiceOperations(report);
-            int full = 0, shortRuns = 0;
-            foreach (var ship in ledger.Fleet.Ships)
-            {
-                if (ship.Line != line.Id) continue;
-                if (ship.Span.Full) full++; else shortRuns++;
-            }
-            Glyph(TransitGlyph.Full, 427, 410, 24, Blue);
-            Label(456, 410, 109, 25, Fmt($"全程 {full} 艘"), Blue, 14);
-            Glyph(TransitGlyph.Short, 568, 410, 24, Teal);
-            Label(597, 410, 110, 25, Fmt($"区间 {shortRuns} 艘"), Teal, 14);
         });
     }
 
     private void DrawSegments(LineOperations report, Action<int> select, Action refresh)
     {
-        Label(16, 181, 394, 26, Tr("区间占用"), White, 17);
-        Label(31, 207, 143, 22, Tr("航段"), Dim, 13);
-        Label(173, 207, 104, 22, Tr("乘客 / 舱位"), Dim, 13, TextAlignmentOptions.MidlineRight);
-        Label(291, 207, 63, 22, Tr("占用率"), Dim, 13, TextAlignmentOptions.MidlineRight);
-        Label(363, 207, 48, 22, Tr("流失"), Dim, 13, TextAlignmentOptions.MidlineRight);
+        Label(22, 207, 146, 22, Tr("航段"), Dim, 13);
+        Label(171, 207, 106, 22, Tr("乘客 / 舱位"), Dim, 13, TextAlignmentOptions.MidlineRight);
+        Label(281, 207, 57, 22, Tr("占用率"), Dim, 13, TextAlignmentOptions.MidlineRight);
+        Label(341, 207, 56, 22, Tr("流失"), Dim, 13, TextAlignmentOptions.MidlineRight);
         int start = analysisSegmentPage * AnalysisRows;
         for (int i = start; i < report.Segments.Length && i < start + AnalysisRows; i++)
         {
             int index = i, y = 229 + (i - start) * 19;
             var segment = report.Segments[index];
             int heat = AnalysisHeat(segment), selected = index == analysisSegment ? Blue : Tile;
-            Button(12, y, 404, 18, "", () => select(index), selected);
+            Button(12, y, 390, 18, "", () => select(index), selected);
             int ink = index == analysisSegment ? Ink : White;
             Box(15, y + 3, 3, 12, heat);
-            Label(22, y, 152, 18, $"{i + 1:00}  {AnalysisStation(segment.From)}–{AnalysisStation(segment.To)}", ink, 13);
+            Label(22, y, 146, 18, $"{i + 1:00}  {AnalysisStation(segment.From)}–{AnalysisStation(segment.To)}", ink, 13);
             Label(171, y, 106, 18, segment.Seats == 0 ? "—" : $"{segment.Riders:N0} / {segment.Seats:N0}",
                 ink, 13, TextAlignmentOptions.MidlineRight);
-            Label(287, y, 67, 18, segment.Seats == 0 ? "—" : $"{segment.Percent}%",
+            Label(281, y, 57, 18, segment.Seats == 0 ? "—" : $"{segment.Percent}%",
                 index == analysisSegment ? Ink : heat, 13, TextAlignmentOptions.MidlineRight);
-            Label(356, y, 55, 18, segment.Denied == 0 ? "—" : $"{segment.Denied:N0}",
+            Label(341, y, 56, 18, segment.Denied == 0 ? "—" : $"{segment.Denied:N0}",
                 index == analysisSegment ? Ink : segment.Denied == 0 ? Dim : Coral, 13, TextAlignmentOptions.MidlineRight);
         }
-        Pager(291, 410, analysisSegmentPage, (report.Segments.Length + AnalysisRows - 1) / AnalysisRows, p =>
+        Pager(273, 410, analysisSegmentPage, (report.Segments.Length + AnalysisRows - 1) / AnalysisRows, p =>
         {
             analysisSegmentPage = p;
             analysisSegment = -1;
@@ -138,13 +148,13 @@ public sealed partial class TransitPanel
 
     private void DrawLineStations(LineOperations report)
     {
-        Label(429, 181, 281, 26, Tr("沿线航站"), White, 17);
-        void Count(int x, int y, string value, int color = Dim) =>
-            Label(x, y, 51, 18, value, color, 13, TextAlignmentOptions.MidlineRight);
-        Count(490, 209, Tr("上船"));
-        Count(544, 209, Tr("下船"));
-        Count(598, 209, Tr("换乘"));
-        Count(652, 209, Tr("流失"));
+        int[] columns = { 495, 543, 606, 661, 705 };
+        void Count(int column, int y, string value, int color = Dim) =>
+            Label(columns[column], y, columns[column + 1] - columns[column] - 1, 18, value, color, 13, TextAlignmentOptions.MidlineRight);
+        Count(0, 209, Tr("上船"));
+        Count(1, 209, Tr("下船"));
+        Count(2, 209, Tr("换乘"));
+        Count(3, 209, Tr("流失"));
         var displayed = AnalysisStations(report, analysisSegmentPage);
         var activity = report.Activity;
         for (int i = 0; i < displayed.Length; i++)
@@ -152,34 +162,34 @@ public sealed partial class TransitPanel
             int id = displayed[i], y = 229 + i * 18;
             bool selected = analysisSegment >= 0 &&
                 (id == report.Segments[analysisSegment].From || id == report.Segments[analysisSegment].To);
-            Box(425, y, 283, 18, selected ? Grid : Panel);
+            Box(411, y, 297, 18, selected ? 0x205278 : i % 2 == 0 ? Panel : Grid);
+            if (selected) Box(411, y, 2, 18, Blue);
             bool transfer = activity.Transfers[id] > 0;
-            Glyph(transfer ? TransitGlyph.Transfer : TransitGlyph.Call, 427, y + 2, 14, transfer ? Teal : Dim);
-            Label(444, y, 46, 18, AnalysisStation(id), selected ? Blue : White, 13);
-            Count(490, y, $"{activity.Boarded[id]:N0}", White);
-            Count(544, y, $"{activity.Alighted[id]:N0}", White);
-            Count(598, y, $"{activity.Transfers[id]:N0}", Teal);
-            Count(652, y, activity.StationDenied[id] == 0 ? "—" : $"{activity.StationDenied[id]:N0}",
+            Glyph(transfer ? TransitGlyph.Transfer : TransitGlyph.Call, 413, y + 2, 14, transfer ? Teal : Dim);
+            Label(430, y, 64, 18, AnalysisStation(id), selected ? Blue : White, 13);
+            Count(0, y, $"{activity.Boarded[id]:N0}", White);
+            Count(1, y, $"{activity.Alighted[id]:N0}", White);
+            Count(2, y, $"{activity.Transfers[id]:N0}", Teal);
+            Count(3, y, activity.StationDenied[id] == 0 ? "—" : $"{activity.StationDenied[id]:N0}",
                 activity.StationDenied[id] == 0 ? Dim : Coral);
         }
     }
 
     private void DrawServiceOperations(LineOperations report)
     {
-        Label(721, 181, 220, 26, Tr("按停站方式计收支"), White, 17);
         for (int k = 0; k < report.Classes.Length; k++)
         {
             var service = report.Classes[k];
             int y = 209 + k * 66, color = k == 2 ? Gold : k == 1 ? Blue : Teal;
             Box(717, y, 225, 61, Panel);
             Box(717, y, 3, 61, color);
-            Label(728, y + 4, 55, 19, Fleet.Classes[k], color, 14);
-            Label(781, y + 4, 151, 19, Fmt($"{service.Ships} 艘 · {service.Departures} 班 · {service.Boardings:N0} 人次"),
+            Label(728, y + 1, 50, 20, Fleet.Classes[k], color, 14);
+            Label(780, y + 1, 152, 20, Fmt($"{service.Ships}艘 · {service.Departures}班 · {service.Boardings:N0}人次"),
                 Dim, 12, TextAlignmentOptions.MidlineRight);
-            Label(728, y + 25, 98, 15, Tr("票款"), Dim, 12);
-            Label(831, y + 25, 99, 15, Tr("运营净额"), Dim, 12, TextAlignmentOptions.MidlineRight);
-            Label(728, y + 40, 98, 18, AnalysisMoney(service.Fare), White, 14);
-            Label(831, y + 40, 99, 18, AnalysisMoney(service.Net), service.Net < 0 ? Coral : Teal, 14,
+            Label(728, y + 21, 98, 19, Tr("票款"), Dim, 13);
+            Label(831, y + 21, 99, 19, Tr("运营净额"), Dim, 13, TextAlignmentOptions.MidlineRight);
+            Label(728, y + 40, 98, 21, AnalysisMoney(service.Fare), White, 14);
+            Label(831, y + 40, 99, 21, AnalysisMoney(service.Net), service.Net < 0 ? Coral : Teal, 14,
                 TextAlignmentOptions.MidlineRight);
         }
         Label(724, 409, 211, 29, Tr("扣船舶维护及自营航段分摊"), Dim, 12);

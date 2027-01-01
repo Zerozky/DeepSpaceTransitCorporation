@@ -258,13 +258,14 @@ public sealed partial class TransitPanel
         return image;
     }
 
-    private void IconButton(TransitGlyph glyph, int x, int y, int w, int h, string title,
+    private Image IconButton(TransitGlyph glyph, int x, int y, int w, int h, string title,
                             System.Action click, int background = Tile, int foreground = White, int size = 14)
     {
         var button = Button(x, y, w, h, title, click, background, foreground, size);
         button.text.rectTransform.anchoredPosition += new Vector2(9, 0);
         button.text.rectTransform.sizeDelta -= new Vector2(18, 0);
         Glyph(glyph, x + 7, y + (h - 15) / 2f, 15, foreground);
+        return button.background;
     }
 
     private void PickerButton(int x, int y, int w, int h, string title, System.Action open, int size = 14)

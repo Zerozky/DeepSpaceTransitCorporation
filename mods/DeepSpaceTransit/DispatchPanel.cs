@@ -51,8 +51,8 @@ public sealed partial class TransitPanel
             RouteScene(0, 1, 16, 155, 603, 138, Teal, 0);
             Label(653, 86, 280, 36, Tr("从第一条线出发"), White, 22);
             Label(653, 149, 280, 78, Tr("先连起两座车站，再派船接客。"), Blue);
-            Button(654, 292, 278, 42, Tr("新建线路"), () => { BeginItinerary(); Draw(); }, Teal, Ink);
-            Button(654, 349, 278, 39, Tr("经营指南"), () => Navigate(Page.Guide));
+            TeachTarget(Lesson.NewLine, Button(654, 292, 278, 42, Tr("新建线路"), () => { BeginItinerary(); Draw(); }, Teal, Ink).background);
+            Button(654, 349, 278, 39, Tr("指南与教程"), () => Navigate(Page.Guide));
             if (notice.Length > 0) Label(16, 446, 925, 34, notice, Gold);
             return;
         }
@@ -181,28 +181,30 @@ public sealed partial class TransitPanel
                 var span = new LineOperations(line, traffic).BusySpan(line, selectedLeg);
                 IconButton(TransitGlyph.Spark, 654, 296, 280, 42, Tr("智能调度"), () => StartAdvice(span), Tile, Blue, 17);
             }
-            Button(654, canTurn ? 246 : 265, 280, 42, idle ? Tr("配备飞船") : Tr("调整配船"), () =>
+            var shipsButton = Button(654, canTurn ? 246 : 265, 280, 42, idle ? Tr("配备飞船") : Tr("调整配船"), () =>
             {
                 desk = Desk.Ships;
                 quick = new QuickRoster(ledger, day, line.Id);
                 Draw();
             }, Teal, Ink, 18);
+            TeachTarget(Lesson.Ships, shipsButton.background);
         }
         int grade = Investment.NextLineGrade(ledger, line.Id);
-        IconButton(TransitGlyph.Fast, 654, 347, grade > 0 ? 135 : 280, 36, Tr("调整停站"), () =>
+        var editStops = IconButton(TransitGlyph.Fast, 654, 347, grade > 0 ? 135 : 280, 36, Tr("调整停站"), () =>
         {
             draft = line.Copy();
             Draw();
         }, Tile, Blue);
+        TeachTarget(Lesson.EditStops, editStops);
         if (grade > 0)
-            Button(798, 347, 136, 36, Tr("整线升级"), () =>
+            TeachTarget(Lesson.WholeLine, Button(798, 347, 136, 36, Tr("整线升级"), () =>
             {
                 try { lineOrder = Investment.UpgradeLine(ledger, day, line.Id, grade); }
                 catch (Exception ex) { Draw(notice: ex.Message); return; }
                 if (lineOrder != null) desk = Desk.Upgrade;
                 Draw();
-            }, Tile, Blue);
-        Button(654, 393, 280, 31, Tr("更多设置"), () => { desk = Desk.Advanced; Draw(); }, Grid, Dim, 15);
+            }, Tile, Blue).background);
+        TeachTarget(Lesson.Advanced, Button(654, 393, 280, 31, Tr("更多设置"), () => { desk = Desk.Advanced; Draw(); }, Grid, Dim, 15).background);
     }
 
     private void DrawUpgrade(Itinerary line)
@@ -262,12 +264,14 @@ public sealed partial class TransitPanel
             Label(x, y, size, size, label, Planned, 19, TextAlignmentOptions.Midline);
             return;
         }
-        Button(x, y, size, size, label, () =>
+        var change = Button(x, y, size, size, label, () =>
         {
             try { quick.Move(model, delta); }
             catch (Exception ex) { Draw(notice: ex.Message); return; }
             Draw();
         }, delta > 0 ? 0x27645F : Tile, delta > 0 ? Teal : White, 19);
+        if (model == 0 && delta > 0)
+            TeachTarget(quick.Purchased == 0 ? Lesson.AddShip : Lesson.ReserveLocal, change.background);
     }
 
     private void DrawHullPicker()
@@ -296,20 +300,22 @@ public sealed partial class TransitPanel
 
     private void DispatchConfirm(Investment order)
     {
-        Button(654, 390, order == null ? 280 : 85, 36, order == null ? Tr("返回线路") : Tr("取消"), () =>
+        var back = Button(654, 390, order == null ? 280 : 85, 36, order == null ? Tr("返回线路") : Tr("取消"), () =>
         {
             CloseAdjustment();
             Draw();
         }, Tile, Blue);
+        if (desk == Desk.Upgrade) TeachTarget(Lesson.CancelUpgrade, back.background);
         if (order == null) return;
         if (balance < order.Cost)
             Label(748, 389, 187, 38, Fmt($"还差 {order.Cost - balance:N0} 点"), Coral, 16, TextAlignmentOptions.Midline);
-        else Button(748, 389, 187, 38, order.Cost > 0 ? Fmt($"确认支付 {order.Cost:N0} 点") : Tr("确认调整"), () =>
+        else TeachTarget(desk == Desk.Classes ? Lesson.ConfirmClasses : Lesson.PayShips,
+            Button(748, 389, 187, 38, order.Cost > 0 ? Fmt($"确认支付 {order.Cost:N0} 点") : Tr("确认调整"), () =>
         {
-            try { Ledger.Invest(order); }
+            try { ApplyOrder(order); }
             catch (Exception ex) { Draw(notice: ex.Message); return; }
             CloseAdjustment();
             Draw(notice: order.TrackCount > 0 ? Fmt($"已开工 {order.TrackCount} 段，预计 {order.Nights} 晚完工") : Tr("排班已更新"));
-        }, order.Cost > 0 ? Gold : Teal, Ink);
+        }, order.Cost > 0 ? Gold : Teal, Ink).background);
     }
 }

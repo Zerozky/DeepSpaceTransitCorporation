@@ -49,11 +49,15 @@ public sealed partial class TransitPanel
                 bool fixedStop = end || k == 0;
                 int color = fixedStop ? Dim : calls ? Ink : Blue;
                 if (fixedStop) Label(x, y, 130, 29, end ? Tr("必停") : Tr("停靠"), color, 14, TextAlignmentOptions.Midline);
-                else Button(x, y + 1, 130, 27, calls ? Tr("停靠") : Tr("通过"), () =>
+                else
                 {
-                    if (!stops.ToggleCall(index, kind)) { Draw(notice: Tr("环线的急行和特急各需保留一个中途停靠站。")); return; }
-                    RefreshServices();
-                }, calls ? Teal : Tile, color, 15);
+                    var call = Button(x, y + 1, 130, 27, calls ? Tr("停靠") : Tr("通过"), () =>
+                    {
+                        if (!stops.ToggleCall(index, kind)) { Draw(notice: Tr("环线的急行和特急各需保留一个中途停靠站。")); return; }
+                        RefreshServices();
+                    }, calls ? Teal : Tile, color, 15);
+                    if (index == 1 && kind == 1) TeachTarget(Lesson.SkipStop, call.background);
+                }
                 Glyph(calls ? TransitGlyph.Call : TransitGlyph.Pass, x + 15, y + 7, 15, color);
             }
         }
@@ -88,8 +92,11 @@ public sealed partial class TransitPanel
                 void Step(int left, int delta, string title)
                 {
                     if (services.CanMove(column, kind, delta))
-                        Button(left, y, 30, 32, title, () => { services.Move(column, kind, delta); RefreshServices(); },
+                    {
+                        var button = Button(left, y, 30, 32, title, () => { services.Move(column, kind, delta); RefreshServices(); },
                             delta > 0 ? 0x27645F : Tile, delta > 0 ? Teal : White, 17);
+                        if (column == 0 && kind == 1 && delta == 1) TeachTarget(Lesson.Express, button.background);
+                    }
                     else Label(left, y, 30, 32, title, Planned, 17, TextAlignmentOptions.Midline);
                 }
                 Step(x, -1, "−");
