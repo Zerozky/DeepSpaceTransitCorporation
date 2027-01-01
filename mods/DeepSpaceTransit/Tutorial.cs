@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace DeepSpaceTransit;
 
@@ -21,32 +22,26 @@ internal sealed class Tutorial
     internal const int Day = 1, Nights = 7, Home = 0, Mine = 7;
     internal Forecast View { get; private set; } = new(Ledger.Decode(Day, null), Day);
     internal int Balance { get; private set; } = 1000;
-    internal Lesson Step { get; private set; }
+    // A transaction always works on a copy. Consecutive navigation steps
+    // share their immutable company, without retaining UI objects or forecasts.
+    private readonly List<(Ledger state, int balance)> steps = new();
+    internal Tutorial() => steps.Add((View.State, Balance));
+    internal Lesson Step => (Lesson)(steps.Count - 1);
     internal int CurrentDay => Step == Lesson.Results ? Day + Nights : Day;
 
     internal void Next(Lesson expected)
     {
         if (expected != Step || Step >= Lesson.Results) throw Ledger.Invalid();
-        Step++;
+        steps.Add((View.State, Balance));
     }
 
-    // Closing the window discards unfinished UI quotes. Resume at the last
-    // committed change without buying the same ship or land a second time.
-    internal void Resume()
+    internal void Previous(Lesson expected)
     {
-        Step = Step switch
-        {
-            < Lesson.Ships => Lesson.Fleet,
-            < Lesson.EditStops => Lesson.Ships,
-            < Lesson.Advanced => Lesson.EditStops,
-            < Lesson.WholeLine => Lesson.Advanced,
-            < Lesson.Map => Lesson.WholeLine,
-            < Lesson.BuildHome => Lesson.Map,
-            < Lesson.Mine => Lesson.BuildHome,
-            < Lesson.BuildMine => Lesson.Mine,
-            < Lesson.Settle => Lesson.BuildMine,
-            _ => Step
-        };
+        if (expected != Step || Step == Lesson.Fleet) throw Ledger.Invalid();
+        var previous = steps[steps.Count - 2];
+        if (previous.state != View.State) View = new Forecast(previous.state, Day);
+        Balance = previous.balance;
+        steps.RemoveAt(steps.Count - 1);
     }
 
     private void Spend(Ledger copy, int cost)
@@ -107,7 +102,7 @@ internal sealed class Tutorial
 
     internal static string Tip(Lesson step) => step switch
     {
-        Lesson.Fleet => Tr("点亮起的「船队调度」开始。全程使用练习金，线路和地产只在演练中保留。"),
+        Lesson.Fleet => Tr("点金框里的「船队调度」开始。青框标出重要信息，无需点击。演练不花当铺的钱。"),
         Lesson.NewLine => Tr("在「线路调度」新建线路。先选两个站，再给线路配船。"),
         Lesson.Origin => Tr("点新希望作为起点。这里是住宅社区，居民需要去工业区上班。"),
         Lesson.Destination => Tr("点天狼星作为终点，把居民送到工作地。"),

@@ -213,10 +213,11 @@ public sealed partial class TransitPanel
         Label(654, 55, 280, 34, Fmt($"整线升级  ·  {lineOrder.TrackCount} 段"), White, 19);
         RouteScene(line.Path[0], line.Path[1], 652, 98, 282, 84, Gold, grade: grade);
         Label(654, 190, 280, 33, Infrastructure.Tracks[grade], Gold, 21);
-        Label(654, 228, 280, 29, Fmt($"每段自营班次   {Traffic.Slots(grade - 1)} → {Traffic.Slots(grade)}"), Blue, 16);
+        var limit = Label(654, 228, 280, 29, Fmt($"每段自营班次   {Traffic.Slots(grade - 1)} → {Traffic.Slots(grade)}"), Blue, 16);
         Label(654, 259, 280, 28, Fmt($"每段自营上限   {Traffic.FleetSeats(grade):N0} 座"), Dim, 15);
         Label(654, 296, 280, 29, Fmt($"预计 {lineOrder.Nights} 晚完工"), Teal, 16);
-        Label(654, 333, 280, 34, Fmt($"总价   {lineOrder.Cost:N0} 点"), Gold, 19);
+        var price = Label(654, 333, 280, 34, Fmt($"总价   {lineOrder.Cost:N0} 点"), Gold, 19);
+        TeachNote(Lesson.CancelUpgrade, limit, price);
         DispatchConfirm(lineOrder);
     }
 
@@ -229,15 +230,17 @@ public sealed partial class TransitPanel
 
     private void DrawImpact(Traffic plan, bool preview)
     {
-        void Stat(int x, string title, int before, int after)
+        UnityEngine.UI.Image Stat(int x, string title, int before, int after)
         {
-            Surface(x, 366, 301, 73);
+            var card = Surface(x, 366, 301, 73);
             Label(x + 13, 369, 275, 24, title, Dim, 14);
             Label(x + 13, 394, 270, 36, preview ? $"{before:N0} → {after:N0}" : $"{after:N0}", White, 20);
             if (preview) Label(x + 194, 396, 95, 32, Signed(after - before), after < before ? Coral : Teal, 15, TextAlignmentOptions.MidlineRight);
+            return card;
         }
-        Stat(12, desk == Desk.Upgrade ? Tr("竣工后预计送达 · 人") : Tr("全网预计送达 · 人"), traffic.Dispatch ? traffic.Trips : 0, plan.Dispatch ? plan.Trips : 0);
-        Stat(325, desk == Desk.Upgrade ? Tr("竣工后预计日入账 · 点") : Tr("今晚预计入账 · 点"), traffic.Payout, plan.Payout);
+        var trips = Stat(12, desk == Desk.Upgrade ? Tr("竣工后预计送达 · 人") : Tr("全网预计送达 · 人"), traffic.Dispatch ? traffic.Trips : 0, plan.Dispatch ? plan.Trips : 0);
+        var income = Stat(325, desk == Desk.Upgrade ? Tr("竣工后预计日入账 · 点") : Tr("今晚预计入账 · 点"), traffic.Payout, plan.Payout);
+        if (desk == Desk.Ships) TeachNote(Lesson.PayShips, trips, income);
     }
 
     private string DispatchWarning(Itinerary line, Traffic plan)

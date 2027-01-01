@@ -4,7 +4,7 @@
 
 [第一条航线](#第一条航线) · [72 站路网图](docs/NETWORK.svg) · [经营规则](docs/DESIGN.md) · [构建与测试](docs/VERIFICATION.md) · [English](#english)
 
-**v0.24.0** · 无前置模组。清单匹配 `1.0.*`，已用游戏 **1.0.1.5** 的程序集完成离线验证。其他版本的兼容性有待确认。
+**v0.24.1** · 无前置模组。清单匹配 `1.0.*`，已用游戏 **1.0.1.5** 的程序集完成离线验证。其他版本的兼容性有待确认。
 
 > [!IMPORTANT]
 > 更新前备份存档，试用建议单独开档。调整线路票价、安装新增设施或开发专属地产后，公司记录可能升级至 v14。v0.22.0 无法读取 v14，回退时请恢复旧备份。
@@ -20,9 +20,11 @@
 
 ## 第一条航线
 
-**第一次打开**时，尚无公司记录的存档会进入免费演练。跟着金框点选，铺设「新希望 → 天狼星」，买两艘船，延长到赤岩。让一艘跑急行，另一艘照顾中间站，再建一栋住宅和一座精炼厂，模拟一周查看人口、岗位、出租率和入账。演练用独立的 1,000 点练习金，线路、地产和收益都留在演练里。
+**第一次打开**时直接进入免费演练，已有公司但还没有教程记录的存档也会进入。**金框**提示下一步点哪里，**青框**标出值得看的数字和说明，无需点击。
 
-可以跳过或中途退出。已有公司或想再练一次时，点 **指南与教程 → 新手教程 · 免费演练**。
+用 1,000 点练习金铺设「新希望 → 天狼星」，买两艘船，延长到赤岩。让一艘跑急行，另一艘照顾中间站，再建一栋住宅和一座精炼厂，模拟一周查看人口、岗位、出租率和入账。
+
+点 **上一步** 可撤回刚刚的操作，包括购船、购地和模拟结算。演练的资金和资产都留在演练里。跳过、退出或完成后，可从 **指南与教程 → 新手教程 · 免费演练** 重练。
 
 **正式开通**时，打开 **指南与教程 → 查看首航方案**，预览「新希望 → 天狼星」。建航道及两端简易站花 100 点，配一艘小型接驳船花 80 点。合计 **180 点**，与当铺共用余额，请留足进货款。确认前可以直接返回。
 
@@ -40,7 +42,7 @@
 
 ### 去哪些站投资
 
-每站都标出宜建项目。**青色**表示适合当地的通用建筑，**金色**表示该站的专精建筑。新希望适合住宅和社区商铺，核心商圈优先考虑办公楼与综合体。向郊区延伸线路，把住宅接到就业地，再看客流决定是否加船。
+选中自有空地，先看建筑卡片顶部的 **推荐** 标记。**青色**表示适合当地的通用建筑，**金色**表示该站的专精建筑。新希望适合住宅和社区商铺，核心商圈优先考虑办公楼与综合体。向郊区延伸线路，把住宅接到就业地，再看客流决定是否加船。
 
 一栋住宅最多增加 3,200 人的住房容量。开工前的报价会对照保留空地的情况，显示首个收租日预计能多住多少人、送达多少乘客、公司多收多少。建成后可查全站近七晚人口变化。想换用途，选自有的已竣工建筑点 **拆除**，支付建造费的 10%（向上取整）并保留土地。**转售**会把地和建筑一起卖掉。
 
@@ -69,11 +71,11 @@
 **Deep Space Transit** adds a passenger network and property management to **Probably Stolen**. Run services across 72 stations and 77 links. Develop mining, trade, tourism and research districts. The interface follows the game's language.
 
 - **Install** a built package under `Mods/DeepSpaceTransit`, enable the mod in the main menu and restart the game. A local copy takes priority over a Workshop subscription. The GitHub archive contains [source code and build instructions](docs/VERIFICATION.md#building-on-windows).
-- **Practice** by clicking **Transit** in the shop or pressing **Home**. Follow the highlights to run a line, schedule local and express ships, build homes and a refinery, and simulate a week. Practice funds and assets stay separate. Replay from **Guide & tutorial → Tutorial · Free practice**.
+- **Practice** by clicking **Transit** in the shop or pressing **Home**. The tutorial opens automatically on the first visit for each save, including existing companies. Click the gold frame and read the figures in teal. Use **Previous** to undo one step, even after simulating a week. Practice funds and assets stay separate. Replay from **Guide & tutorial → Tutorial · Free practice**.
 - **Start your company** with **Guide & tutorial → First trip plan**. The New Hope–Sirius link and one shuttle cost **180 credits** from the shop's balance. Sleep to settle the day.
 - **Develop land** near stations. Compare projected occupancy, population and income with leaving the lot vacant. Demolishing a completed building costs 10% of its construction price, rounded up, and keeps the lot. Selling transfers both the lot and the building.
 - **Set fares** in **Dispatch → More settings → Classes · stops & fares**. Compare demand, passengers served and income before confirming.
-- **Back up your save** before trying v0.24.0. The manifest targets `1.0.*`. Offline checks used game assemblies from 1.0.1.5. Version 0.23.0 reads both v13 and v14 company records. Version 0.22.0 cannot read v14. Restore a pre-upgrade save to roll back.
+- **Back up your save** before trying v0.24.1. The manifest targets `1.0.*`. Offline checks used game assemblies from 1.0.1.5. Versions 0.23.0 and 0.24.0 read both v13 and v14 company records. Version 0.22.0 cannot read v14. Restore a pre-upgrade save to roll back.
 
 ### Licensing
 

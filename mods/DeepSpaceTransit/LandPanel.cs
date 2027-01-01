@@ -200,8 +200,9 @@ public sealed partial class TransitPanel
             if (p.Complete) Glyph(TransitGlyph.Spark, 855, 96, 16, Gold);
         }
         int top = compact ? 214 : 188;
-        Box(650, top, 287, 22, Grid);
+        var guidance = Box(650, top, 287, 22, Grid);
         Label(654, top, 280, 22, Estate.Guidance(station), Specialty.At(station) == null ? Teal : Gold, 13);
+        if (teach) TeachNote(station == Tutorial.Home ? Lesson.BuildHome : Lesson.BuildMine, guidance);
         Label(654, top + 22, 284, 23, Fmt($"{(char)('A' + parcel)}  {p.Project.Name}    {(p.Owned ? Tr("自有") : Tr("待售"))}    地价 {land.LandPrice(station)}"), White, 15);
         int y = top + 45;
         if (target.HasValue && accept == null)
@@ -215,7 +216,7 @@ public sealed partial class TransitPanel
         if (accept != null)
         {
             int quotedCash = balance;
-            Label(654, y, 280, 106, order, demolition ? Coral : White, 13);
+            var details = Label(654, y, 280, 106, order, demolition ? Coral : White, 13);
             var confirm = Button(654, y + 110, 176, 36, demolition ? Tr("确认拆除") : Tr("确认交易"), () =>
             {
                 if (balance != quotedCash || !InLesson && PlayerStore.Instance.GetCash() != quotedCash)
@@ -225,10 +226,14 @@ public sealed partial class TransitPanel
                 }
                 Act(accept);
             }, demolition ? Coral : Gold, Ink);
-            if (teach && target == Use.Land)
-                TeachTarget(station == Tutorial.Home ? Lesson.ConfirmHome : Lesson.ConfirmMine, confirm.background);
-            if (teach && target == (station == Tutorial.Home ? Use.Housing : Use.Refinery))
-                TeachTarget(station == Tutorial.Home ? Lesson.ConfirmHousing : Lesson.ConfirmRefinery, confirm.background);
+            if (teach && target.HasValue)
+            {
+                bool home = station == Tutorial.Home;
+                var step = target == Use.Land ? (home ? Lesson.ConfirmHome : Lesson.ConfirmMine) :
+                    (home ? Lesson.ConfirmHousing : Lesson.ConfirmRefinery);
+                TeachTarget(step, confirm.background);
+                TeachNote(step, details);
+            }
             Button(838, y + 110, 96, 36, Tr("取消"), () => review("", null));
             return;
         }
@@ -274,7 +279,12 @@ public sealed partial class TransitPanel
                 bool suited = Estate.Recommended(station, use);
                 int tint = use > Use.Shop ? Gold : suited ? Teal : White;
                 var tile = Box(px, py, w, grid ? 49 : 102, use > Use.Shop ? 0x53442A : suited ? 0x175250 : Tile);
-                if (suited) Box(px, py, w, 2, tint);
+                if (suited)
+                {
+                    int ribbon = grid ? 14 : 17;
+                    Box(px, py, w, ribbon, tint);
+                    Label(px + 1, py, w - 2, ribbon, Tr("推荐"), Ink, grid ? 11 : 13, TMPro.TextAlignmentOptions.Midline);
+                }
                 Link(tile, () =>
                 {
                     if (InLesson)
@@ -288,15 +298,18 @@ public sealed partial class TransitPanel
                 });
                 if (teach && use == (station == Tutorial.Home ? Use.Housing : Use.Refinery))
                     TeachTarget(station == Tutorial.Home ? Lesson.BuildHome : Lesson.BuildMine, tile);
-                int thumb = grid ? 34 : w;
-                if (!Picture(TransitArt.Building(use), px, py + (grid ? 8 : 53 - w), thumb))
-                    Glyph(PropertyGlyph(use), px + (thumb - 30) / 2, py + 10, 30, Blue);
+                int thumb = grid ? 31 : suited ? 36 : w;
+                int iconX = grid ? px : px + (w - thumb) / 2;
+                int iconY = py + (grid ? suited ? 16 : 9 : 53 - thumb);
+                if (!Picture(TransitArt.Building(use), iconX, iconY, thumb))
+                    Glyph(PropertyGlyph(use), iconX + (thumb - 30) / 2, iconY + (thumb - 30) / 2, 30, Blue);
                 string caption = use == Use.Mall ? Tr("综合体") : use == Use.Shop ? Tr("商铺") : project.Name;
-                int tx = grid ? px + 34 : px;
-                int tw = grid ? w - 36 : w;
-                Label(tx, py + (grid ? 1 : 54), tw, grid ? 28 : 21, caption, tint,
+                int tx = grid ? px + 31 : px;
+                int tw = grid ? w - 33 : w;
+                int nameTop = grid ? suited ? 14 : 1 : 54;
+                Label(tx, py + nameTop, tw, grid ? 33 - nameTop : 21, caption, tint,
                     grid || use > Use.Shop ? 11 : 13, TMPro.TextAlignmentOptions.Midline);
-                Label(tx, py + (grid ? 29 : 75), tw, grid ? 18 : 21, Fmt($"{project.Cost}点"), Gold, 13, TMPro.TextAlignmentOptions.Midline);
+                Label(tx, py + (grid ? 33 : 75), tw, grid ? 16 : 21, Fmt($"{project.Cost}点"), Gold, 13, TMPro.TextAlignmentOptions.Midline);
             }
         }
         else

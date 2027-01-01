@@ -64,7 +64,6 @@ public sealed partial class TransitPanel : MonoBehaviour
         checkAt = 0;
         Close();
         practice = null;
-        offerOnOpen = true;
         ResetNavigation();
         reportOffset = congestionPage = cityPage = assetPage = landPage = pathPage = 0;
         citySort = CitySort.People;
@@ -452,8 +451,9 @@ public sealed partial class TransitPanel : MonoBehaviour
             Label(735, 92, 194, 23, industry.Landmark, Gold, 14, TextAlignmentOptions.MidlineRight);
         }
         StationScene(TransitArt.Station(id, area.Level), industry == null ? 794 : 810, 201, 278, industry == null ? 110 : 88);
-        IconButton(TransitGlyph.Develop, 650, 202, 287, 25, Estate.Guidance(id), () => OpenEstateDetail(id),
+        var guidance = IconButton(TransitGlyph.Develop, 650, 202, 287, 25, Estate.Guidance(id), () => OpenEstateDetail(id),
             Grid, industry == null ? Teal : Gold, 13);
+        TeachNote(id == Tutorial.Home ? Lesson.HomeLand : Lesson.MineLand, guidance);
         var stop = traffic.Stops[id];
         string people = Tr("人口") + " " + area.Population.ToString("N0");
         Button(654, 235, 280, 27, Fmt($"{Tr(s.Zone)} · {people}    客流 >"), () => { page = Page.Flow; Draw(); }, Grid, Gold, 14);

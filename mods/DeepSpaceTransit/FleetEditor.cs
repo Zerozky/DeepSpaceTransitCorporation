@@ -84,12 +84,13 @@ public sealed partial class TransitPanel
             Button(905, 229, 29, 24, "", () => { showPalette = true; refresh(); }, Tile);
             for (int i = 0; i < 7; i++) Box(906 + 4 * i, 230, 4, 22, Hue(i, 7, .8f, 1));
             Label(652, 264, 283, 29, Tr("点色块更换线路颜色，点彩条自定义。"), Dim, 14);
-            Label(652, 301, 283, 23, Fmt($"新建 {works.NewTracks} 段   {works.TrackCost:N0} 点      扩站 {works.Expansions} 次   {works.StationCost:N0} 点"), Dim, 14);
+            var costs = Label(652, 301, 283, 23, Fmt($"新建 {works.NewTracks} 段   {works.TrackCost:N0} 点      扩站 {works.Expansions} 次   {works.StationCost:N0} 点"), Dim, 14);
             Label(652, 326, 283, 23, works.Resumed > 0 ? Fmt($"将复开沿途已暂停的 {works.Resumed} 段航道") :
                 editing.Id == 0 ? Tr("开线后请采购或调配飞船") : Tr("调整路径不会拆除原有航道"), works.Resumed > 0 ? Gold : Blue, 14);
             string total = Fmt($"建设预算   {works.Cost:N0} 点");
             if (balance < works.Cost) total += Fmt($"    还差 {works.Cost - balance:N0}");
-            Label(652, 353, 283, 30, total, balance < works.Cost ? Coral : Gold, 16);
+            var budget = Label(652, 353, 283, 30, total, balance < works.Cost ? Coral : Gold, 16);
+            TeachNote(editing.Id == 0 ? Lesson.ReviewLine : Lesson.ReviewExtension, costs, budget);
             if (length < 2) Label(652, 390, 283, 35, Tr("至少连接两个站点"), Dim);
             else TeachTarget(editing.Id == 0 ? Lesson.ReviewLine : Lesson.ReviewExtension,
                 Button(652, 390, 283, 36, Tr("预览线路与费用"), () =>
@@ -231,7 +232,8 @@ public sealed partial class TransitPanel
         var next = plan.Result;
         Label(654, 63, 278, 32, plan.Cost < 0 ? Fmt($"出售回收   +{-plan.Cost}") : Fmt($"本次投资   {plan.Cost}"), Gold, 20);
         Label(654, 108, 278, 28, Fmt($"交易后余额  {(long)balance - plan.Cost:N0}"));
-        Label(654, 151, 278, 28, Fmt($"排班 {next.Runs.Count} 艘    日入账 {Signed(next.Payout)}"), Teal);
+        var operations = Label(654, 151, 278, 28, Fmt($"排班 {next.Runs.Count} 艘    日入账 {Signed(next.Payout)}"), Teal);
+        TeachNote(draft?.Id == 0 ? Lesson.ConfirmLine : Lesson.ConfirmExtension, operations);
         int days = plan.Payback(traffic);
         string outcome = plan.Cost <= 0 ? Tr("一次性交易不计入每日盈亏") :
             days < 0 ? Tr("以当前收益无法回本") : Fmt($"预计 {days} 天回本");

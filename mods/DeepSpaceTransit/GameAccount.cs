@@ -10,8 +10,8 @@ internal sealed class GameAccount : CompanyTransaction
 
     // A per-save preference, independent of the versioned company record.
     private const string TutorialKey = "tutorial";
-    internal static bool OfferTutorial() => Ready && Day > 0 && Current.Read() == null &&
-        ModHelper.GetModData(Ledger.ModId, TutorialKey, null) == null;
+    internal static bool OfferTutorial() => Ready && Day > 0 && !Current.Blocked &&
+        string.IsNullOrEmpty(ModHelper.GetModData(Ledger.ModId, TutorialKey, null));
     internal static void DismissTutorial() => ModHelper.SetModData(Ledger.ModId, TutorialKey, "1");
 
     internal string Read()

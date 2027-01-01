@@ -43,9 +43,10 @@ public sealed partial class TransitPanel
         if (line.Built)
         {
             Label(30, 315, 572, 28, Tr("当前") + "    " + Fmt($"自营 {traffic.Lines[route].Departures}/{Traffic.Slots(line.Grade)} 班   上限 {Traffic.FleetSeats(line.Grade):N0} 座"), Dim);
-            Label(30, 347, 572, 38, Tr("竣工后") + "    " + pick.Detail, White, 16);
-            Label(30, 392, 572, 32, line.Running ? Fmt($"工期 {pick.Nights} 晚，期间按原航道运营") :
+            var upgrade = Label(30, 347, 572, 38, Tr("竣工后") + "    " + pick.Detail, White, 16);
+            var duration = Label(30, 392, 572, 32, line.Running ? Fmt($"工期 {pick.Nights} 晚，期间按原航道运营") :
                 Fmt($"预计 {pick.Nights} 晚完工") + Tr("    停运中，完工后仍需手动复航"), Gold, 15);
+            TeachNote(Lesson.BackFromTrack, upgrade, duration);
         }
         else
         {
@@ -122,8 +123,9 @@ public sealed partial class TransitPanel
                     Label(542, y + 2, 70, 24, installed ? Tr("已建设") : price + Tr(" 点"), priceColor, 16, TextAlignmentOptions.MidlineRight);
                     return;
                 }
-                Label(24, y, 136, height, item.Name, primary, 16);
-                Label(166, y, 308, height, item.Effect, emphasis, 17);
+                var name = Label(24, y, 136, height, item.Name, primary, 16);
+                var effectText = Label(166, y, 308, height, item.Effect, emphasis, 17);
+                if (item.Kind == Facility.Bus) TeachNote(Lesson.BackFromStation, name, effectText);
                 Label(476, y, 62, height, item.Maintenance.ToString(), Dim, 15, TextAlignmentOptions.MidlineRight);
                 Label(541, y, 71, height, installed ? Tr("已建设") : price.ToString(), priceColor, 16, TextAlignmentOptions.MidlineRight);
             }

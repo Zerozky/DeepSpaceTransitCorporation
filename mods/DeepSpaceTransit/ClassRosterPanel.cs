@@ -104,15 +104,17 @@ public sealed partial class TransitPanel
             }
         }
         Label(654, 244, 282, 46, Tr("＋ 从普通班次调入，− 调回普通。\n优先调整新船，往返区间不变。"), Dim, 14);
-        void Metric(int y, string title, int before, int after)
+        (TMP_Text label, TMP_Text count) Metric(int y, string title, int before, int after)
         {
-            Label(654, y, 95, 32, title, Dim, 14);
-            Label(745, y, 189, 32, lineOrder == null ? $"{before:N0}" : $"{before:N0} → {after:N0}",
+            var label = Label(654, y, 95, 32, title, Dim, 14);
+            var count = Label(745, y, 189, 32, lineOrder == null ? $"{before:N0}" : $"{before:N0} → {after:N0}",
                 after < before ? Coral : Teal, 16, TextAlignmentOptions.MidlineRight);
+            return (label, count);
         }
         Metric(281, Tr("出行需求"), traffic.Demand, plan.Demand);
-        Metric(312, Tr("全网送达"), traffic.Dispatch ? traffic.Trips : 0, plan.Dispatch ? plan.Trips : 0);
-        Metric(343, Tr("今晚入账"), traffic.Payout, plan.Payout);
+        var trips = Metric(312, Tr("全网送达"), traffic.Dispatch ? traffic.Trips : 0, plan.Dispatch ? plan.Trips : 0);
+        var income = Metric(343, Tr("今晚入账"), traffic.Payout, plan.Payout);
+        TeachNote(Lesson.ConfirmClasses, trips.label, income.count);
         DispatchConfirm(lineOrder);
         string warning = notice.Length > 0 ? notice : DispatchWarning(line, plan);
         Label(16, 447, 925, 32, warning.Length > 0 ? warning :
