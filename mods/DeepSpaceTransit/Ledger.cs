@@ -20,7 +20,7 @@ internal sealed class Service
 
 internal sealed class Ledger
 {
-    internal const int BaseVersion = 13, CurrentVersion = 15;
+    internal const int BaseVersion = 13, GrowthVersion = 16, CurrentVersion = GrowthVersion;
     // Stay readable by the subscribed v0.22 package while the company uses
     // only its features. Never drop mixed-fare detail still needed by a report.
     internal bool NeedsExtensions =>
@@ -59,10 +59,12 @@ internal sealed class Ledger
 
     internal string Encode()
     {
-        // v15 extends cost bounds only. Keep the oldest readable representation.
-        int version = Fleet.Ships.Exists(v => !HistoricalRules.ValidShipLoss(14, v)) ||
+        // The starting market must survive even a purchase before the first
+        // night (C0). Older readers would reject the new population floors.
+        int version = !Land.Region.Classic ? GrowthVersion :
+            Fleet.Ships.Exists(v => !HistoricalRules.ValidShipLoss(14, v)) ||
             History.Days.Exists(d => !d.FitsCosts(14, Fleet.NextShip))
-            ? CurrentVersion : NeedsExtensions ? 14 : BaseVersion;
+            ? 15 : NeedsExtensions ? 14 : BaseVersion;
         var data = new StringBuilder().Append(version).Append('|');
         foreach (int level in Levels) data.Append((char)('0' + level));
         for (int i = 0; i < Lines.Length; i++)
@@ -106,16 +108,16 @@ internal sealed class Ledger
     internal static Ledger Decode(int day, string raw)
     {
         if (day < 1) throw Invalid();
-        var ledger = new Ledger();
-        if (raw == null) return ledger;
+        if (raw == null) return new Ledger();
         string[] parts = raw.Split('|');
+        int version = Number(parts[0]);
+        var ledger = new Ledger(new Estate(version < GrowthVersion));
         if (parts[0] == "1" && parts.Length == 5)
         {
             ledger.ReadLine(0, parts, day, 1);
             ledger.Levels[0] = ledger.Levels[1] = 1;
             return ledger;
         }
-        int version = Number(parts[0]);
         if (parts[0].Length != (version >= 10 ? 2 : 1)) throw Invalid();
         int stations = version < 10 ? 10 : ledger.Levels.Length;
         if (version < 2 || version > CurrentVersion) throw Invalid();

@@ -57,7 +57,7 @@ internal static partial class Program
         for (int sample = 0; sample < 180; sample++)
         {
             Reset(501, 10000);
-            var state = Ledger.Load(501);
+            var state = Ledger.Decode(501, LegacyTracks.Empty);
             for (int i = 0; i < state.Levels.Length; i++) state.Levels[i] = rng.Next(3, 6);
             for (int i = 0; i < state.Lines.Length; i++)
             {

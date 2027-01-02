@@ -7,7 +7,7 @@ internal static partial class Program
     private static void CheckSpans()
     {
         CheckTrackUpgrades();
-        var state = Ledger.Decode(1, null);
+        var state = Ledger.Decode(1, LegacyTracks.Empty);
         var draft = new Itinerary { Name = "北段",
             Path = new[] { 4, 10, 11, 12, 13, 14, 15 }, Express = 4, Limited = 8 };
         Investment.OpenItinerary(state, 1, draft).Apply(state, false);

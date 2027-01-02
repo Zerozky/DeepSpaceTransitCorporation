@@ -7,10 +7,14 @@ namespace DeepSpaceTransit;
 // resident count includes tenants of those parcels, including migrated saves.
 internal sealed class City
 {
+    internal const int HomeSize = 3200, ResidentsPerBuilding = 4000, CommuterMarket = 1000;
+    internal readonly Station Site;
     internal int Residents, Jobs, Prosperity, ServiceDays, Disconnected, Strength;
     internal int Homes, Offices, Shops, Hotels, Remaining;
     internal Use Construction;
     internal int Buildings => Homes + Offices + Shops + Hotels;
+    internal int BuildingLimit => Site.Classic ? Cities.MaxBuildings :
+        Math.Max(Buildings, Math.Min(Cities.MaxBuildings, (Residents == 0 ? Site.Population : Residents) / ResidentsPerBuilding));
     internal int Supply(Use use) => use switch
     {
         Use.Housing => Homes, Use.Office => Offices, Use.Mall or Use.Shop => Shops, Use.Hotel => Hotels, _ => 0
@@ -18,6 +22,7 @@ internal sealed class City
 
     internal City(Station station)
     {
+        Site = station;
         Jobs = station.Jobs;
         Prosperity = station.Prosperity;
     }
@@ -26,17 +31,17 @@ internal sealed class City
 
     internal int HousingCapacity(int id, int residences)
     {
-        int baseline = Math.Max(Network.Stations[id].Population,
-            id < Network.LegacyPopulation.Length ? Network.LegacyPopulation[id] : 0);
-        return Math.Min(Cities.MaxResidents, baseline * 11 / 10 + 500 + Homes * 6000 + residences * 3200);
+        int baseline = Site.Population;
+        if (Site.Classic && id < Network.LegacyPopulation.Length)
+            baseline = Math.Max(baseline, Network.LegacyPopulation[id]);
+        return Math.Min(Cities.MaxResidents, baseline * 11 / 10 + 500 + Homes * 6000 + residences * HomeSize);
     }
 
     internal void Apply(District area, int id)
     {
-        var station = Network.Stations[id];
         if (Residents != 0) area.Population = Residents;
-        area.Jobs += Jobs - station.Jobs;
-        area.Prosperity += Prosperity - station.Prosperity;
+        area.Jobs += Jobs - Site.Jobs;
+        area.Prosperity += Prosperity - Site.Prosperity;
         area.Visitors += Hotels * Strength / 2;
         area.Housing = HousingCapacity(id, area.Supply[(int)Use.Housing]);
         // Original character remains until a new industry has a substantial presence.
@@ -51,12 +56,11 @@ internal sealed class City
         area.Level = Cities.Level(area.Population, area.Jobs, area.Prosperity);
     }
 
-    internal int Premium(int id)
+    internal int Premium()
     {
-        var station = Network.Stations[id];
         if (Residents == 0) return 100;
-        int growth = (Residents - station.Population) * 35 / station.Population;
-        return Math.Clamp(100 + growth + (Prosperity - station.Prosperity) / 2, 80, 260);
+        int growth = (Residents - Site.Population) * 35 / Site.Population;
+        return Math.Clamp(100 + growth + (Prosperity - Site.Prosperity) / 2, 80, 260);
     }
 
     internal void Build(Use project)
@@ -84,7 +88,7 @@ internal sealed class City
             Construction = Use.Land;
             return;
         }
-        if (!active || Strength < 38 || ServiceDays % 7 != 0 || Buildings >= Cities.MaxBuildings) return;
+        if (!active || Strength < 38 || ServiceDays % 7 != 0 || Buildings >= BuildingLimit) return;
         // Review unmet demand once per service week. Player and commercial
         // holdings already supplying the market reduce the case for new supply.
         int demand = 0;
@@ -93,7 +97,9 @@ internal sealed class City
         {
             if (score > demand) { demand = score; choice = use; }
         }
-        Consider(Use.Housing, 100 * Residents / area.Housing - 75);
+        // A six-thousand-person municipal estate needs a substantial town.
+        if (Site.Classic || Homes < Residents / (4 * ResidentsPerBuilding))
+            Consider(Use.Housing, 100 * Residents / area.Housing - 75);
         Consider(Use.Office, Math.Min(45, (Workforce(stop) - area.Jobs) / 260) - Offices);
         Consider(Use.Mall, Math.Min(45, stop.Shoppers / 2 + Residents / 2000) - 12 * (Shops + area.Supply[3]));
         Consider(Use.Hotel, Math.Min(45, stop.Tourists * 2) - 12 * (Hotels + area.Supply[4]));
@@ -129,7 +135,7 @@ internal readonly struct Outlook
     internal Outlook(Traffic plan, int id, int price, District area)
     {
         var stop = plan.Stops[id];
-        var station = Network.Stations[id];
+        var station = area.Site;
         Active = plan.Dispatch && stop.Active && stop.Entries + stop.Exits > 0;
         Completion = Active ? (stop.Entries + stop.Exits) * 100 / Math.Max(1, stop.Requests) : 0;
         Access = Active ? Math.Min(35, stop.ReachableJobs / 8000 + stop.Access / 3) : 0;
@@ -139,6 +145,10 @@ internal readonly struct Outlook
         Score = Active ? Math.Clamp(Completion * 2 / 5 + Access + appeal - Price + Potential / 2, 0, 100) : 0;
         JobsLimit = Math.Max(station.Population * 3 / 4, area.Jobs * 3 / 2 + (Active ? stop.ReachableJobs / 2 : 0));
         TransportLimit = station.Population + (Active ? (stop.Entries + stop.Exits) * (56 + Potential) : 0);
+        // A tiny station cannot generate big passenger counts before people
+        // move in. Give served residences credit for actual commuting access.
+        if (Active && !station.Classic)
+            TransportLimit += Math.Min(stop.ReachableJobs / 4, area.Supply[(int)Use.Housing] * City.HomeSize);
         Target = Math.Min(area.Housing, Math.Min(JobsLimit, TransportLimit));
     }
 }
@@ -168,18 +178,18 @@ internal sealed partial class Cities
     internal const int MaxResidents = 120000, MaxBuildings = 30, SystemLimit = 3200000;
 
     // Already settled legacy towns can start below the new baseline.
-    internal static int PopulationFloor(int id, bool legacy = false)
+    private int PopulationFloor(int id, bool legacy)
     {
-        int current = Network.Stations[id].Population;
-        if (id >= Network.LegacyPopulation.Length) return current * 3 / 4;
+        int current = Towns[id].Site.Population;
+        if (!Classic || id >= Network.LegacyPopulation.Length) return current * 3 / 4;
         int old = Network.LegacyPopulation[id];
         return (legacy ? old : Math.Min(old, current)) * 3 / 4;
     }
 
-    internal static int JobsFloor(int id, bool legacy)
+    private int JobsFloor(int id, bool legacy)
     {
-        int current = Network.Stations[id].Jobs;
-        if (id >= Network.LegacyJobs.Length) return current * 3 / 4;
+        int current = Towns[id].Site.Jobs;
+        if (!Classic || id >= Network.LegacyJobs.Length) return current * 3 / 4;
         int old = Network.LegacyJobs[id];
         return (legacy ? old : Math.Min(old, current)) * 3 / 4;
     }
@@ -190,14 +200,18 @@ internal sealed partial class Cities
     internal readonly City[] Towns = new City[Network.Stations.Length];
     internal readonly List<CityChange> Week = new();
 
-    internal Cities()
+    internal readonly bool Classic;
+
+    internal Cities(bool classic = false)
     {
-        for (int i = 0; i < Towns.Length; i++) Towns[i] = new City(Network.Stations[i]);
+        Classic = classic;
+        var sites = classic ? Network.ClassicStations : Network.Stations;
+        for (int i = 0; i < Towns.Length; i++) Towns[i] = new City(sites[i]);
     }
 
     internal Cities Copy()
     {
-        var copy = new Cities();
+        var copy = new Cities(Classic);
         for (int i = 0; i < Towns.Length; i++) copy.Towns[i] = Towns[i].Copy();
         copy.Week.AddRange(Week); // Published changes are immutable.
         return copy;
@@ -236,7 +250,7 @@ internal sealed partial class Cities
         {
             var town = Towns[i];
             var area = supply[i];
-            var station = Network.Stations[i];
+            var station = town.Site;
             var stop = plan.Stops[i];
             int population = town.Residents = plan.Areas[i].Population;
             area.Population = population;
@@ -275,13 +289,18 @@ internal sealed partial class Cities
                 town.Prosperity += Math.Sign(vitality - town.Prosperity);
             }
             if (signal.Active) town.Develop(area, stop, true);
-            int score = town.ServiceDays <= 3 ? signal.Score : town.Strength;
+            int homes = area.Supply[(int)Use.Housing];
+            int score = town.ServiceDays <= 3 || (!Classic && homes > 0) ? signal.Score : town.Strength;
             int pace = 8 + population / 220;
             if (!signal.Active || score < 34 || goal < population)
                 bids[i] = -Math.Min(population - floor, pace);
             else if (score >= 48 && signal.GrowthPercent > 0)
             {
-                int opening = Math.Max(0, area.Supply[1] - plan.Areas[i].Supply[1]) * 180;
+                // Keep attracting tenants after opening night. Only unfilled
+                // residential capacity with reachable jobs earns faster growth.
+                int vacancies = Math.Max(0, Math.Min(goal, station.Population + homes * City.HomeSize) - population);
+                int opening = Classic ? Math.Max(0, homes - plan.Areas[i].Supply[(int)Use.Housing]) * 180 :
+                    Math.Min(Math.Min(480, homes * 260), vacancies / 6);
                 openings += opening * signal.GrowthPercent / 100;
                 int growth = (pace + signal.Potential * 2 + score / 3 + opening) * (MaxResidents - population) / MaxResidents;
                 bids[i] = Math.Min(goal - population, Math.Max(1, growth * signal.GrowthPercent / 100));
@@ -346,9 +365,10 @@ internal sealed partial class Cities
         for (int k = 0; k < count; k++)
         {
             int i = order[k];
-            if (moves[i] != 0) continue;
+            // Do not cancel an entire town's move-in bid for one voluntary departure.
+            if (moves[i] != 0 || (!Classic && bids[i] > 0)) continue;
             var c = Towns[i];
-            int budget = Math.Min(c.Residents / 800, Math.Max(0, c.Residents - Network.Stations[i].Population * 3 / 4));
+            int budget = Math.Min(c.Residents / 800, Math.Max(0, c.Residents - c.Site.Population * 3 / 4));
             for (int j = count - 1; j > k && budget > 0; j--)
             {
                 int dest = order[j];

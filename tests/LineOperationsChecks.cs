@@ -108,7 +108,9 @@ internal static partial class Program
     private static void CheckTurnaroundAdvice()
     {
         const int day = 1;
-        var state = Ledger.Decode(day, null);
+        // This comparison needs the original crowded corridor, where moving
+        // one full-line ship to a short turn improves both passengers and net.
+        var state = Ledger.Decode(day, LegacyTracks.Empty);
         Investment.OpenItinerary(state, day, new Itinerary { Name = "北段",
             Path = new[] { 4, 10, 11, 12, 13 } }).Apply(state, false);
         var line = state.Fleet.Route(1);

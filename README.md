@@ -4,10 +4,10 @@
 
 [第一条航线](#第一条航线) · [72 站路网图](docs/NETWORK.svg) · [经营规则](docs/DESIGN.md) · [构建与测试](docs/VERIFICATION.md) · [English](#english)
 
-**v0.26.0** · 无前置模组。清单匹配 `1.0.*`，已用游戏 **1.0.1.5** 的程序集完成离线验证。其他版本的兼容性有待确认。
+**v0.27.0** · 无前置模组。清单匹配 `1.0.*`，已用游戏 **1.0.2.2** 的程序集完成离线验证。其他版本的兼容性有待确认。
 
 > [!IMPORTANT]
-> 更新前请备份存档。v0.26.0 与 v0.25.0 的公司记录可互读。部分高成本船队的亏损或日报会触发 v15，v0.24.1 及更早版本无法读取 v15。想回退时请用升级前的备份。
+> 更新前请备份存档。**新公司和免费演练**采用新的站区人口、地价与客流规则。已有公司保留原有市场，照常经营。新公司写入 v16，v0.26.0 及更早版本无法读取，回退请用升级前备份。
 
 ## 安装与启动
 
@@ -29,6 +29,8 @@
 **正式开通**时，打开 **指南与教程 → 查看首航方案**，预览「新希望 → 天狼星」。建航道及两端简易站花 100 点，配一艘小型接驳船花 80 点。合计 **180 点**，与当铺共用余额，请留足进货款。确认前可以直接返回。
 
 开通后船队自动运营。入睡结算，第二天打开 **指南与教程 → 首份日报** 查看票款、维护费和净收入。自己铺线时，记得在「调整配船」里安排飞船。
+
+新公司可以先用一艘小船。新希望开局有 9,000 名居民，天狼星有 22,600 个岗位。想增加客源，可以花 34 点买新希望的空地，再花 48 点建住宅。按周一开局的[首航实验](docs/SCENARIOS.md)，只开船第 31 晚回本，加一栋住宅第 23 晚回本。
 
 **买船前先看三项**。青色是送达人数，珊瑚色是运营支出，薄荷绿是含租入账。大字显示方案生效后的数值，旁边的正负数表示与现在的差额。没有变化的项目淡化显示。送达增加、入账减少时，可以试试换用小船或缩短运营区间。
 
@@ -53,6 +55,8 @@
 ### 去哪些站投资
 
 选中自有空地，先看建筑卡片顶部的 **推荐** 标记。**青色**表示适合当地的通用建筑，**金色**表示该站的专精建筑。新希望适合住宅和社区商铺，核心商圈优先考虑办公楼与综合体。向郊区延伸线路，把住宅接到就业地，再看客流决定是否加船。
+
+新公司的近郊小站每宗地 12 点，远郊小站 6 点。试试从天狼星向西炉、铸星、铜川延伸，让普通船沿途停靠。先核对线路能否出航，再看「星系发展」里的住房、岗位与实际到发客流。沿线有岗位时，住宅能让小站更快住进人。只让快车通过，本站就接不到通勤客。
 
 一栋住宅最多增加 3,200 人的住房容量。开工前的报价会对照保留空地的情况，显示首个收租日预计能多住多少人、送达多少乘客、公司多收多少。建成后可查全站近七晚人口变化。想换用途，选自有的已竣工建筑点 **拆除**，支付建造费的 10%（向上取整）并保留土地。**转售**会把地和建筑一起卖掉。
 
@@ -87,7 +91,8 @@
 - **Develop land** near stations. Compare projected occupancy, population and income with leaving the lot vacant. Demolishing a completed building costs 10% of its construction price, rounded up, and keeps the lot. Selling transfers both the lot and the building.
 - **Set fares** in **Dispatch → More settings → Classes · stops & fares**. Compare demand, passengers served and income before confirming.
 - Check passengers delivered (cyan), operating costs (coral) and total payout (mint) before buying. Signed changes compare the proposal with your current network. Ships pay for scheduled seats on every leg, even when empty.
-- **Back up your save** before trying v0.26.0. Company records are compatible with v0.25.0. The manifest targets `1.0.*`. Offline checks used game assemblies from 1.0.1.5. v0.24.1 can read v13 and v14 records, but higher operating losses can require v15. Older versions cannot read v15. Restore a pre-upgrade save to roll back.
+- **Build along a working commuter line.** New companies and practice runs start with small suburban stops. Land costs 12 credits near the ring and 6 farther out, except at junctions. Homes fill faster where ships actually stop and residents can reach jobs.
+- **Back up your save** before trying v0.27.0. Existing companies keep their original markets. New companies use v16 records, which v0.26.0 and earlier cannot read. Restore a pre-upgrade save to roll back. The manifest targets `1.0.*`. Offline checks used game assemblies from 1.0.2.2.
 
 ### Licensing
 

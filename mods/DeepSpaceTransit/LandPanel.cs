@@ -98,7 +98,7 @@ public sealed partial class TransitPanel
         LabeledValue(489, 123, 132, Tr("地产净租"), Signed(land.DistrictRent(station)), Rent);
         DrawParcels(false);
         Label(14, 386, 610, 26, Fmt($"全公司   持有 {owned} 块    今晚净租 +{traffic.Rent:N0}    累计净租 +{land.TotalRent:N0}"), Rent);
-        Label(14, 414, 610, 24, notice.Length > 0 ? notice : Fmt($"区位租金 {land.RentRate(station)}% / 上限 {Estate.MaxRentRate(station)}%"), notice.Length > 0 ? Gold : Dim, 15);
+        Label(14, 414, 610, 24, notice.Length > 0 ? notice : Fmt($"区位租金 {land.RentRate(station)}% / 上限 {land.MaxRentRate(station)}%"), notice.Length > 0 ? Gold : Dim, 15);
         DrawProperty(false);
         IconButton(TransitGlyph.Network, 654, 388, 280, 36, Tr("查看本站航线"), () =>
         {

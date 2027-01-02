@@ -43,6 +43,12 @@ internal static partial class Program
         store.playerCash = cash;
     }
 
+    private static void ResetClassic(int day, int cash)
+    {
+        Reset(day, cash);
+        ModHelper.SetModData(Ledger.ModId, Ledger.Key, LegacyTracks.Empty);
+    }
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void Verify(string package)
     {
@@ -87,6 +93,7 @@ internal static partial class Program
               Network.Routes.Select(r => (Math.Min(r.A, r.B), Math.Max(r.A, r.B))).Distinct().Count() == 77,
               "72 stations, 77 unique valid routes");
         CheckRadial();
+        CheckGrowth();
         CheckArt();
         CheckEstateRent();
         CheckStationProjects();
@@ -95,6 +102,7 @@ internal static partial class Program
         Sleep();
         Check(Cash() == 99 && State() == null, "opt-in only");
         ExpectBlocked(() => LegacyTracks.Build(0), "insufficient funds");
+        ModHelper.SetModData(id, Ledger.Key, LegacyTracks.Empty);
         ModHelper.AddCredit(1, false);
         LegacyTracks.Build(0);
         LegacyTracks.Build(0);
@@ -269,11 +277,11 @@ internal static partial class Program
         Check(Today().Transfers == 0 && Today().Trips == single.Trips && Today().Lines[1].Riders == 0, "no phantom transfers after suspension");
 
         // Recreate the sparse frontier for historical loss and subsidy scenarios.
-        var shipyard = Network.Stations[8];
-        var frontier = Network.Stations[9];
-        Network.Stations[8] = new DeepSpaceTransit.Station("远帆造船港", "远帆", "船舶维修", 1870, 1430, 7300, 9900, 56, 78);
-        Network.Stations[9] = new DeepSpaceTransit.Station("晨星边境站", "晨星", "边境补给", 2040, 1300, 2100, 1800, 22, 24);
-        Reset(5, 500);
+        var shipyard = Network.ClassicStations[8];
+        var frontier = Network.ClassicStations[9];
+        Network.ClassicStations[8] = new DeepSpaceTransit.Station(shipyard, 7300, 9900, 56, 78);
+        Network.ClassicStations[9] = new DeepSpaceTransit.Station(frontier, 2100, 1800, 22, 24);
+        ResetClassic(5, 500);
         LegacyTracks.Build(14);
         var loss = Today();
         Report("15 alone", loss);
@@ -293,11 +301,11 @@ internal static partial class Program
         Check(Read().History.Rank(Read(), Today(), Ranking.Week).Last().net == offset.Lines[14].Net,
               "negative line profit survives ranking and persistence");
 
-        var hope = Network.Stations[0];
-        Network.Stations[0] = new DeepSpaceTransit.Station("新希望居住站", "新希望", "住宅社区", 1530, 1300, 18500, 3200, 48, 62);
-        var green = Network.Stations[4];
-        Network.Stations[4] = new DeepSpaceTransit.Station("绿穗农业站", "绿穗", "水培农业", 1530, 1170, 6200, 4800, 34, 35);
-        Reset(1, 200);
+        var hope = Network.ClassicStations[0];
+        Network.ClassicStations[0] = new DeepSpaceTransit.Station(hope, 18500, 3200, 48, 62);
+        var green = Network.ClassicStations[4];
+        Network.ClassicStations[4] = new DeepSpaceTransit.Station(green, 6200, 4800, 34, 35);
+        ResetClassic(1, 200);
         LegacyTracks.Build(4);
         var even = Today();
         Report("05 weekday", even);
@@ -305,9 +313,9 @@ internal static partial class Program
         Sleep();
         Check(even.Net == 0 && Cash() == 120 && Read().Lines[4].Count == 1, "break-even line still records passengers and paid day");
 
-        Network.Stations[4] = green;
-        Network.Stations[0] = hope;
-        Reset(12, 5000);
+        Network.ClassicStations[4] = green;
+        Network.ClassicStations[0] = hope;
+        ResetClassic(12, 5000);
         for (int i = 0; i < 15; i++)
         {
             var edge = Network.Routes[i];
@@ -401,11 +409,11 @@ internal static partial class Program
         StoreStation.Instance.dayCounter = 6;
         var withHousing = Today();
         Check(withHousing.Areas[0].Population > new Traffic(baseline, 6).Areas[0].Population, "new housing attracts residents from a common baseline");
-        Check(withHousing.Areas[0].Population > 18500 && Network.Stations[0].Population == 18500 &&
+        Check(withHousing.Areas[0].Population > 18500 && Network.ClassicStations[0].Population == 18500 &&
               withHousing.Demand >= new Traffic(baseline, 6).Demand && Balanced(withHousing), "occupied homes grow local demand without mutating the map");
         Save();
         Reset(1, 1000);
-        Check(Today().Areas[0].Population == 18500 && Read().Land.LandPrice(0) == 62 && !Read().Land.HasActivity, "property and prices isolated by save slot");
+        Check(Today().Areas[0].Population == 9000 && Read().Land.LandPrice(0) == 34 && !Read().Land.HasActivity, "new market, property and prices isolated by save slot");
         Restore();
         Check(State() == firstNight && Today().Payout == withHousing.Payout, "ES3 property and rent forecast round trip");
         Sleep();
@@ -426,7 +434,7 @@ internal static partial class Program
         StoreStation.Instance.dayCounter++;
         ExpectBlocked(() => Ledger.Settle(), "combined payout overflow preserves cash, property and market");
 
-        Reset(1, 61);
+        ResetClassic(1, 61);
         ExpectBlocked(() => Ledger.Buy(0, 62), "insufficient cash for land");
         ModHelper.AddCredit(1, false);
         Ledger.Buy(0, 62);
@@ -448,7 +456,7 @@ internal static partial class Program
         Sleep();
         Check(Read().Land.Plots[0].Occupancy > vacant && Read().Land.Value(0) > frozen, "service attracts tenants and raises land price");
 
-        Reset(1, 3000);
+        ResetClassic(1, 3000);
         LegacyTracks.Build(0);
         for (int i = 0; i < 4; i++)
         {
@@ -490,7 +498,7 @@ internal static partial class Program
         Check(subsidy.Net < 0 && subsidy.Paid == supported.Payout && subsidy.Shortfall == 0 &&
               Read().History.Latest.Paid == onlyRent && Read().History.Latest.Trips == 0, "subsidy and rent-only reports reflect actual payments");
 
-        Reset(1, 2000);
+        ResetClassic(1, 2000);
         LegacyTracks.Build(0);
         for (int i = 0; i < 4; i++)
         {
@@ -514,7 +522,7 @@ internal static partial class Program
         }
         Check(Read().Land.LastDay == 60, "60-day simulation with interruptions, bounded prices and deterministic settlement");
 
-        Reset(1, 25000);
+        ResetClassic(1, 25000);
         for (int i = 0; i < 40; i++)
         {
             Ledger.Buy(i, Read().Land.Value(i));
@@ -588,7 +596,7 @@ internal static partial class Program
             Check(Today().Lines[0].Rate == fare.Result.Lines[0].Rate, "fare quote matches applied tariff " + fare.Result.Lines[0].Rate);
         }
 
-        Reset(1, 10000);
+        ResetClassic(1, 10000);
         var singleTrack = Investment.Construct(Read(), 1, 0);
         Ledger.Invest(singleTrack);
         Check(singleTrack.Result.Trips == 0 && singleTrack.Result.Expenses == 0 &&
@@ -690,7 +698,7 @@ internal static partial class Program
             ExpectBlocked(() => Ledger.Settle(), "malformed v0.6 facility, project, fare or report");
         }
 
-        Reset(1, 1200);
+        ResetClassic(1, 1200);
         LegacyTracks.Build(0);
         Ledger.Buy(0, 62);
         LegacyTracks.SetFrequency(0, 0);
@@ -705,7 +713,7 @@ internal static partial class Program
         Check(Read().Land.Plots[0].Occupancy > control.Land.Plots[0].Occupancy &&
               Read().Land.Rent == feeder.TomorrowRent, "feeder improves office occupancy and matches next-day rent quote");
 
-        Reset(1, 1500);
+        ResetClassic(1, 1500);
         LegacyTracks.Build(14);
         Ledger.Invest(StationOrder(9, "站内"));
         Ledger.Invest(RouteOrder(14, Infrastructure.Tracks[2]));
@@ -780,8 +788,8 @@ internal static partial class Program
         CheckFares(Sleep, Save, Restore);
         CheckLocales();
         CheckSpecialties(Sleep, Save, Restore);
-        Network.Stations[8] = shipyard;
-        Network.Stations[9] = frontier;
+        Network.ClassicStations[8] = shipyard;
+        Network.ClassicStations[9] = frontier;
         CheckFirstService(Sleep, Save, Restore);
         CheckTutorial(Sleep, Save, Restore);
         Benchmark();

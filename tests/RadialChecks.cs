@@ -68,7 +68,7 @@ internal static partial class Program
             TransitPanel.MapPosition(-400, 120, .11f, 420, 620) == 0 &&
             TransitPanel.MapPosition(1599, -200, 1, 3800, 620) == 1590,
             "wheel zoom anchors the cursor, reverses, centers the overview and clamps edges");
-        var corridor = Ledger.Decode(1, null);
+        var corridor = Ledger.Decode(1, LegacyTracks.Empty);
         Array.Fill(corridor.Levels, 4);
         for (int i = 15; i <= 21; i++) corridor.OpenLegacyLine(i, 1);
         var fastLine = new Itinerary { Id = 1, Name = "接续", Path = new[] { 10, 11, 12, 13, 14, 15, 16 }, Express = 8 };
@@ -90,19 +90,19 @@ internal static partial class Program
         var paused = new Traffic(corridor, 1);
         Check(!paused.Stops[13].Connection && paused.Stops[13].TransferCost == 3 && paused.LocalToFast == 0,
             "pausing express removes the connection but keeps transfer facilities");
-        var all = Ledger.Decode(1, null);
+        var all = Ledger.Decode(1, LegacyTracks.Empty);
         Array.Fill(all.Levels, 5);
         for (int i = 0; i < all.Lines.Length; i++)
         {
             all.OpenLegacyLine(i, 1);
             all.Lines[i].Grade = 3;
         }
-        var stations = Network.Stations;
+        var stations = Network.ClassicStations;
         CheckStationLand();
         Check(stations.Max(s => s.Population) <= 1.15 * stations.Min(s => s.Population) &&
             stations.Max(s => s.Jobs) <= 1.2 * stations.Min(s => s.Jobs) &&
             Enumerable.Range(10, 62).Where(i => Network.Degree(i) == 3).SequenceEqual(new[] {14, 35, 54}),
-            "compact initial populations and three suburban junctions");
+            "legacy population distribution and three suburban junctions");
         int[] path = Enumerable.Range(10, 10).Reverse().Concat(new[] {4, 5, 6, 9}).Concat(Enumerable.Range(30, 10)).ToArray();
         all.Fleet.Routes.Add(new Itinerary { Name = "横贯", Id = 1, Path = path, Express = 1 << 19 });
         all.Fleet.Ships.Add(new Vessel { Id = 1, Model = 4, Line = 1, Class = 1 });
@@ -122,7 +122,7 @@ internal static partial class Program
             "express calls raise growth and carrying capacity at equal passenger flow");
         foreach (Use use in new[] { Use.Housing, Use.Office, Use.Mall, Use.Hotel, Use.Shop })
         {
-            var land = new Estate();
+            var land = new Estate(classic: true);
             foreach (var plot in land.Plots) { plot.Use = use; plot.Remaining = 1; plot.Owned = true; }
             land.AdvanceProperties(t, 1);
             int Occupancy(int id) => land.Plots[Estate.PlotId(id, 0)].Occupancy;
@@ -143,7 +143,7 @@ internal static partial class Program
             all.Lines.All(l => l.Count == 8), "77 corridors, 828 parcels and long fleet route survive daily reload");
         int Grow(bool calls)
         {
-            var trial = Ledger.Decode(1, null);
+            var trial = Ledger.Decode(1, LegacyTracks.Empty);
             for (int i = 14; i <= 17; i++) trial.Levels[i] = 5;
             for (int i = 20; i <= 22; i++)
             {

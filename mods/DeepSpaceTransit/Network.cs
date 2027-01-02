@@ -11,6 +11,7 @@ internal sealed class Station
     internal bool Hub => Zone == "内环" || Zone == "副中心";
     internal readonly string Zone;
     internal readonly int X, Y, Population, Jobs, Prosperity, LandPrice;
+    internal readonly bool Classic;
 
     internal Station(string name, string label, string industry, int x, int y,
                      int population, int jobs, int prosperity, int landPrice, string zone = "内环")
@@ -25,6 +26,14 @@ internal sealed class Station
         Jobs = jobs;
         Prosperity = prosperity;
         LandPrice = landPrice;
+    }
+
+    // Old company records depend on both the original housing stock and the
+    // local prices. Share the same names, industry, station IDs and topology.
+    internal Station(Station site, int population, int jobs, int prosperity, int landPrice)
+        : this(site.name, site.label, site.IndustryKey, site.X, site.Y, population, jobs, prosperity, landPrice, site.Zone)
+    {
+        Classic = true;
     }
 }
 
@@ -51,6 +60,7 @@ internal static class Network
 {
     // Array positions are persistent save IDs. Append only, never reorder.
     internal static readonly Station[] Stations;
+    internal static readonly Station[] ClassicStations;
     internal static readonly Route[] Routes;
     internal static readonly int[] LegacyPopulation = { 18500, 8100, 32000, 15800, 6200, 5400, 3600, 4700, 7300, 2100 };
     internal static readonly int[] LegacyJobs = { 3200, 14800, 28700, 24500, 4800, 7900, 6200, 8300, 9900, 1800 };
@@ -59,16 +69,16 @@ internal static class Network
     {
         var stations = new System.Collections.Generic.List<Station>
         {
-            new("新希望居住站", "新希望", "住宅社区", 1530, 1300, 18500, 13200, 55, 62),
-            new("天狼星工业站", "天狼星", "精密制造", 1530, 1430, 16700, 14800, 60, 85),
-            new("中央空间站", "中央", "交通枢纽", 1700, 1300, 18500, 15500, 66, 210),
-            new("银河商业港", "银河港", "贸易金融", 1870, 1300, 17600, 15200, 65, 185),
-            new("绿穗农业站", "绿穗", "水培农业", 1530, 1170, 16600, 13200, 54, 35),
-            new("镜湖科研站", "镜湖", "材料研究", 1700, 1170, 17100, 14100, 59, 105),
-            new("极光度假站", "极光", "观光酒店", 1870, 1170, 17000, 13400, 61, 128),
-            new("赤岩采矿站", "赤岩", "矿产开采", 1700, 1430, 16800, 14200, 56, 44),
-            new("远帆造船港", "远帆", "船舶维修", 1870, 1430, 17400, 14500, 58, 78),
-            new("晨星边境站", "晨星", "边境补给", 2040, 1300, 16500, 13100, 55, 24)
+            new("新希望居住站", "新希望", "住宅社区", 1530, 1300, 9000, 6000, 55, 34),
+            new("天狼星工业站", "天狼星", "精密制造", 1530, 1430, 14400, 22600, 63, 85),
+            new("中央空间站", "中央", "交通枢纽", 1700, 1300, 17100, 17500, 70, 210),
+            new("银河商业港", "银河港", "贸易金融", 1870, 1300, 14200, 16500, 67, 185),
+            new("绿穗农业站", "绿穗", "水培农业", 1530, 1170, 2900, 1050, 30, 16),
+            new("镜湖科研站", "镜湖", "材料研究", 1700, 1170, 6500, 6800, 48, 75),
+            new("极光度假站", "极光", "观光酒店", 1870, 1170, 3350, 1950, 49, 80),
+            new("赤岩采矿站", "赤岩", "矿产开采", 1700, 1430, 5100, 9400, 46, 36),
+            new("远帆造船港", "远帆", "船舶维修", 1870, 1430, 4900, 5700, 38, 42),
+            new("晨星边境站", "晨星", "边境补给", 2040, 1300, 2100, 850, 27, 14)
         };
         var routes = new System.Collections.Generic.List<Route>(Core);
         // Each point is relative to its predecessor. Branch roots are persistent IDs.
@@ -85,8 +95,9 @@ internal static class Network
                 stations.Add(new Station(name + "站", name, hub ? "换乘商圈" : "住宅社区",
                     prev.X + dx + (id % 3 - 1) * 8,
                     prev.Y + dy + (id % 3 - 1) * 18,
-                    16600 + id % 7 * 260, 13000 + id % 5 * 300, hub ? 60 : 54,
-                    hub ? 86 : near ? 55 : 34, zone));
+                    hub ? 3800 + id % 3 * 350 : near ? 800 + id % 7 * 100 : 220 + id % 7 * 60,
+                    hub ? 4600 : near ? 260 + id % 5 * 65 : 80 + id % 5 * 30,
+                    hub ? 45 : near ? 23 : 15, hub ? 42 : near ? 12 : 6, zone));
                 routes.Add(new Route(root, id, 110, 18, 7));
                 root = id;
             }
@@ -100,7 +111,29 @@ internal static class Network
         Extend(35, 75, 103, "白沙 椰林 星湾 南礁 落霞", branch: true);
         Extend(54, -156, -6, "新矿 红杉 西陲", branch: true);
         Stations = stations.ToArray();
+        ClassicStations = ClassicMarkets();
         Routes = routes.ToArray();
+    }
+
+    private static Station[] ClassicMarkets()
+    {
+        var core = new (int people, int jobs, int wealth, int price)[]
+        {
+            (18500, 13200, 55, 62), (16700, 14800, 60, 85), (18500, 15500, 66, 210),
+            (17600, 15200, 65, 185), (16600, 13200, 54, 35), (17100, 14100, 59, 105),
+            (17000, 13400, 61, 128), (16800, 14200, 56, 44), (17400, 14500, 58, 78),
+            (16500, 13100, 55, 24)
+        };
+        var result = new Station[Stations.Length];
+        for (int i = 0; i < result.Length; i++)
+        {
+            var site = Stations[i];
+            var (people, jobs, wealth, price) = i < core.Length ? core[i] :
+                (16600 + i % 7 * 260, 13000 + i % 5 * 300, site.Hub ? 60 : 54,
+                    site.Hub ? 86 : site.Zone == "近郊" ? 55 : 34);
+            result[i] = new Station(site, people, jobs, wealth, price);
+        }
+        return result;
     }
 
     private static readonly Route[] Core =

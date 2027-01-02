@@ -142,7 +142,7 @@ public sealed partial class TransitPanel
         if (cityDetail == CityDetail.Migration) DrawMigration(id);
         else if (cityDetail == CityDetail.Construction)
         {
-            Row(155, Fmt($"民间楼宇  {town.Buildings} / {Cities.MaxBuildings}    公司地块另计"), Blue);
+            Row(155, Fmt($"民间楼宇  {town.Buildings} / {town.BuildingLimit}    公司地块另计"), Blue);
             void Building(int x, Use use, string name, int count)
             {
                 if (!Picture(TransitArt.Building(use), x, 177, 70))
@@ -153,10 +153,13 @@ public sealed partial class TransitPanel
             Building(723, Use.Office, Tr("办公"), town.Offices);
             Building(794, Use.Mall, Tr("商场"), town.Shops);
             Building(865, Use.Hotel, Tr("酒店"), town.Hotels);
-            Row(265, town.Buildings == Cities.MaxBuildings ? Tr("民间建设已达到上限") : town.Remaining > 0 ? Fmt($"{Estate.Catalog[(int)town.Construction].Name}施工中    还需 {town.Remaining} 晚") :
+            Row(265, town.Remaining > 0 ? Fmt($"{Estate.Catalog[(int)town.Construction].Name}施工中    还需 {town.Remaining} 晚") :
+                town.Buildings == town.BuildingLimit && town.Buildings < Cities.MaxBuildings ?
+                    Fmt($"下个民间项目需 {(town.Buildings + 1) * City.ResidentsPerBuilding:N0} 名居民") :
+                town.Buildings >= town.BuildingLimit ? Tr("民间建设已达到上限") :
                 Fmt($"评估新项目还需 {7 - town.ServiceDays % 7} 个通航日"), Gold);
             Row(289, Fmt($"住房使用   {area.Population:N0} / {area.Housing:N0}"));
-            Row(313, Fmt($"今日地价 {ledger.Land.LandPrice(id)}   城市系数 {town.Premium(id)}%"), Dim);
+            Row(313, Fmt($"今日地价 {ledger.Land.LandPrice(id)}   城市系数 {town.Premium()}%"), Dim);
             Row(337, Fmt($"旅游吸引力 {area.Visitors}    商业繁荣 {area.Prosperity}"), Dim);
             Label(652, 362, 282, 24, Tr("民间项目不占地、不付租，同类建筑分流租户。"), Dim, 13);
         }
@@ -170,6 +173,9 @@ public sealed partial class TransitPanel
             Row(239, score.Active ? Fmt($"通勤到站 {stop.Commuters}   购物 {stop.Shoppers}   游客 {stop.Tourists}") :
                 town.ServiceDays == 0 ? Tr("首次通航前，民间建设尚未启动") : Fmt($"已连续 {town.Disconnected} 晚无到发客流"));
             string reason = ledger.Levels[id] == 0 ? Tr("建设航道，将新区接入运输网") :
+                !region.Classic && !stationInfo.Hub && area.Supply[(int)Use.Housing] == 0 &&
+                    traffic.Dispatch && stop.Active && stop.ReachableJobs >= City.CommuterMarket && (!score.Active || score.GrowthPercent == 100)
+                    ? Tr("沿线有岗位，建住宅可加快迁入") :
                 !score.Active ? (town.ServiceDays == 0 ? Tr("开通停靠服务后可吸引人口") :
                 town.Disconnected < 3 ? Tr("停航缓冲期内，优先恢复停靠") : Tr("长期无服务，恢复停靠有助复兴")) :
                 score.GrowthPercent < 100 ? Fmt($"拥堵限制迁入和新增岗位至 {score.GrowthPercent}%") :

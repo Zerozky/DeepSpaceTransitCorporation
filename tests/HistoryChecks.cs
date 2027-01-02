@@ -48,7 +48,7 @@ internal static partial class Program
         }
         Check(true, "all current corridor tariff combinations remain representable in v10");
 
-        var ledger = Ledger.Decode(1, null);
+        var ledger = Ledger.Decode(1, LegacyTracks.Empty);
         ledger.Land.Plots[0].Owned = true;
         foreach (int day in new[] { 1, 3 })
         {
@@ -130,7 +130,7 @@ internal static partial class Program
         }
         Check(true, "all six ship models keep legacy bounds and allow up to 30 scheduled legs per day");
 
-        var ledger = Ledger.Decode(1, null);
+        var ledger = Ledger.Decode(1, LegacyTracks.Empty);
         Investment.FirstService(ledger, 1).Apply(ledger, false);
         var first = DailySimulation.Advance(ledger, 1);
         Check(first.FleetCost == 8 && first.Paid == first.Revenue - 10 && first.Shortfall == 0 &&

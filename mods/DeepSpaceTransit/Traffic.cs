@@ -247,8 +247,7 @@ internal sealed partial class Traffic
         internal int Origin, Destination, Purpose, Count, Budget, Served;
     }
 
-    // Large cities have local trips too. Damp the intercity component once
-    // the district exceeds the size of the initial central station.
+    // Large cities have local trips too. Damp the intercity component above 36,000.
     private static int Intercity(int count) => count <= 36000 ? count : 36000 + (count - 36000) / 5;
 
     private void Allocate()
@@ -256,16 +255,21 @@ internal sealed partial class Traffic
         var groups = new List<Group>();
         int rounds = 0;
         for (int a = 0; a < n; a++)
+        {
+            var from = Areas[a];
+            var origin = Stops[a];
+            int firstGroup = groups.Count, requested = 0;
+            int bestJobs = 0, workplace = -1;
             for (int b = 0; b < n; b++)
             {
                 if (a == b || cost[0][a, b] == Infinity) continue;
-                var from = Areas[a];
                 var to = Areas[b];
                 // Calibrated game-scale gravity model. A remote destination loses
                 // demand as the square of the generalized cost of getting there.
                 double access = 32.0 / (12 + cost[0][a, b]);
-                var origin = Stops[a];
-                origin.ReachableJobs += (int)(to.Jobs * access * access);
+                int jobs = (int)(to.Jobs * access * access);
+                origin.ReachableJobs += jobs;
+                if (jobs > bestJobs) { bestJobs = jobs; workplace = b; }
                 origin.ReachableResidents += (int)(to.Population * access * access);
                 origin.Access = Math.Min(38, origin.Access + (int)(10 * access));
                 void Add(int purpose, double attraction)
@@ -284,17 +288,47 @@ internal sealed partial class Traffic
                     if (count == 0) return;
                     groups.Add(new Group { Origin = a, Destination = b, Purpose = purpose,
                         Count = count, Budget = price + DetourLimit });
-                    rounds = Math.Max(rounds, count);
-                    Requested[purpose] += count;
-                    Stops[a].Requests += count;
-                    Stops[b].Requests += count;
-                    Demand += count;
+                    requested += count;
                 }
                 Add(0, Intercity(to.Jobs) / 5000.0 * (Weekend ? 0.42 : 1));
                 Add(1, to.Prosperity / 70.0 * (b == 3 ? 1.8 : 1) * (Weekend ? 1.45 : 1));
                 Add(2, ((b == 6 ? 2.6 : to.Prosperity / 380.0) + to.Visitors / 80.0 +
                     ((Stops[b].Facilities & Facility.Lounge) != 0 ? 1 : 0)) * (Weekend ? 2.5 : 1));
             }
+
+            // In a small settlement, every individual destination can round
+            // to zero. A finished residence with access to a job market can
+            // request one real commute, subject to the same seats and fares.
+            if (!from.Site.Classic && requested == 0 && from.Supply[(int)Use.Housing] > 0 &&
+                origin.ReachableJobs >= City.CommuterMarket)
+            {
+                requested = 1;
+                groups.Add(new Group { Origin = a, Destination = workplace, Purpose = 0,
+                    Count = 1, Budget = cost[0][a, workplace] + DetourLimit });
+            }
+
+            // More destinations compete for the same residents. Above six
+            // daily trips per thousand, retain a quarter of additional demand.
+            // Split the resulting integer total without losing small flows
+            // repeatedly to rounding at every destination.
+            int threshold = Math.Max(1, from.Population * 6 / 1000);
+            if ((origin.Facilities & Facility.Bus) != 0) threshold = threshold * 115 / 100;
+            int remaining = from.Site.Classic || requested <= threshold ? requested :
+                threshold + (requested - threshold) / 4;
+            for (int i = firstGroup; i < groups.Count; i++)
+            {
+                var group = groups[i];
+                int count = (int)(((long)group.Count * remaining + requested / 2) / requested);
+                requested -= group.Count;
+                remaining -= count;
+                group.Count = count;
+                rounds = Math.Max(rounds, count);
+                Requested[group.Purpose] += count;
+                origin.Requests += count;
+                Stops[group.Destination].Requests += count;
+                Demand += count;
+            }
+        }
 
         // Spread each OD group proportionally across the day, including small
         // groups. Rotate the tie-break to avoid filling a hub in station-ID order.
@@ -305,6 +339,7 @@ internal sealed partial class Traffic
             {
                 int idx = (j + t) % groups.Count;
                 var group = groups[idx];
+                if (group.Count == 0) continue;
                 int phase = idx * 37 % rounds;
                 if ((t * group.Count + phase) % rounds >= group.Count) continue;
                 if (dirty) FindPaths();

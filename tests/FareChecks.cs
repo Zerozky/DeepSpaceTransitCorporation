@@ -9,7 +9,7 @@ internal static partial class Program
     {
         const int day = 2;
         Reset(day, 5000);
-        var state = Ledger.Decode(day, null);
+        var state = Ledger.Decode(day, LegacyTracks.Empty);
         Investment.OpenItinerary(state, day, new Itinerary { Name = "A", Path = new[] { 1, 0, 2, 3 } }).Apply(state, false);
         Investment.Purchase(state, day, 2, 1, 0).Apply(state, false);
         var roster = new ClassRoster(state, day, 1);

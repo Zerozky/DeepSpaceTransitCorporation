@@ -58,7 +58,7 @@ internal sealed partial class Cities
             if (c.Buildings + (duration > 0 ? 1 : 0) > Math.Min(MaxBuildings, c.ServiceDays / 7)) throw Ledger.Invalid();
         }
         for (int i = count; i < Towns.Length; i++)
-            Towns[i].Residents = Network.Stations[i].Population;
+            Towns[i].Residents = Towns[i].Site.Population;
         if (residents > (count == 10 ? 440000 : SystemLimit)) throw Ledger.Invalid();
         int previous = Math.Max(0, lastDay - 7);
         for (int r = 1 + count; r < rows.Length; r++)

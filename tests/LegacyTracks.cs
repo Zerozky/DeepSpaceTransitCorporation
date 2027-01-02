@@ -6,6 +6,10 @@ namespace DeepSpaceTransit;
 // fixtures here so the game has no code path to order a new one.
 internal static class LegacyTracks
 {
+    // Empty historical company. Keep v13-v15 migration, legacy shuttles and
+    // high-load routing fixtures on the market that produced their receipts.
+    internal const string Empty = "4|0000000000|0,0,0|100,100,100,100,100,100,100,100,100,100";
+
     internal static void OpenLegacyLine(this Ledger state, int id, int day)
     {
         state.OpenLine(id, day);

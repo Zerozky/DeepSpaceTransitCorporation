@@ -42,12 +42,14 @@ internal sealed class Plot
 // sold to other owners. Nothing mutates the shared map or another save slot.
 internal sealed class District
 {
+    internal readonly Station Site;
     internal int Population, Jobs, Prosperity, Visitors, Developed, Level, Housing;
     internal Use Focus;
     internal readonly int[] Supply = new int[Estate.Catalog.Length];
 
     internal District(Station station)
     {
+        Site = station;
         Population = station.Population;
         Jobs = station.Jobs;
         Prosperity = station.Prosperity;
@@ -72,7 +74,7 @@ internal sealed class District
         int occ = plot.Occupancy;
         Developed++;
         Supply[(int)plot.Use]++;
-        if (plot.Use == Use.Housing) Population += 32 * occ;
+        if (plot.Use == Use.Housing) Population += City.HomeSize * occ / 100;
         var effects = Contribution(plot.Use, occ);
         Jobs += effects.jobs;
         Prosperity += effects.prosperity;
@@ -185,19 +187,22 @@ internal sealed class Estate
     }
     internal readonly Plot[] Plots = new Plot[PlotStation.Length];
     internal readonly int[] Index = new int[Network.Stations.Length];
-    internal Cities Region = new();
+    internal readonly Cities Region;
     internal int LastDay, LastRent;
     internal long TotalRent;
 
-    internal Estate()
+    internal Estate(bool classic = false) : this(new Cities(classic)) { }
+
+    private Estate(Cities region)
     {
+        Region = region;
         for (int i = 0; i < Plots.Length; i++) Plots[i] = new Plot();
         for (int i = 0; i < Index.Length; i++) Index[i] = 100;
     }
 
     internal Estate Copy()
     {
-        var copy = new Estate { Region = Region.Copy(), LastDay = LastDay, LastRent = LastRent, TotalRent = TotalRent };
+        var copy = new Estate(Region.Copy()) { LastDay = LastDay, LastRent = LastRent, TotalRent = TotalRent };
         Index.CopyTo(copy.Index, 0);
         for (int i = 0; i < Plots.Length; i++)
         {
@@ -210,13 +215,17 @@ internal sealed class Estate
     internal District[] Snapshot()
     {
         var areas = new District[Index.Length];
-        for (int i = 0; i < areas.Length; i++) areas[i] = new District(Network.Stations[i]);
+        for (int i = 0; i < areas.Length; i++) areas[i] = new District(Region.Towns[i].Site);
         for (int i = 0; i < Plots.Length; i++) areas[PlotStation[i]].Include(Plots[i]);
         for (int i = 0; i < areas.Length; i++) Region.Towns[i].Apply(areas[i], i);
         return areas;
     }
 
-    internal int LandPrice(int station) => (Network.Stations[station].LandPrice * Index[station] * Region.Towns[station].Premium(station) + 5000) / 10000;
+    internal int LandPrice(int station)
+    {
+        var town = Region.Towns[station];
+        return (town.Site.LandPrice * Index[station] * town.Premium() + 5000) / 10000;
+    }
 
     internal int Value(int id)
     {
@@ -229,9 +238,9 @@ internal sealed class Estate
 
     internal const int BaseRentRate = 100;
 
-    internal static int MaxRentRate(int station)
+    internal int MaxRentRate(int station)
     {
-        var location = Network.Stations[station];
+        var location = Region.Towns[station].Site;
         return BaseRentRate + (location.Zone switch
         {
             "内环" => Math.Min(300, 90 + location.LandPrice),
@@ -245,8 +254,8 @@ internal sealed class Estate
     // The city must also become more prosperous or attract more residents.
     internal int RentRate(int station)
     {
-        var location = Network.Stations[station];
         var town = Region.Towns[station];
+        var location = town.Site;
         int maturity = Math.Clamp((town.ServiceDays - 7) * 2, 0, 100);
         if (maturity == 0 || town.Strength == 0) return BaseRentRate;
         int populationGrowth = Math.Max(0, town.Residents - location.Population) * 50 / location.Population;
@@ -357,6 +366,13 @@ internal sealed class Estate
                 if (traffic.Dispatch && stop.Fast) draw += 12;
                 int demand = Math.Min(ceiling, 12 + draw + access + riders / 7);
                 if (feeder) demand = Math.Min(100, demand + 15);
+                // Split the available local market across all finished lots,
+                // including sales and simultaneous openings. Empty homes can
+                // attract residents before they can earn full rent.
+                if (!Region.Classic && plot.Use == Use.Housing)
+                    demand = Math.Min(demand, area.Population * 100 / (City.HomeSize * supply[(int)plot.Use]));
+                if (!Region.Classic && plot.Use == Use.Shop)
+                    demand = Math.Min(demand, area.Population / (15 * supply[(int)plot.Use]) + riders / 3);
                 int target = Math.Max(5, demand - competition);
                 plot.Occupancy = plot.Occupancy == 0 ? target : Approach(plot.Occupancy, target, 12);
                 occupied += plot.Occupancy;

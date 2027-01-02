@@ -100,7 +100,7 @@ internal static partial class Program
         var final = lesson.View.State;
         int income = final.History.Days.Sum(d => d.Paid);
         var areas = lesson.View.Today.Areas;
-        Check(left == 290 && lesson.Step == Lesson.Results && lesson.Balance == left + income &&
+        Check(left == 326 && lesson.Step == Lesson.Results && lesson.Balance == left + income &&
               final.History.Days.Count == 7 && areas[0].Population > Network.Stations[0].Population &&
               areas[7].Jobs > Network.Stations[7].Jobs && final.Land.DistrictRent(0) > 0 && final.Land.DistrictRent(7) > 0 &&
               Ledger.Decode(day + 7, final.Encode()).Encode() == final.Encode(),

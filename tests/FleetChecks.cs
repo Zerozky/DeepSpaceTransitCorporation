@@ -274,7 +274,7 @@ internal static partial class Program
             saturated.Runs.All(r => r.Quota.All(n => n > 0)) && Read().History.Latest.Paid == saturated.Payout,
             "40 ships on overlapping routes save, reload and stay capacity bounded");
 
-        Reset(1, 20000);
+        ResetClassic(1, 20000);
         LegacyTracks.Build(0);
         LegacyTracks.Build(2);
         Ledger.Invest(Investment.Configure(Read(), 1, new Itinerary { Name = "甲", Path = new[] { 0, 1 } }));
@@ -318,7 +318,7 @@ internal static partial class Program
         Check(Read().Fleet.Ships.Count == Investment.PurchaseBatch + 5,
               "single-order forecast guard is not a fleet size cap after reload");
 
-        Reset(1, 5000);
+        ResetClassic(1, 5000);
         LegacyTracks.Build(14);
         Ledger.Invest(Investment.Configure(Read(), 1, new Itinerary { Name = "边境", Path = new[] { 8, 9 } }));
         Ledger.Invest(Investment.Purchase(Read(), 1, 5, 1, 1));

@@ -12,7 +12,7 @@ internal static partial class Program
         int Cash() => PlayerStore.Instance.GetCash();
         int Pop(int station) => Read().Land.Snapshot()[station].Population;
 
-        var district = Ledger.Decode(1, null);
+        var district = Ledger.Decode(1, LegacyTracks.Empty);
         var empty = new Traffic(district, 1);
         Check(empty.Demand == 0 && empty.Trips == 0 && empty.ServiceAreas().Distinct().Count() == empty.Stops.Length,
             "new districts have no roads or intercity travel before construction");
@@ -48,10 +48,10 @@ internal static partial class Program
         Check(Growth(5) == (0, 0) && slow.people > 0 && slow.people < fast.people && slow.jobs == 103 && fast.jobs == 206,
             "poor service slows new residents and jobs, recovery restores growth");
 
-        var market = new Cities();
+        var market = new Cities(classic: true);
         for (int i = 0; i < 3; i++)
         {
-            market.Towns[i].Residents = Network.Stations[i].Population;
+            market.Towns[i].Residents = market.Towns[i].Site.Population;
             market.Towns[i].Strength = i == 2 ? 65 : 50;
             market.Towns[i].ServiceDays = 7;
         }
@@ -125,7 +125,7 @@ internal static partial class Program
                     var a = next[i];
                     if (a.Population - t.Areas[i].Population != d.Population[i] ||
                         a.Jobs - t.Areas[i].Jobs != d.Jobs[i] || a.Prosperity - t.Areas[i].Prosperity != d.Prosperity[i] ||
-                        a.Population > a.Housing || a.Population < Network.Stations[i].Population * 3 / 4 ||
+                        a.Population > a.Housing || a.Population < a.Site.Population * 3 / 4 ||
                         towns.Towns[i].Buildings > Cities.MaxBuildings || a.Level < 1 || a.Level > 6 ||
                         after.Land.LandPrice(i) < 1 || after.Land.LandPrice(i) > 1040)
                         throw new Exception($"City bounds at {label} day {day} station {i}");
@@ -173,7 +173,7 @@ internal static partial class Program
               developed.Land.Region.Towns.Any(t => t.Shops > 0) && developed.Land.Region.Towns.Any(t => t.Hotels > 0),
               "commercial demand supports all four types of private development");
 
-        Reset(1, 2000);
+        ResetClassic(1, 2000);
         LegacyTracks.Build(2);
         Ledger.Upgrade(3, 1);
         LegacyTracks.Build(3);
@@ -185,8 +185,8 @@ internal static partial class Program
         var region = Read().Land.Region;
         Check(Pop(9) > frontier && region.Towns[9].Buildings > 0 && Read().Land.Rent == 0 &&
             Read().Land.Plots.All(p => !p.Owned && p.Use == Use.Land), "frontier grows without private rent or taking player lots");
-        Check(Pop(0) == Network.Stations[0].Population && region.Towns[0].ServiceDays == 0 &&
-            region.Towns[0].Jobs == Network.Stations[0].Jobs && region.Towns[0].Prosperity == Network.Stations[0].Prosperity &&
+        Check(Pop(0) == Network.ClassicStations[0].Population && region.Towns[0].ServiceDays == 0 &&
+            region.Towns[0].Jobs == Network.ClassicStations[0].Jobs && region.Towns[0].Prosperity == Network.ClassicStations[0].Prosperity &&
             region.Towns[0].Buildings == 0 && region.Towns[0].Remaining == 0,
             "never connected district remains intact");
         int high = Pop(9);
@@ -242,7 +242,7 @@ internal static partial class Program
             throw new Exception("accepted invalid city record");
         }
 
-        Reset(1, 9000);
+        ResetClassic(1, 9000);
         LegacyTracks.Build(0);
         Ledger.Upgrade(0, 1);
         LegacyTracks.Build(1);
@@ -361,7 +361,7 @@ internal static partial class Program
         Check(Read().Land.Snapshot()[0].Jobs < jobs && Read().Land.Plots[0].Owned && Cash() < before,
             "rebuilt office can be cleared without generating cash or leaving phantom jobs");
 
-        Reset(1, 1000);
+        ResetClassic(1, 1000);
         int mine = Estate.PlotId(7, 0);
         Ledger.Buy(mine, Read().Land.Value(mine));
         Ledger.Develop(mine, Use.Refinery);

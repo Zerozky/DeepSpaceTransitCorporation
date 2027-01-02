@@ -106,8 +106,8 @@ internal static partial class Program
         }
         int home = Occupancy(Use.Housing, 1), four = Occupancy(Use.Housing, 4), full = Occupancy(Use.Housing, Estate.Count(0));
         int shop = Occupancy(Use.Shop, 1), mall = Occupancy(Use.Mall, 1), isolated = Occupancy(Use.Housing, 1, served: false);
-        Check(home > shop && shop > mall && home > four && four > full && full > 50 &&
-            Occupancy(Use.Housing, 4, 4) < four && isolated < full,
+        Check(home > shop && shop > mall && home > four && four > full && full < 30 &&
+            Occupancy(Use.Housing, 4, 4) < four && isolated < home,
             "New Hope homes benefit from service, compete with private and simultaneous projects and outperform retail");
         Console.WriteLine($"New Hope opening occupancy: 1/4/all homes={home}/{four}/{full}, shop={shop}, mall={mall}, isolated home={isolated}");
 

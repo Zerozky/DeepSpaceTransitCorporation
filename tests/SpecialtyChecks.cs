@@ -24,7 +24,7 @@ internal static partial class Program
             if (MapLayout.Landmarks[station].Size < 80)
                 throw new Exception("missing specialty landmark at " + station);
             var specialty = Specialty.At(station);
-            var state = Ledger.Decode(day, null);
+            var state = Ledger.Decode(day, LegacyTracks.Empty);
             int track = Array.FindIndex(Network.Routes, r => r.Other(station) >= 0);
             state.OpenLegacyLine(track, day);
             int id = Estate.PlotId(station, 0);
@@ -70,7 +70,7 @@ internal static partial class Program
         }
         Check(true, "22 sites · feeder demand without free seats, purpose-specific traffic, capacity, construction and five reloads each");
 
-        var legacy = Ledger.Decode(day, null);
+        var legacy = Ledger.Decode(day, LegacyTracks.Empty);
         legacy.OpenLegacyLine(0, day);
         string feederName = Infrastructure.Facilities.Single(f => f.Kind == Facility.Bus).Name;
         var busOnly = Investment.StationOptions(legacy, day, 0).Single(x => x.Name == feederName);

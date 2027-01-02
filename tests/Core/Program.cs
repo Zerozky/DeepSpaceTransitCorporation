@@ -28,6 +28,8 @@ internal static partial class Program
 
     public static void Main(string[] args)
     {
+        if (args.Length == 1 && args[0] == "--growth") { GrowthReplay.Run(); return; }
+        if (args.Length == 1 && args[0] == "--six-stops") { GrowthReplay.Sweep(); return; }
         if (args.Length == 1 && args[0] == "--economy") { EconomyReplay.Run(); return; }
         if (args.Length == 3 && args[0] == "--balance") { BalanceReplay.Run(args[1], int.Parse(args[2])); return; }
         if (args.Length == 3 && args[0] == "--turns") { TurnReplay.Run(args[1], int.Parse(args[2])); return; }
@@ -35,6 +37,8 @@ internal static partial class Program
         CheckSpans();
         CheckHistory();
         CheckTransactions();
+        GrowthReplay.Run();
+        Check(true, "six-stop routes, housing, overinvestment and 90 daily reloads on both maps");
         LegacyTracks.Build(0);
         Ledger.Upgrade(0, 1);
         LegacyTracks.Build(1);
