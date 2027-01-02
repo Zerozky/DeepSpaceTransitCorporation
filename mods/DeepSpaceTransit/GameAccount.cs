@@ -14,6 +14,18 @@ internal sealed class GameAccount : CompanyTransaction
         string.IsNullOrEmpty(ModHelper.GetModData(Ledger.ModId, TutorialKey, null));
     internal static void DismissTutorial() => ModHelper.SetModData(Ledger.ModId, TutorialKey, "1");
 
+    internal void ResetCompany(Forecast preview)
+    {
+        // A reload can have the same day and identical company bytes in another slot.
+        if (this != Current || !Ready || PlayerStore.Instance.IsLoadingSave ||
+            !preview.HasRecord || !preview.Matches(Day, Read()))
+            throw new System.InvalidOperationException(Tr("公司或存档已变化，重置已取消。"));
+
+        // Remove just the company key. The next visit uses the current starting
+        // market, even when testing another version before placing a new order.
+        Commit(null, 0);
+    }
+
     internal string Read()
     {
         if (Blocked) throw new System.InvalidOperationException(Tr("交易恢复未确认，已暂停写入。请勿保存，退出后重新读档。"));

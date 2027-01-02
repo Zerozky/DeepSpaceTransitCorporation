@@ -40,7 +40,8 @@ internal static partial class Program
             var loaded = Ledger.Decode(day, record);
             var plan = new Traffic(loaded, day);
             var lessonText = Enum.GetValues<Lesson>().Select(s => Tutorial.Tip(s) + Tutorial.Topic(Tutorial.Chapter(s)));
-            Check(keys.Count >= 1089 && keys.Contains("沿线有岗位，建住宅可加快迁入") &&
+            Check(keys.Count >= 1098 && keys.Contains("重置运输公司") && keys.Contains("确认重置") &&
+                  keys.Contains("仅影响当前存档，无法撤销。请先备份存档。") && keys.Contains("沿线有岗位，建住宅可加快迁入") &&
                   keys.Contains("下个民间项目需 {0:N0} 名居民") &&
                   lessonText.All(s => code is "zh" or "ja" || !han.IsMatch(s)) &&
                   (code == "zh" || Words.Tr("上一步") != "上一步" && Words.Tr("推荐") != "推荐") &&

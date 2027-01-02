@@ -142,6 +142,39 @@ public sealed partial class TransitPanel
         Button(654, 380, 280, 40, Tr("返回指南"), () => Draw());
     }
 
+    private void DrawCompanyReset()
+    {
+        var account = GameAccount.Current;
+        var preview = view;
+        var confirmation = board;
+        void Confirm()
+        {
+            if (window == null || board != confirmation || InLesson) return;
+            Act(() =>
+            {
+                account.ResetCompany(preview);
+                ResetCompanyView();
+            }, Tr("运输公司已重置。请照常保存游戏以保留更改。"));
+        }
+
+        int owned = 0;
+        foreach (var plot in ledger.Land.Plots)
+            if (plot.Owned) owned++;
+        Surface(10, 50, 618, 390);
+        Label(36, 72, 568, 42, Tr("重置运输公司"), Coral, 25);
+        Label(36, 122, 568, 54, Tr("将清除全部航道、车站、线路、飞船、地产和经营记录。"), White, 18);
+        Reading(24, 190, 190, Tr("航线"), Coral, ledger.Fleet.Routes.Count);
+        Reading(222, 190, 190, Tr("船数"), Coral, ledger.Fleet.Ships.Count);
+        Reading(420, 190, 192, Tr("自有地块"), Coral, owned);
+        Label(36, 278, 568, 54, Tr("各站人口和地价将恢复为本版的开局值。"), Blue, 17);
+        Label(36, 337, 568, 76, Tr("当铺余额、日期和游戏进度不变，已投入的信用点不退还。"), Teal, 17);
+
+        StationScene(TransitArt.Station(0, 0), 794, 175, 160, 108);
+        Label(660, 184, 268, 86, Tr("仅影响当前存档，无法撤销。请先备份存档。"), Gold, 17);
+        Button(654, 294, 280, 46, Tr("取消"), () => Draw(), Teal, Ink, 18);
+        Button(654, 365, 280, 40, Tr("确认重置"), Confirm, 0x593141, Coral, 17);
+    }
+
     private void DrawGuide(Investment proposal, string notice)
     {
         if (proposal != null)
@@ -150,6 +183,8 @@ public sealed partial class TransitPanel
             notice = Tr("公司情况已变化，请重新查看首航方案。");
         }
         if (notice.Length > 0) Label(16, 447, 925, 32, notice, Gold);
+        else if (!InLesson && view.HasRecord)
+            Button(730, 447, 208, 30, Tr("重置运输公司"), () => Draw(confirmReset: true), Panel, Coral, 14);
         var fleet = ledger.Fleet;
         var starter = Network.Routes[0];
         bool offer = ledger.CanStartService;

@@ -15,7 +15,7 @@ internal static partial class Program
             {
                 if (Fault == "restore" && value == "old") throw new InvalidOperationException();
                 Raw = value;
-                if (Fault == "record" && value == "new") throw new InvalidOperationException();
+                if (Fault == "record" && value != "old") throw new InvalidOperationException();
             }
         }
         protected override int Cash => Balance;
@@ -36,6 +36,15 @@ internal static partial class Program
 
     private static void CheckTransactions()
     {
+        var removal = new FaultAccount { Fault = "record" };
+        try { removal.Commit(null, 0); throw new Exception("unexpected deletion"); }
+        catch (InvalidOperationException) { }
+        Check(!removal.Blocked && removal.Raw == "old" && removal.Balance == 100,
+            "a failed removal restores the original record without moving cash");
+        removal.Fault = "before";
+        removal.Commit(null, 0);
+        Check(removal.Raw == null && removal.Balance == 100, "a successful reset never calls the cash transfer");
+
         foreach (string fault in new[] { "record", "before", "after", "nested", "partial", "restore", "reverse" })
         foreach (int delta in new[] { -60, 60 })
         {

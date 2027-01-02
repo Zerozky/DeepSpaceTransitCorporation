@@ -9,6 +9,8 @@ internal sealed partial class Forecast
     internal readonly Traffic Today;
     private readonly int day;
     private readonly string source;
+    internal bool HasRecord => source != null;
+    internal bool Matches(int date, string raw) => day == date && source == raw;
     private readonly Dictionary<(int route, int frequency), Traffic> previews = new();
     private (bool station, int id) selection;
     private List<Investment> options;
@@ -27,7 +29,7 @@ internal sealed partial class Forecast
     internal static Forecast Read(Forecast previous, int day)
     {
         string raw = Ledger.ReadRecord(day);
-        if (previous != null && previous.day == day && previous.source == raw) return previous;
+        if (previous != null && previous.Matches(day, raw)) return previous;
         return new Forecast(Ledger.Decode(day, raw), day, raw);
     }
 

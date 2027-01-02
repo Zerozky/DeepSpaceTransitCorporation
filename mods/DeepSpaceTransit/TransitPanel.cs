@@ -64,6 +64,11 @@ public sealed partial class TransitPanel : MonoBehaviour
         checkAt = 0;
         Close();
         practice = null;
+        ResetCompanyView();
+    }
+
+    private void ResetCompanyView()
+    {
         ResetNavigation();
         reportOffset = congestionPage = cityPage = assetPage = landPage = pathPage = 0;
         citySort = CitySort.People;
@@ -210,14 +215,14 @@ public sealed partial class TransitPanel : MonoBehaviour
         Draw();
     }
 
-    private void Act(Action action)
+    private void Act(Action action, string success = "")
     {
         try { action(); }
         catch (Exception ex) { log.Warning(ex.Message); Draw(notice: ex.Message); return; }
-        Draw();
+        Draw(notice: success);
     }
 
-    private void Draw(int? choice = null, string notice = "", Investment proposal = null)
+    private void Draw(int? choice = null, string notice = "", Investment proposal = null, bool confirmReset = false)
     {
         ClearLessonControls();
         refreshSelection = null;
@@ -249,7 +254,8 @@ public sealed partial class TransitPanel : MonoBehaviour
         try
         {
             DrawConsole(forecast);
-            DrawContent(choice, notice, proposal);
+            if (confirmReset && page == Page.Guide && !InLesson && view.HasRecord) DrawCompanyReset();
+            else DrawContent(choice, notice, proposal);
         }
         finally { board = root; }
     }

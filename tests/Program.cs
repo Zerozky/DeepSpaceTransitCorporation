@@ -792,6 +792,7 @@ internal static partial class Program
         Network.ClassicStations[9] = frontier;
         CheckFirstService(Sleep, Save, Restore);
         CheckTutorial(Sleep, Save, Restore);
+        CheckCompanyReset(Sleep, Save, Restore, ExpectBlocked);
         Benchmark();
         CheckScenarios();
         CheckHistory();

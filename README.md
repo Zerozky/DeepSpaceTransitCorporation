@@ -4,7 +4,7 @@
 
 [第一条航线](#第一条航线) · [72 站路网图](docs/NETWORK.svg) · [经营规则](docs/DESIGN.md) · [构建与测试](docs/VERIFICATION.md) · [English](#english)
 
-**v0.27.0** · 无前置模组。清单匹配 `1.0.*`，已用游戏 **1.0.2.2** 的程序集完成离线验证。其他版本的兼容性有待确认。
+**v0.28.0** · 无前置模组。清单匹配 `1.0.*`，已用游戏 **1.0.2.2** 的程序集完成离线验证。其他版本的兼容性有待确认。
 
 > [!IMPORTANT]
 > 更新前请备份存档。**新公司和免费演练**采用新的站区人口、地价与客流规则。已有公司保留原有市场，照常经营。新公司写入 v16，v0.26.0 及更早版本无法读取，回退请用升级前备份。
@@ -17,6 +17,12 @@
 安装后，在主菜单「改装件」中审核并启用，退出游戏后重新启动。进入店铺，点屏幕上方的 **深空运输** 小牌或按 **Home**。小牌可以拖动，按 **Home** 或 **Esc** 可以关窗。
 
 界面跟随游戏语言，支持简体中文、英语、日语、韩语、法语、德语、西班牙语、巴西葡萄牙语、意大利语、俄语和波兰语。切换语言会保留自定义线路名。
+
+## 在同一存档重新经营
+
+先备份存档。在店内按 **Home → 指南与教程 → 重置运输公司**，核对航线、船只和地块数量，点击 **确认重置**。已有公司才会显示入口。点「取消」或关窗可保留原公司。
+
+确认后，当前存档的运输资产、在建项目、城市发展和日报都会清空。各站按当前版本的人口和地价重新开始。**当铺余额、日期和本体进度不变**，投资不退还，已入账收益也不扣回。照常保存游戏即可保留重置结果。重置无法撤销，恢复原公司需要重置前的存档。
 
 ## 第一条航线
 
@@ -92,7 +98,8 @@
 - **Set fares** in **Dispatch → More settings → Classes · stops & fares**. Compare demand, passengers served and income before confirming.
 - Check passengers delivered (cyan), operating costs (coral) and total payout (mint) before buying. Signed changes compare the proposal with your current network. Ships pay for scheduled seats on every leg, even when empty.
 - **Build along a working commuter line.** New companies and practice runs start with small suburban stops. Land costs 12 credits near the ring and 6 farther out, except at junctions. Homes fill faster where ships actually stop and residents can reach jobs.
-- **Back up your save** before trying v0.27.0. Existing companies keep their original markets. New companies use v16 records, which v0.26.0 and earlier cannot read. Restore a pre-upgrade save to roll back. The manifest targets `1.0.*`. Offline checks used game assemblies from 1.0.2.2.
+- **Restart in the same save** with **Guide & tutorial → Reset company → Confirm reset**. Back up your save first. This clears the current company's assets, city development and reports. The shop balance, day and game progress stay intact. There are no refunds or deductions. Save normally to keep the change.
+- **Back up your save** before trying v0.28.0. Existing companies keep their original markets. New companies use v16 records, which v0.26.0 and earlier cannot read. Restore a pre-upgrade save to roll back. The manifest targets `1.0.*`. Offline checks used game assemblies from 1.0.2.2.
 
 ### Licensing
 
